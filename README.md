@@ -18,7 +18,7 @@ your own computer.
 
 ## How a match day works
 
-1. **First run of a match day (about 6:07am Eastern).** The job reads the sheet and plays **every game of the day at once**,
+1. **First run of a match day (about 5:07am Eastern, before the 6am games).** The job reads the sheet and plays **every game of the day at once**,
    using the players exactly as the sheet has them at that moment. For a playoff day that includes the whole bracket. The
    results are kept in a hidden tab of the Command Center. Nothing about them is public yet.
 2. **Every hour.** The job shows the games whose end time (start time + game length) has passed, in the order they finished.
