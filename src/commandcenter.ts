@@ -32,7 +32,7 @@ export const playerHeaders = (): string[] => [
 const roleOf = (t: League["teams"][number], id: string): string =>
   t.lineup.includes(id) ? (t.positions?.[id] ?? "lineup") : t.rotation.includes(id) ? "starter" : t.bullpen.includes(id) ? "reliever" : "bench";
 
-export function playersTable(league: League): string[][] {
+export function playersTable(league: { teams: League["teams"] }): string[][] {
   const rows: string[][] = [];
   for (const t of league.teams) {
     for (const p of t.players) {
@@ -61,42 +61,40 @@ const labelToKey = (c: (typeof PICK_COLUMNS)[number], raw: string, who: string, 
   return key;
 };
 
+/** One row of the players table, checked and ready to use. */
+export interface ParsedPlayerRow { id: string; name: string; stats: Player["stats"]; boons: Picks; banes: Picks; row: number; cells: Record<string, string> }
+
 /**
- * Reads the command center's player table (CSV text) and changes the matching players (matched by ID).
- * Everything is checked before anything changes, so a bad row changes nothing.
+ * Checks a players table (header row first) and returns its rows. Every row is checked before anything is returned, so a bad
+ * row stops the whole table. `columns` holds the extra columns (beyond ID, Name, the attributes and the picks) to keep from each row.
  */
-export function applyPlayersCsv(league: League, csv: string): ApplyReport {
-  const lines = csv.split(/\r?\n/).filter((l) => l.trim());
-  if (lines.length === 0) throw new Error("The players file is empty");
-  const header = splitLine(lines[0]!).map((h) => h.trim());
+export function parsePlayersTable(table: string[][], extraColumns: string[] = []): ParsedPlayerRow[] {
+  const rows = table.filter((r) => r.some((c) => c.trim() !== ""));
+  if (rows.length === 0) throw new Error("The players table is empty");
+  const header = rows[0]!.map((h) => h.trim());
   const col = (h: string) => header.findIndex((x) => x.toLowerCase() === h.toLowerCase());
   const need = ["ID", "Name", ...STAT_NAMES, ...PICK_COLUMNS.flatMap((c) => [`${c.header}-boon`, `${c.header}-bane`])];
   const missing = need.filter((h) => col(h) < 0);
   if (missing.length) throw new Error(`The players file is missing column(s): ${missing.join(", ")}`);
 
-  const byId = new Map<string, Player>(league.teams.flatMap((t) => t.players.map((p) => [p.id, p] as const)));
   const names = new Set<string>();
-  const updates: { player: Player; name: string; stats: Player["stats"]; boons: Picks; banes: Picks }[] = [];
   const seen = new Set<string>();
-
-  lines.slice(1).forEach((line, n) => {
-    const cells = splitLine(line);
+  const out: ParsedPlayerRow[] = [];
+  rows.slice(1).forEach((cells, n) => {
     const cell = (h: string) => (cells[col(h)] ?? "").trim();
     const id = cell("ID");
-    const row = `row ${n + 2}`;
-    const player = byId.get(id);
-    if (!player) throw new Error(`${row}: no player with ID "${id}"`);
-    if (seen.has(id)) throw new Error(`${row}: ID "${id}" appears twice`);
+    const row = n + 2;
+    if (seen.has(id)) throw new Error(`row ${row}: ID "${id}" appears twice`);
     seen.add(id);
     const name = cell("Name");
-    if (!name) throw new Error(`${row} (${id}): the name is empty`);
-    if (names.has(name)) throw new Error(`${row}: two players are named "${name}"`);
+    if (!name) throw new Error(`row ${row} (${id}): the name is empty`);
+    if (names.has(name)) throw new Error(`row ${row}: two players are named "${name}"`);
     names.add(name);
-    const stats = { ...player.stats };
+    const stats = {} as Player["stats"];
     for (const s of STAT_NAMES) {
       const raw = cell(s);
       const v = Number(raw);
-      if (raw === "" || !Number.isFinite(v) || v < 0 || v > CONFIG.statScale) throw new Error(`${name} (${row}): ${s} must be a number from 0 to ${CONFIG.statScale} (got "${raw}")`);
+      if (raw === "" || !Number.isFinite(v) || v < 0 || v > CONFIG.statScale) throw new Error(`${name} (row ${row}): ${s} must be a number from 0 to ${CONFIG.statScale} (got "${raw}")`);
       stats[s] = v / CONFIG.statScale;
     }
     const boons: Picks = {}, banes: Picks = {};
@@ -104,11 +102,30 @@ export function applyPlayersCsv(league: League, csv: string): ApplyReport {
       for (const [kind, target] of [["boon", boons], ["bane", banes]] as const) {
         const h = `${c.header}-${kind}`;
         const raw = cell(h);
-        if (raw !== "") target[c.factor] = labelToKey(c, raw, `${name} (${row})`, h);
+        if (raw !== "") target[c.factor] = labelToKey(c, raw, `${name} (row ${row})`, h);
       }
     }
-    updates.push({ player, name, stats, boons, banes });
+    out.push({ id, name, stats, boons, banes, row, cells: Object.fromEntries(extraColumns.map((h) => [h, cell(h)])) });
   });
+  return out;
+}
+
+/**
+ * Reads the command center's player table (CSV text) and changes the matching players (matched by ID).
+ * Everything is checked before anything changes, so a bad row changes nothing.
+ */
+export function applyPlayersCsv(league: League, csv: string): ApplyReport {
+  const lines = csv.split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length === 0) throw new Error("The players file is empty");
+  const parsed = parsePlayersTable(lines.map(splitLine));
+
+  const byId = new Map<string, Player>(league.teams.flatMap((t) => t.players.map((p) => [p.id, p] as const)));
+  const updates: { player: Player; name: string; stats: Player["stats"]; boons: Picks; banes: Picks }[] = [];
+  for (const r of parsed) {
+    const player = byId.get(r.id);
+    if (!player) throw new Error(`row ${r.row}: no player with ID "${r.id}"`);
+    updates.push({ player, name: r.name, stats: r.stats, boons: r.boons, banes: r.banes });
+  }
 
   const report: ApplyReport = { changed: [], unchanged: 0 };
   for (const u of updates) {

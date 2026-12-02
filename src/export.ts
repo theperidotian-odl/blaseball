@@ -1,12 +1,19 @@
 // Turns a league's stats book into the tables of the public stats workbook. Each table is a header row plus rows;
 // the rows are plain values (numbers, text, or null for blank) so any spreadsheet can sort and filter them.
 
-import type { League } from "./league.js";
+import type { StandingRow } from "./standings.js";
 import {
   batRates, blankBat, blankPit, blankTeam, addInto, pitRates, CATEGORIES, valueLabel,
   type BatLine, type PitLine, type TeamLine, type Book,
 } from "./stats.js";
 import { fmtClock } from "./calendar.js";
+
+/** What the tables are built from: the stats book, the teams (with the names of their players) and the current standings. A League fits. */
+export interface TableSource {
+  book: Book;
+  teams: { id: string; name: string; players: { id: string; name: string }[] }[];
+  standings(): StandingRow[];
+}
 
 export type Cell = string | number | null;
 export interface Table { name: string; header: string[]; rows: Cell[][] }
@@ -58,7 +65,7 @@ function pitCells(l: PitLine): Cell[] {
   return [l.g, l.w, l.l, ipText(l.outs), l.bf, l.h, l.r, l.r, l.hr, l.bb, l.k, r2(r.era), r2(r.whip), r2(r.k9), r2(r.bb9), r2(r.h9), r2(r.kbb), r3(r.oppAvg)];
 }
 
-export function buildTables(league: League): Table[] {
+export function buildTables(league: TableSource): Table[] {
   const book = league.book;
   const teamName = new Map(league.teams.map((t) => [t.id, t.name]));
   const tn = (id: string) => teamName.get(id) ?? id;

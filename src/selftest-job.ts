@@ -1,0 +1,421 @@
+// Tests for the daily job and the Command Center sheet, with the sheet replaced by an in-memory one.
+
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { easternOffsetMinutes, instantOf, simNow } from "./clock.js";
+import { unpackDayBuffer } from "./daybuffer.js";
+import { makeSampleLeague } from "./data/sample.js";
+import { runJob, type JobReport } from "./job.js";
+import { League } from "./league.js";
+import type { PublicData } from "./publicdata.js";
+import { dayKey, PRIVATE_TAB, PrivateStore } from "./sheet/private.js";
+import { MemorySheets } from "./sheet/memory.js";
+import { SheetProblems, teamsFromPlayersTable } from "./sheet/roster.js";
+import { addRosterColumns, playersSheetTable } from "./sheet/template.js";
+import { GoogleSheetsApi } from "./sheet/api.js";
+import { FIELD_POSITIONS, STAT_NAMES, type Team } from "./types.js";
+
+let passed = 0;
+let queue: Promise<void> = Promise.resolve();
+/** Tests run one after another (they are async because the sheet is). */
+function test(name: string, fn: () => void | Promise<void>) {
+  queue = queue.then(async () => {
+    await fn();
+    passed++;
+    console.log(`ok  ${name}`);
+  });
+}
+
+const json = (x: unknown) => JSON.stringify(x);
+
+/** The sample league with fielding positions on the lineups, as the sheet will hold them. */
+function sampleTeams(seed: string, n = 20): Team[] {
+  const teams = makeSampleLeague(n, seed);
+  for (const t of teams) t.positions = Object.fromEntries(t.lineup.map((id, i) => [id, FIELD_POSITIONS[i]!]));
+  return teams;
+}
+
+const settingsTab = (start = ""): string[][] => [
+  ["setting", "value", "notes"], ["next_season_start", start, "A Monday"], [], ["Last playoffs ended", ""], ["Seasons played", ""],
+];
+
+function makeSheets(teams: Team[], start = ""): MemorySheets {
+  return new MemorySheets({ Players: playersSheetTable(teams), Settings: settingsTab(start) });
+}
+
+/** A time on the sim's clock: date and "H:MM". */
+const at = (date: string, hhmm: string): Date => {
+  const [h, m] = hhmm.split(":").map(Number) as [number, number];
+  return new Date(instantOf(date, h * 3600 + m * 60));
+};
+
+function tmp(): { dir: string; site: string; cleanup: () => void } {
+  const dir = mkdtempSync(join(tmpdir(), "odl-"));
+  return { dir: join(dir, "data"), site: join(dir, "site"), cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+const readState = (dir: string): PublicData => JSON.parse(readFileSync(join(dir, "state.json"), "utf8")) as PublicData;
+const setCell = (sheets: MemorySheets, tab: string, row: number, header: string, value: string) => {
+  const rows = sheets.rows(tab);
+  const col = rows[0]!.indexOf(header);
+  assert.ok(col >= 0, header);
+  const r = rows[row] ?? [];
+  while (r.length <= col) r.push("");
+  r[col] = value;
+  rows[row] = r;
+  sheets.setTab(tab, rows);
+};
+const settingsValue = (sheets: MemorySheets, label: string): string => sheets.rows("Settings").find((r) => r[4] === label)?.[5] ?? "";
+
+/** The seed the job made for itself (kept in the hidden tab). */
+const seedOf = async (sheets: MemorySheets): Promise<string> => (await new PrivateStore(sheets).loadSeed())!;
+
+test("clock: Eastern time with daylight saving, match days never straddle a change", () => {
+  assert.equal(easternOffsetMinutes(Date.UTC(2026, 11, 7, 12)), -300);
+  assert.equal(easternOffsetMinutes(Date.UTC(2027, 6, 12, 12)), -240);
+  assert.equal(new Date(instantOf("2026-12-07", 6 * 3600)).toISOString(), "2026-12-07T11:00:00.000Z"); // 6am EST
+  assert.equal(new Date(instantOf("2027-07-12", 6 * 3600)).toISOString(), "2027-07-12T10:00:00.000Z"); // 6am EDT
+  assert.equal(new Date(instantOf("2027-03-15", 0)).toISOString(), "2027-03-15T04:00:00.000Z"); // the Monday after spring forward
+  assert.equal(new Date(instantOf("2027-03-14", 0)).toISOString(), "2027-03-14T05:00:00.000Z"); // the changeover Sunday starts in winter time
+  assert.equal(new Date(instantOf("2027-11-08", 0)).toISOString(), "2027-11-08T05:00:00.000Z"); // the Monday after fall back
+  assert.deepStrictEqual(simNow(Date.UTC(2027, 6, 12, 10, 5, 30)), { date: "2027-07-12", sec: 6 * 3600 + 5 * 60 + 30 });
+  assert.deepStrictEqual(simNow(Date.UTC(2026, 11, 8, 4, 59, 59)), { date: "2026-12-07", sec: 86399 });
+  assert.deepStrictEqual(simNow(Date.UTC(2026, 11, 8, 5, 0, 0)), { date: "2026-12-08", sec: 0 });
+});
+
+test("players tab: builds the teams in the league's order, columns found by header", () => {
+  const teams = sampleTeams("tab");
+  const table = playersSheetTable(teams);
+  const built = teamsFromPlayersTable(table);
+  assert.equal(built.length, 20);
+  assert.deepStrictEqual(built.map((t) => t.id), makeSampleLeague(20, "tab").map((t) => t.id));
+  assert.deepStrictEqual(built[0]!.lineup, teams[0]!.lineup);
+  assert.deepStrictEqual(built[0]!.rotation, teams[0]!.rotation);
+  assert.deepStrictEqual(built[0]!.bullpen, teams[0]!.bullpen);
+  assert.equal(built[0]!.positions![built[0]!.lineup[3]!], "3B");
+  assert.equal(json(built[0]!.players[0]!.stats), json(teams[0]!.players[0]!.stats));
+  // column order does not matter
+  const flip = table.map((r) => [...r].reverse());
+  assert.equal(json(teamsFromPlayersTable(flip).map((t) => t.lineup)), json(built.map((t) => t.lineup)));
+  // a free agent (blank team) is left out
+  const withFa = [...table, [...table[1]!]];
+  withFa[withFa.length - 1]![0] = "px"; withFa[withFa.length - 1]![1] = "Free Agent"; withFa[withFa.length - 1]![2] = "";
+  for (let i = 4; i < withFa[0]!.length; i++) withFa[withFa.length - 1]![i] = i < 4 + STAT_NAMES.length ? "50" : "";
+  assert.equal(teamsFromPlayersTable(withFa).flatMap((t) => t.players).length, built.flatMap((t) => t.players).length);
+});
+
+test("players tab: every mistake is listed, and nothing is built", () => {
+  const table = playersSheetTable(sampleTeams("bad"));
+  const h = table[0]!;
+  const col = (n: string) => h.indexOf(n);
+  const bad = table.map((r) => [...r]);
+  bad[1]![col("Batting order")] = "2"; // two players with 2 in PHI's batting order, nobody with 1
+  bad[9]![col("moxie")] = "101";
+  bad[12]![col("Team")] = "XXX";
+  bad[14]![col("Rotation spot")] = "7";
+  try {
+    teamsFromPlayersTable(bad);
+    assert.fail("should have thrown");
+  } catch (e) {
+    assert.ok(e instanceof SheetProblems);
+    assert.match(e.message, /moxie must be a number from 0 to 100/); // the first problem stops the tab being read at all
+  }
+  const orders = table.map((r) => [...r]);
+  orders[1]![col("Batting order")] = "2";
+  orders[12]![col("Team")] = "XXX";
+  orders[14]![col("Rotation spot")] = "7";
+  orders[15]![col("Fielding position")] = "QB";
+  try {
+    teamsFromPlayersTable(orders);
+    assert.fail("should have thrown");
+  } catch (e) {
+    assert.ok(e instanceof SheetProblems);
+    const all = e.problems.join("\n");
+    assert.match(all, /"XXX" is not a team/);
+    assert.match(all, /rotation spot 7 .* is too high/);
+    assert.match(all, /batting order 2 is used twice/);
+    assert.match(all, /"QB" is not a fielding position/);
+  }
+  const noCol = table.map((r) => r.filter((_, i) => i !== col("Bullpen order")));
+  assert.throws(() => teamsFromPlayersTable(noCol), /missing column\(s\): Bullpen order/);
+});
+
+test("old Players tab gains the roster columns from Role and row order", () => {
+  const teams = sampleTeams("old");
+  const full = playersSheetTable(teams);
+  const old = full.map((r) => r.slice(0, r.length - 4));
+  const h = old[0]!, role = h.indexOf("Role");
+  old.slice(1).forEach((r, i) => { const t = teams.find((x) => x.id === r[2])!; const id = r[0]!; r[role] = t.positions?.[id] ?? (t.rotation.includes(id) ? "starter" : t.bullpen.includes(id) ? "reliever" : "bench"); void i; });
+  const upgraded = addRosterColumns(old);
+  assert.deepStrictEqual(upgraded[0]!.slice(-4), ["Batting order", "Rotation spot", "Bullpen order", "Fielding position"]);
+  const back = teamsFromPlayersTable(upgraded);
+  assert.deepStrictEqual(back.map((t) => t.lineup), teams.map((t) => t.lineup));
+  assert.deepStrictEqual(back.map((t) => t.rotation), teams.map((t) => t.rotation));
+});
+
+test("google sheets client: signs a token, asks for values, and reports a refused request clearly", async () => {
+  const { generateKeyPairSync } = await import("node:crypto");
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const key = { client_email: "bot@example.iam.gserviceaccount.com", private_key: privateKey.export({ type: "pkcs8", format: "pem" }).toString() };
+  const seen: { url: string; method: string; auth: string | null; body: string }[] = [];
+  const fake = (async (url: string | URL | Request, init?: RequestInit) => {
+    const u = String(url);
+    const headers = new Headers(init?.headers);
+    seen.push({ url: u, method: init?.method ?? "GET", auth: headers.get("authorization"), body: String(init?.body ?? "") });
+    if (u.includes("oauth2")) return new Response(JSON.stringify({ access_token: "tok", expires_in: 3600 }), { status: 200 });
+    if (u.includes("/values/Players")) return new Response(JSON.stringify({ values: [["a", 1], ["b"]] }), { status: 200 });
+    if (u.includes("Nope")) return new Response("not found", { status: 404 });
+    return new Response("{}", { status: 200 });
+  }) as typeof fetch;
+  const api = new GoogleSheetsApi("sheet123", key, fake);
+  assert.deepStrictEqual(await api.getValues("Players"), [["a", "1"], ["b"]]);
+  const tokenCall = seen[0]!;
+  const assertion = new URLSearchParams(tokenCall.body).get("assertion")!;
+  const [head, claims] = assertion.split(".").slice(0, 2).map((p) => JSON.parse(Buffer.from(p, "base64url").toString()) as Record<string, string>) as [Record<string, string>, Record<string, string>];
+  assert.equal(head.alg, "RS256");
+  assert.equal(claims.iss, key.client_email);
+  assert.equal(claims.scope, "https://www.googleapis.com/auth/spreadsheets");
+  assert.equal(seen[1]!.auth, "Bearer tok");
+  assert.ok(seen[1]!.url.startsWith("https://sheets.googleapis.com/v4/spreadsheets/sheet123/values/Players"));
+  await api.setValues("Settings!B4", [["x"]]);
+  assert.equal(seen.at(-1)!.method, "PUT");
+  assert.ok(seen.at(-1)!.url.includes("valueInputOption=RAW"));
+  await assert.rejects(api.getValues("Nope"), /404.*shared with the service account/);
+  assert.equal(seen.filter((s) => s.url.includes("oauth2")).length, 1, "the token is reused");
+});
+
+test("job: before any season it makes the league, hides the seed, and says what is missing", async () => {
+  const t = tmp();
+  const sheets = makeSheets(sampleTeams("j1"));
+  const rep = await runJob({ sheets, dataDir: t.dir, siteDataDir: t.site, now: at("2026-12-01", "10:00") });
+  assert.equal(rep.ok, true);
+  assert.equal(rep.revealed, 0);
+  assert.match(rep.warnings.join(), /No season has started/);
+  assert.equal(sheets.isHidden(PRIVATE_TAB), true);
+  assert.ok((await seedOf(sheets)).length >= 16);
+  assert.equal(settingsValue(sheets, "Warning").includes("No season has started"), true);
+  assert.ok(settingsValue(sheets, "Last run (Eastern)").startsWith("2026-12-01 10:00"));
+  assert.ok(existsSync(join(t.dir, "state.json")) && existsSync(join(t.site, "index.json")) && existsSync(join(t.site, "standings.json")));
+  assert.equal(sheets.rows("Settings")[1]![1], "", "the commissioner's cells are not touched");
+  t.cleanup();
+});
+
+test("job: a whole season, hour by hour, with edits, missed runs and nothing revealed early", async () => {
+  const t = tmp();
+  const teams = sampleTeams("j2");
+  const sheets = makeSheets(teams, "2026-12-07");
+  const run = (date: string, hhmm: string): Promise<JobReport> => runJob({ sheets, dataDir: t.dir, siteDataDir: t.site, now: at(date, hhmm) });
+  const store = new PrivateStore(sheets);
+
+  // The day before: nothing happens.
+  let rep = await run("2026-12-06", "12:00");
+  assert.deepStrictEqual([rep.simulated, rep.revealed], [[], 0]);
+
+  // Day 1, first run (6:05): the day is simulated and kept in the hidden tab; the public state learns nothing about its games.
+  rep = await run("2026-12-07", "06:05");
+  assert.deepStrictEqual(rep.simulated, ["2026-12-07"]);
+  assert.equal(rep.revealed, 0);
+  let state = readState(t.dir);
+  assert.equal(state.league.book.games.length, 0);
+  assert.equal(state.league.ledger.length, 0);
+  assert.equal(state.league.open?.revealed, 0);
+  const text1 = await store.loadDay(dayKey({ season: 1, day: 0, date: "2026-12-07", kind: "regular" }));
+  assert.ok(text1, "the day is saved privately");
+  const day1 = unpackDayBuffer(text1);
+  assert.equal(day1.games.length, 50);
+  const seed = await seedOf(sheets);
+  assert.ok(!readFileSync(join(t.dir, "state.json"), "utf8").includes(seed));
+  assert.equal(settingsValue(sheets, "Last match day simulated"), "2026-12-07, season 1 day 1");
+
+  // Later the same morning: exactly the games that have ended are public.
+  const due = (now: Date) => day1.games.filter((g) => instantOf("2026-12-07", g.endSec) <= now.getTime()).length;
+  const t730 = at("2026-12-07", "07:30");
+  rep = await run("2026-12-07", "07:30");
+  assert.equal(rep.simulated.length, 0, "the day is not simulated twice");
+  assert.equal(rep.revealed, due(t730));
+  assert.ok(rep.revealed > 0 && rep.revealed < 50);
+  state = readState(t.dir);
+  assert.equal(state.league.book.games.length, rep.revealed);
+  assert.deepStrictEqual(state.league.book.games.map((g) => `${g.home}>${g.away}`), day1.games.slice(0, rep.revealed).map((g) => `${g.homeId}>${g.awayId}`), "in the order the games ended");
+  rep = await run("2026-12-07", "07:30");
+  assert.deepStrictEqual([rep.revealed, rep.changed], [0, false], "a repeated run changes nothing");
+
+  // The commissioner edits attributes and the batting order after the day began: the day's games are not affected.
+  const first = sheets.rows("Players");
+  for (let r = 1; r <= 18 && r < first.length; r++) { // the first team: all 18 of its players
+    setCell(sheets, "Players", r, "thwackability", "100");
+    setCell(sheets, "Players", r, "musclitude", "100");
+    setCell(sheets, "Players", r, "unthwackability", "0");
+  }
+  const swapped = sheets.rows("Players");
+  const bo = swapped[0]!.indexOf("Batting order");
+  const [a, b] = [swapped[1]!, swapped[2]!];
+  [a[bo], b[bo]] = [b[bo]!, a[bo]!];
+  sheets.setTab("Players", swapped);
+
+  rep = await run("2026-12-07", "20:00");
+  assert.equal(rep.revealed, 50 - due(t730));
+  state = readState(t.dir);
+  assert.equal(state.league.book.games.length, 50);
+  assert.equal(state.league.open, undefined);
+  assert.equal(state.league.day, 1);
+
+  // The control: the same league, played directly with the same edits at the same moments, must match the public data.
+  const control = new League(sampleTeams("j2"), { seed, startDate: "2026-12-07" });
+  const c1 = control.simulateDay();
+  control.reveal(c1);
+  assert.equal(json(control.book), json(state.league.book), "day 1 ignores the edits made after it was simulated");
+
+  // Day 2 uses the edited players.
+  const edited = teamsFromPlayersTable(sheets.rows("Players"));
+  const control2 = League.fromPublicState(control.toPublicState(), edited, seed);
+  rep = await run("2026-12-08", "06:05");
+  assert.deepStrictEqual(rep.simulated, ["2026-12-08"]);
+  rep = await run("2026-12-08", "21:00");
+  const d2 = control2.simulateDay();
+  control2.reveal(d2);
+  state = readState(t.dir);
+  assert.equal(json(state.league.book), json(control2.book));
+  assert.equal(json(state.league.ledger), json(control2.toPublicState().ledger));
+
+  // Wednesday's runs are all missed: Thursday's first run plays Wednesday (all of it) and Thursday (what has ended).
+  rep = await run("2026-12-10", "12:00");
+  assert.deepStrictEqual(rep.simulated, ["2026-12-09", "2026-12-10"]);
+  state = readState(t.dir);
+  assert.equal(state.league.day, 3);
+  assert.equal(state.league.open?.date, "2026-12-10");
+  assert.ok(state.league.open!.revealed > 0 && state.league.open!.revealed < 50);
+  await run("2026-12-10", "23:00");
+  state = readState(t.dir);
+  assert.equal(state.league.day, 4);
+
+  // Week two, then the playoffs on the Monday after.
+  for (const d of ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"]) {
+    await run(d, "06:05");
+    await run(d, "23:00");
+  }
+  state = readState(t.dir);
+  assert.equal(state.league.run?.phase, "playoffs");
+  assert.equal(state.league.run?.nextDate, "2026-12-21");
+  assert.equal(state.league.book.games.length, 38 * 10);
+  assert.equal(state.league.book.seasons.length, 0);
+
+  assert.equal(state.league.run?.standings?.length, 20);
+  await run("2026-12-21", "08:00");
+  rep = await run("2026-12-22", "03:00"); // everything has ended by the small hours
+  state = readState(t.dir);
+  assert.ok(state.league.book.games.filter((g) => g.phase === "Playoffs").length >= 2 * 2 + 4 + 2 + 3, "at least the shortest bracket");
+  assert.equal(state.league.run, undefined);
+  assert.equal(state.league.book.seasons.length, 1);
+  assert.equal(state.league.lastPlayedDate, "2026-12-21");
+  assert.match(rep.warnings.join(), /Season 1 is over/);
+  assert.equal(settingsValue(sheets, "Season"), "Season 1 is over");
+  assert.equal(sheets.rows("Settings")[3]![1], "2026-12-21", "B4: last playoffs ended");
+  assert.equal(sheets.rows("Settings")[4]![1], "1", "B5: seasons played");
+  // The stale start date left in B2 is not used again.
+  assert.match(rep.warnings.join(), /not after 2026-12-21/);
+
+  // Season 2 starts on the date the commissioner sets.
+  setCell(sheets, "Settings", 1, "value", "2027-01-04");
+  rep = await run("2026-12-30", "09:00");
+  assert.deepStrictEqual(rep.simulated, []);
+  rep = await run("2027-01-04", "06:05");
+  assert.deepStrictEqual(rep.simulated, ["2027-01-04"]);
+  state = readState(t.dir);
+  assert.equal(state.league.run?.season, 2);
+
+  // What is public holds no attributes, picks or seed - not in the state, not in the website data.
+  for (const f of ["state.json", "../site/index.json", "../site/batting.json", "../site/game-log.json", "../site/standings.json"]) {
+    const text = readFileSync(join(t.dir, f), "utf8");
+    assert.ok(!text.includes(seed), f);
+    assert.ok(!/thwackability|boons|banes|unthwackability|Batting order/.test(text), f);
+  }
+  const batting = JSON.parse(readFileSync(join(t.site, "batting.json"), "utf8")) as { header: string[]; rows: (string | number | null)[][] };
+  const avg = batting.header.indexOf("AVG");
+  assert.ok(batting.rows.length > 0 && batting.rows.every((r) => r[avg] === null), "rates are left for the page to compute");
+  assert.ok(batting.rows.some((r) => typeof r[batting.header.indexOf("H")] === "number"));
+  t.cleanup();
+});
+
+test("job: a mistake in the sheet stops the run, says where, and the next good run catches up", async () => {
+  const t = tmp();
+  const sheets = makeSheets(sampleTeams("j3"), "2026-12-07");
+  const run = (date: string, hhmm: string) => runJob({ sheets, dataDir: t.dir, siteDataDir: t.site, now: at(date, hhmm) });
+  await run("2026-12-07", "06:05");
+  const before = readFileSync(join(t.dir, "state.json"), "utf8");
+  setCell(sheets, "Players", 5, "moxie", "101");
+  const bad = await run("2026-12-07", "09:00");
+  assert.equal(bad.ok, false);
+  assert.match(bad.warnings.join(), /moxie must be a number from 0 to 100/);
+  assert.equal(readFileSync(join(t.dir, "state.json"), "utf8"), before, "nothing changed");
+  assert.match(settingsValue(sheets, "Warning"), /moxie/);
+  setCell(sheets, "Players", 5, "moxie", "55");
+  const good = await run("2026-12-07", "09:30");
+  assert.equal(good.ok, true);
+  assert.ok(good.revealed > 0, "the games that ended while the sheet was wrong are revealed now");
+  assert.equal(good.simulated.length, 0);
+  t.cleanup();
+});
+
+test("job: a run that dies after saving the day, or before committing, loses nothing and repeats nothing", async () => {
+  const sheetsA = makeSheets(sampleTeams("j4"), "2026-12-07");
+  const sheetsB = makeSheets(sampleTeams("j4"), "2026-12-07");
+  const a = tmp(), b = tmp();
+  // Both leagues must use the same seed.
+  await new PrivateStore(sheetsA).ensure(); await new PrivateStore(sheetsA).saveSeed("fixed-seed");
+  await new PrivateStore(sheetsB).ensure(); await new PrivateStore(sheetsB).saveSeed("fixed-seed");
+  const runA = (d: string, h: string) => runJob({ sheets: sheetsA, dataDir: a.dir, now: at(d, h) });
+  const runB = (d: string, h: string) => runJob({ sheets: sheetsB, dataDir: b.dir, now: at(d, h) });
+
+  // A: every run succeeds.
+  await runA("2026-12-07", "06:05"); await runA("2026-12-07", "09:00"); await runA("2026-12-07", "23:00");
+  await runA("2026-12-08", "06:05"); await runA("2026-12-08", "23:00");
+
+  // B: the first run's commit is lost (the public state is gone, the sheet still holds the day), and so is another one later.
+  await runB("2026-12-07", "06:05");
+  rmSync(join(b.dir, "state.json"));
+  const redo = await runB("2026-12-07", "09:00");
+  assert.equal(redo.simulated.length, 0, "the saved day is used, not simulated again");
+  assert.ok(readState(b.dir).league.book.games.length > 0);
+  const mid = readFileSync(join(b.dir, "state.json"), "utf8");
+  await runB("2026-12-07", "14:00");
+  writeFileSync(join(b.dir, "state.json"), mid);
+  await runB("2026-12-07", "23:00");
+  await runB("2026-12-08", "06:05"); await runB("2026-12-08", "23:00");
+
+  assert.equal(json(readState(b.dir).league.book), json(readState(a.dir).league.book));
+  assert.equal(json(readState(b.dir).league.ledger), json(readState(a.dir).league.ledger));
+  a.cleanup(); b.cleanup();
+});
+
+test("job: a season whose start date has passed unplayed is not started late, and a changed set of teams is refused", async () => {
+  const t = tmp();
+  const sheets = makeSheets(sampleTeams("j5"), "2026-12-07");
+  const late = await runJob({ sheets, dataDir: t.dir, now: at("2026-12-09", "10:00") });
+  assert.deepStrictEqual(late.simulated, []);
+  assert.match(late.warnings.join(), /was due to start on 2026-12-07/);
+  // Dropping a team from the sheet once the league exists is refused.
+  const rows = sheets.rows("Players");
+  const teamCol = rows[0]!.indexOf("Team");
+  sheets.setTab("Players", rows.filter((r, i) => i === 0 || r[teamCol] !== "PHI"));
+  const refused = await runJob({ sheets, dataDir: t.dir, now: at("2026-12-07", "07:00") });
+  assert.equal(refused.ok, false);
+  assert.match(refused.warnings.join(), /set of teams/);
+  t.cleanup();
+});
+
+test("job: a Google outage fails the run without touching the public data", async () => {
+  const t = tmp();
+  const sheets = makeSheets(sampleTeams("j6"), "2026-12-07");
+  sheets.failWith = new Error("Google Sheets answered 503");
+  const rep = await runJob({ sheets, dataDir: t.dir, now: at("2026-12-07", "06:05") });
+  assert.equal(rep.ok, false);
+  assert.match(rep.warnings.join(), /503/);
+  assert.equal(existsSync(join(t.dir, "state.json")), false);
+  t.cleanup();
+});
+
+await queue;
+console.log(`\n${passed} job tests passed`);

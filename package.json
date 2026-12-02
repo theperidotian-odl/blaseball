@@ -5,13 +5,16 @@
   "type": "module",
   "scripts": {
     "play": "tsx src/run.ts",
-    "test": "tsx src/selftest.ts && tsx src/selftest-daily.ts",
+    "test": "tsx src/selftest.ts && tsx src/selftest-daily.ts && tsx src/selftest-job.ts",
     "season": "tsx src/season.ts",
     "dump": "tsx src/dump.ts",
     "trace": "tsx src/trace.ts",
     "roster": "tsx src/roster.ts",
     "typecheck": "tsc --noEmit",
-    "league": "tsx src/cli.ts"
+    "league": "tsx src/cli.ts",
+    "job": "tsx src/jobcli.ts",
+    "sheet": "tsx src/sheettool.ts",
+    "site": "tsx src/buildsite.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
