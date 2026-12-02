@@ -75,7 +75,7 @@ export function parsePlayersTable(table: string[][], extraColumns: string[] = []
   const col = (h: string) => header.findIndex((x) => x.toLowerCase() === h.toLowerCase());
   const need = ["ID", "Name", ...STAT_NAMES, ...PICK_COLUMNS.flatMap((c) => [`${c.header}-boon`, `${c.header}-bane`])];
   const missing = need.filter((h) => col(h) < 0);
-  if (missing.length) throw new Error(`The players file is missing column(s): ${missing.join(", ")}`);
+  if (missing.length) throw new Error(`The players file is missing column(s): ${missing.join(", ")}. The first row of the tab starts: ${header.slice(0, 4).map((h) => `"${h}"`).join(", ")}${header.length > 4 ? ", ..." : ""} (${rows.length - 1} rows below it)`);
 
   const names = new Set<string>();
   const seen = new Set<string>();
