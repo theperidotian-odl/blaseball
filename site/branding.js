@@ -13,8 +13,12 @@
     });
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   }
-  /** Black or white, whichever reads better on this colour. */
-  function textOn(hex) { return luminance(hex) > 0.4 ? "#111111" : "#ffffff"; }
+  /** Black or white text, whichever has the higher contrast ratio against this colour (white backgrounds get black text). */
+  function textOn(hex) {
+    var l = luminance(hex);
+    var withBlack = (l + 0.05) / (0.0 + 0.05), withWhite = 1.05 / (l + 0.05);
+    return withBlack >= withWhite ? "#000000" : "#ffffff";
+  }
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
 

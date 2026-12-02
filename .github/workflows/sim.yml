@@ -11,6 +11,11 @@ on:
     - cron: "7 9-23 * * 1-4"
     - cron: "7 0-1 * * 2-5"
   workflow_dispatch:
+  # A change to the website's files is published right away (the job is safe to run at any time; before 5am Eastern the gate
+  # below still holds it back, and the next scheduled run publishes the change).
+  push:
+    branches: [main]
+    paths: ["site/**", ".github/workflows/sim.yml"]
 
 # One run at a time: a run never starts while another is still working on the same sheet and data.
 concurrency:
@@ -66,16 +71,16 @@ jobs:
           done
           exit 1
       - name: Build the site
-        if: always() && (steps.job.outputs.changed == 'true' || steps.job.outputs.live == 'true')
+        if: always() && (steps.job.outputs.changed == 'true' || steps.job.outputs.live == 'true' || github.event_name == 'push')
         run: cp -r site/. _site/
       - uses: actions/upload-pages-artifact@v3
-        if: always() && (steps.job.outputs.changed == 'true' || steps.job.outputs.live == 'true')
+        if: always() && (steps.job.outputs.changed == 'true' || steps.job.outputs.live == 'true' || github.event_name == 'push')
         with:
           path: _site
 
   deploy:
     needs: sim
-    if: always() && (needs.sim.outputs.changed == 'true' || needs.sim.outputs.live == 'true')
+    if: always() && (needs.sim.outputs.changed == 'true' || needs.sim.outputs.live == 'true' || github.event_name == 'push')
     runs-on: ubuntu-latest
     permissions:
       pages: write
