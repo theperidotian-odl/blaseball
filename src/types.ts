@@ -190,6 +190,12 @@ export interface PlayEvent {
   fielderId?: string;
   /** For "EVENT": what happened (written by the mod). */
   note?: string;
+  /** The game tick this was recorded on (a tick is one pass of the pitch loop). For the live view. */
+  t?: number;
+  /** Plate appearances: what each pitch was, in order (B ball, C called strike, S swinging strike, F foul, X in play). For the live view. */
+  pitches?: string;
+  /** The tick of each pitch in `pitches`. */
+  pt?: number[];
   /** Ids of players who scored on this play. */
   scored: string[];
   scoreAfter: { away: number; home: number };

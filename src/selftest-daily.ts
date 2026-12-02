@@ -5,6 +5,7 @@ import { mondayAfter, nextMatchDay } from "./calendar.js";
 import { instantOf } from "./clock.js";
 import { packDayBuffer, unpackDayBuffer, chunkText } from "./daybuffer.js";
 import { makeSampleLeague } from "./data/sample.js";
+import { buildLiveDay, decodeLive, encodeLive, shiftText } from "./live.js";
 import { League, type DayBuffer, type PublicLeagueState } from "./league.js";
 
 let passed = 0;
@@ -226,6 +227,39 @@ test("the public state holds no players and no seed", () => {
   assert.ok(!text.includes("thwackability") && !text.includes("boons"));
   assert.ok(!text.includes('"seed"') && !text.includes('"teams"'));
   assert.ok(!text.includes("priv"));
+});
+
+test("live view data: plays are timed, pitch counts agree with the plays, and no attributes are in it", () => {
+  const l = fresh("live");
+  const buf = l.simulateDay();
+  const live = buildLiveDay(buf, l.teams);
+  assert.equal(live.games.length, buf.games.length);
+  for (const [gi, g] of live.games.entries()) {
+    const rec = buf.games[gi]!;
+    assert.equal(g.T, rec.ticks);
+    assert.ok(g.e.length > 0 && g.e.every((e, i) => i === 0 || e.t >= g.e[i - 1]!.t), "plays are in time order");
+    assert.ok(g.e.every((e) => e.t >= 1 && e.t <= g.T), "every play is inside the game");
+    assert.equal(g.s + g.T * g.d, instantOf(buf.date, rec.endSec), "the last tick is the end time");
+    for (const e of g.e) {
+      if (e.pc === undefined) continue;
+      assert.equal(e.pt!.length, e.pc.length);
+      assert.equal(e.pt![e.pt!.length - 1], e.t, "the last pitch is the play");
+      const balls = [...e.pc].filter((c) => c === "B").length;
+      const strikes = [...e.pc].filter((c) => c === "C" || c === "S").length;
+      if (e.r === "BB") assert.equal(balls, 4);
+      if (e.r === "K") assert.ok(strikes >= 3 || e.pc.endsWith("S") || e.pc.endsWith("C"));
+    }
+    assert.equal(g.e[g.e.length - 1]!.sa, rec.result.score.away);
+    assert.equal(g.e[g.e.length - 1]!.sh, rec.result.score.home);
+  }
+  const text = encodeLive(live);
+  assert.ok(!text.includes("{") && !text.includes("Atlanta") && !text.includes("thwackability"), "not readable as it stands");
+  assert.equal(json(decodeLive(text)), json(live));
+  assert.equal(shiftText(shiftText("Hello+/09", 7), -7), "Hello+/09");
+  const plain = json(live);
+  assert.ok(!plain.includes("thwackability") && !plain.includes("boons") && !plain.includes("banes") && !plain.includes('"seed"'));
+  // the same day simulated again gives the same plays (the new fields change no roll)
+  assert.equal(json(fresh("live").simulateDay()), json(buf));
 });
 
 console.log(`\n${passed} daily tests passed`);

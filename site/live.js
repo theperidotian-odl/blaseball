@@ -1,0 +1,212 @@
+// Live games: shows today's games as they "happen". The data (data/live.dat) holds every play with the tick it happens on;
+// this page shows a play only once its time has come on the viewer's clock. The data is scrambled with a simple shift cipher,
+// which only stops casual reading. Plays are shown as plain facts.
+
+(function () {
+  "use strict";
+
+  var SHIFT = 19; // the same number as LIVE_SHIFT in src/live.ts
+  var ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  var view = document.getElementById("view");
+  var updatedEl = document.getElementById("updated");
+  var day = null;
+  var picked = null; // key of the game being watched
+  var loadedAt = 0;
+  var lastHtml = "";
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
+
+  function decode(text) {
+    var out = "";
+    text = text.trim();
+    for (var i = 0; i < text.length; i++) {
+      var k = ALPHABET.indexOf(text.charAt(i));
+      out += k < 0 ? text.charAt(i) : ALPHABET.charAt((k - SHIFT + 64) % 64);
+    }
+    var bin = atob(out), bytes = new Uint8Array(bin.length);
+    for (var j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+
+  function load() {
+    return fetch("data/live.dat?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("none");
+      return r.text();
+    }).then(function (t) { day = decode(t); loadedAt = Date.now(); }).catch(function () { day = null; loadedAt = Date.now(); });
+  }
+
+  // ---- What has happened by now --------------------------------------------------------------------
+
+  var LABEL = { "1B": "Single", "2B": "Double", "3B": "Triple", HR: "Home run", BB: "Walk", K: "Strikeout", FO: "Fly out", GO: "Ground out", DP: "Double play", FC: "Fielder's choice" };
+  var ORD = ["1st", "2nd", "3rd"];
+  function ordinal(n) { return n <= 3 ? ORD[n - 1] : n + "th"; }
+  function halfName(i, b) { return (b === 0 ? "Top" : "Bottom") + " of the " + ordinal(i); }
+
+  function tickNow(g, now) { return Math.floor((now - g.s) / g.d); }
+
+  /** The game as it stands at `now`: finished plays, the play in progress, and the running score. */
+  function stateAt(g, now) {
+    var tick = tickNow(g, now), s = { tick: tick, started: tick >= 0, done: [], current: null, final: false, away: 0, home: 0 };
+    if (!s.started) return s;
+    for (var i = 0; i < g.e.length; i++) {
+      var e = g.e[i];
+      if (e.t <= tick) { s.done.push(e); s.away = e.sa; s.home = e.sh; } else { s.current = e; break; }
+    }
+    if (!s.current) s.final = true;
+    return s;
+  }
+
+  function countAt(pc, pt, tick) {
+    var balls = 0, strikes = 0;
+    if (!pc) return { b: 0, s: 0, seen: "" };
+    for (var i = 0; i < pc.length; i++) {
+      if (pt && pt[i] > tick) break;
+      var c = pc.charAt(i);
+      if (c === "B") balls++; else if (c === "C" || c === "S") strikes++; else if (c === "F") strikes = Math.min(strikes + 1, 2);
+    }
+    return { b: Math.min(balls, 3), s: Math.min(strikes, 2) };
+  }
+
+  function playText(g, e) {
+    var who = g.P[e.h];
+    if (e.r === "SB") return g.P[e.ru] + " steals a base.";
+    if (e.r === "CS") return g.P[e.ru] + " is caught stealing.";
+    if (e.r === "EVENT") return e.n || "Event.";
+    return who + ": " + (LABEL[e.r] || e.r) + ".";
+  }
+
+  /** The pitches of one plate appearance that have been thrown by `tick`, as feed lines. The last pitch of a finished play is left out (the play line says it). */
+  function pitchLines(pc, pt, tick, skipLast) {
+    var out = [], b = 0, s = 0;
+    pc = pc || "";
+    for (var i = 0; i < pc.length; i++) {
+      if (pt && pt[i] > tick) break;
+      var c = pc.charAt(i);
+      if (c === "B") b++; else if (c === "C" || c === "S") s++; else if (c === "F") s = Math.min(s + 1, 2);
+      if (!(skipLast && i === pc.length - 1)) out.push({ k: "pitch", t: pitchText(c, Math.min(b, 3), Math.min(s, 2)) });
+    }
+    return out;
+  }
+
+  function pitchText(c, b, s) {
+    var word = c === "B" ? "Ball" : c === "C" ? "Strike, looking" : c === "S" ? "Strike, swinging" : c === "F" ? "Foul ball" : "In play";
+    return word + (c === "X" ? "." : ". " + b + "-" + s + ".");
+  }
+
+  // ---- Drawing --------------------------------------------------------------------------------------
+
+  function etTime(ms) {
+    return new Date(ms).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }) + " ET";
+  }
+
+  function statusOf(g, st, now) {
+    if (!st.started) return { text: "Starts " + etTime(g.s), live: false };
+    if (st.final) return { text: "Final" + (g.e.length && g.e[g.e.length - 1].i > 9 ? " / " + g.e[g.e.length - 1].i : ""), live: false };
+    return { text: halfName(st.current.i, st.current.b), live: true };
+  }
+
+  function lamps(n, on, cls) {
+    var h = "";
+    for (var i = 0; i < n; i++) h += '<span class="lamp ' + (cls || "") + (i < on ? " on" : "") + '"></span>';
+    return '<span class="lamps">' + h + "</span>";
+  }
+
+  function diamond(bs) {
+    function base(x, y, on) { return '<rect class="base' + (on ? " on" : "") + '" x="' + (x - 9) + '" y="' + (y - 9) + '" width="18" height="18" transform="rotate(45 ' + x + " " + y + ')"/>'; }
+    var n = bs.filter(function (v) { return v >= 0; }).length;
+    return '<svg class="diamond" viewBox="0 0 110 100" role="img" aria-label="Runners on base: ' + (n || "none") + '">' +
+      '<polygon class="field" points="55,8 102,52 55,92 8,52"/>' +
+      base(98, 52, bs[0] >= 0) + base(55, 14, bs[1] >= 0) + base(12, 52, bs[2] >= 0) + base(55, 88, false) + "</svg>";
+  }
+
+  function list(now) {
+    var h = '<p class="count">' + (day.kind === "playoff" ? "Playoffs, " : "") + "season " + day.season + ", " + esc(day.date) + "</p>";
+    h += '<div class="glist">';
+    day.games.forEach(function (g) {
+      var st = stateAt(g, now), sx = statusOf(g, st, now);
+      h += '<button class="gcard" data-k="' + esc(g.k) + '"><div class="row"><span>' + esc(g.away.n) + "</span><span>" + (st.started ? st.away : "") + "</span></div>" +
+        '<div class="row"><span>' + esc(g.home.n) + "</span><span>" + (st.started ? st.home : "") + "</span></div>" +
+        '<div class="status' + (sx.live ? " tag-live" : "") + '">' + esc(sx.text) + "</div></button>";
+    });
+    return h + "</div>";
+  }
+
+  function watch(g, now) {
+    var st = stateAt(g, now), sx = statusOf(g, st, now), cur = st.current;
+    var h = '<p class="back"><button class="btn" data-back="1">All games</button></p><section class="board" aria-label="Scoreboard">';
+    h += '<div class="scorehead"><div class="teams">' +
+      '<div class="teamrow' + (cur && cur.b === 0 ? " bat" : "") + '"><span>' + esc(g.away.n) + "</span><span>" + (st.started ? st.away : "–") + "</span></div>" +
+      '<div class="teamrow' + (cur && cur.b === 1 ? " bat" : "") + '"><span>' + esc(g.home.n) + "</span><span>" + (st.started ? st.home : "–") + "</span></div>" +
+      '<div class="inning' + (sx.live ? " tag-live" : "") + '">' + esc(sx.text) + "</div></div></div>";
+    if (cur) {
+      var c = countAt(cur.pc, cur.pt, st.tick);
+      h += '<div class="sit">' + diamond(cur.bs) +
+        '<div class="counts"><span>Balls</span>' + lamps(3, c.b) + "<span>Strikes</span>" + lamps(2, c.s) + "<span>Outs</span>" + lamps(2, cur.o, "out") + "</div>" +
+        '<div class="matchup"><span class="lbl">Batting</span><b>' + esc(g.P[cur.h]) + '</b><span class="lbl">Pitching</span><b>' + esc(g.P[cur.p]) + "</b></div></div>";
+    }
+    // Box score by inning, for the innings begun.
+    var innings = Math.max(0, Math.max.apply(null, [0].concat(st.done.map(function (e) { return e.i; }), cur ? [cur.i] : [])));
+    if (innings > 0) {
+      var runs = { 0: {}, 1: {} };
+      st.done.forEach(function (e) { runs[e.b][e.i] = (runs[e.b][e.i] || 0) + e.sc; });
+      h += '<div class="linescore"><table><thead><tr><th class="l"></th>';
+      for (var i = 1; i <= innings; i++) h += "<th>" + i + "</th>";
+      h += "<th>R</th></tr></thead><tbody>";
+      [[g.away.n, 0, st.away], [g.home.n, 1, st.home]].forEach(function (t) {
+        h += '<tr><td class="l">' + esc(t[0]) + "</td>";
+        for (var j = 1; j <= innings; j++) h += "<td>" + (runs[t[1]][j] === undefined ? (cur && (cur.i > j || (cur.i === j && cur.b >= t[1])) || st.final ? 0 : "") : runs[t[1]][j]) + "</td>";
+        h += "<td><b>" + t[2] + "</b></td></tr>";
+      });
+      h += "</tbody></table></div>";
+    }
+    h += "</section>";
+    // Feed, newest first.
+    var lines = [], lastHalf = "";
+    var all = st.done.slice();
+    all.forEach(function (e) {
+      var half = halfName(e.i, e.b);
+      if (half !== lastHalf) { lines.push({ k: "head", t: half }); lastHalf = half; }
+      lines = lines.concat(pitchLines(e.pc, e.pt, st.tick, true));
+      lines.push({ k: e.sc > 0 ? "run" : "play", t: playText(g, e) + (e.sc > 0 ? " " + e.sc + (e.sc === 1 ? " run scores." : " runs score.") + " " + g.away.n + " " + e.sa + ", " + g.home.n + " " + e.sh + "." : "") });
+    });
+    if (cur) {
+      var half2 = halfName(cur.i, cur.b);
+      if (half2 !== lastHalf) lines.push({ k: "head", t: half2 });
+      lines = lines.concat(pitchLines(cur.pc, cur.pt, st.tick, false));
+    }
+    if (st.final) lines.push({ k: "final", t: "Game over. " + g.away.n + " " + st.away + ", " + g.home.n + " " + st.home + "." });
+    if (!st.started) lines.push({ k: "final", t: "The game starts at " + etTime(g.s) + "." });
+    h += '<ul class="feed" aria-live="polite">' + lines.reverse().map(function (l) { return '<li class="' + l.k + '">' + esc(l.t) + "</li>"; }).join("") + "</ul>";
+    return h;
+  }
+
+  function draw() {
+    var now = Date.now();
+    if (!day || !day.games.length) {
+      view.innerHTML = '<p class="muted">No games are scheduled to watch right now. Games appear here on match days, starting at the first pitch.</p>';
+      return;
+    }
+    var g = picked && day.games.filter(function (x) { return x.k === picked; })[0];
+    var scroll = view.querySelector(".feed");
+    var top = scroll ? scroll.scrollTop : 0;
+    var html = g ? watch(g, now) : list(now);
+    if (html === lastHtml) return;
+    lastHtml = html;
+    view.innerHTML = html;
+    var f = view.querySelector(".feed");
+    if (f) f.scrollTop = top;
+    updatedEl.textContent = "Times are Eastern. This page follows your clock.";
+  }
+
+  view.addEventListener("click", function (ev) {
+    var t = ev.target;
+    var card = t.closest && t.closest(".gcard");
+    if (card) { picked = card.getAttribute("data-k"); lastHtml = ""; draw(); return; }
+    if (t.closest && t.closest("[data-back]")) { picked = null; lastHtml = ""; draw(); }
+  });
+
+  load().then(function () { draw(); });
+  setInterval(function () {
+    if (Date.now() - loadedAt > 5 * 60 * 1000) load().then(draw); else draw();
+  }, 1000);
+})();

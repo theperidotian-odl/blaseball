@@ -29,7 +29,7 @@ try {
   const report = await runJob({ sheets, dataDir: arg("data", "data")!, siteDataDir: arg("site-data", "_site/data")!, now, log: (m) => console.log(m) });
   for (const w of report.warnings) console.log(`${report.ok ? "::warning::" : "::error::"}${w}`);
   console.log(JSON.stringify({ ok: report.ok, changed: report.changed, revealed: report.revealed, simulated: report.simulated }));
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `changed=${report.changed}\nok=${report.ok}\n`);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `changed=${report.changed}\nlive=${report.live}\nok=${report.ok}\n`);
   if (!report.ok) process.exitCode = 1;
 } catch (e) {
   console.log(`::error::${e instanceof Error ? e.message : String(e)}`);

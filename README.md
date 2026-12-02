@@ -32,6 +32,20 @@ fixed when that day's first run happens; changing the sheet later that day does 
 The game clock is **Eastern time with daylight saving**: "6am" games start at 6am on a clock in New York all year. Time-of-day
 boons and banes use that clock.
 
+## Watching games live
+
+The website has a **Live Games** page (`live.html`, linked from the stats page). It lists the day's games and lets a viewer open
+one: scoreboard, inning, balls, strikes and outs, the runners, the batter and pitcher, a box score by inning, and a play-by-play
+feed written as plain facts ("Strike, swinging. 0-1."). It plays each game back on the clock of the viewer's device, so every
+viewer sees the same moment, and a play appears only when its time comes.
+
+> **This breaks the "nothing unrevealed is public" rule on purpose.** To let the page run without the job, the whole day's
+> plays are put on the website (in `data/live.dat`) at the first run of the match day, **before** they are shown. They are
+> scrambled with a simple shift cipher (`src/live.ts`, `site/live.js`), which stops casual reading only: anyone who reads the
+> page's files can work out games early. They are not committed to the repository, only published with the site, and they hold
+> names and plays, never attributes, picks or batting orders. If you do not want this, delete the live page's data from the job
+> (the `live.dat` step in `src/job.ts`).
+
 ## Setting it up (once)
 
 You need a GitHub account and a Google account. Claude Code can do the command-line parts if you ask.

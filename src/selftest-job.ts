@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { easternOffsetMinutes, instantOf, simNow } from "./clock.js";
+import { decodeLive } from "./live.js";
 import { unpackDayBuffer } from "./daybuffer.js";
 import { makeSampleLeague } from "./data/sample.js";
 import { runJob, type JobReport } from "./job.js";
@@ -229,6 +230,10 @@ test("job: a whole season, hour by hour, with edits, missed runs and nothing rev
   rep = await run("2026-12-07", "06:05");
   assert.deepStrictEqual(rep.simulated, ["2026-12-07"]);
   assert.equal(rep.revealed, 0);
+  assert.equal(rep.live, true, "the live view's data is published with the website as soon as the day is simulated");
+  const liveText = readFileSync(join(t.site, "live.dat"), "utf8");
+  assert.equal(decodeLive(liveText).games.length, 50);
+  assert.ok(!existsSync(join(t.dir, "live.dat")), "the live data is never put in the committed data folder");
   let state = readState(t.dir);
   assert.equal(state.league.book.games.length, 0);
   assert.equal(state.league.ledger.length, 0);

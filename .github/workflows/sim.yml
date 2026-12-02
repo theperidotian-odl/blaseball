@@ -38,6 +38,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       changed: ${{ steps.job.outputs.changed }}
+      live: ${{ steps.job.outputs.live }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -65,16 +66,16 @@ jobs:
           done
           exit 1
       - name: Build the site
-        if: always() && steps.job.outputs.changed == 'true'
+        if: always() && (steps.job.outputs.changed == 'true' || steps.job.outputs.live == 'true')
         run: cp -r site/. _site/
       - uses: actions/upload-pages-artifact@v3
-        if: always() && steps.job.outputs.changed == 'true'
+        if: always() && (steps.job.outputs.changed == 'true' || steps.job.outputs.live == 'true')
         with:
           path: _site
 
   deploy:
     needs: sim
-    if: always() && needs.sim.outputs.changed == 'true'
+    if: always() && (needs.sim.outputs.changed == 'true' || needs.sim.outputs.live == 'true')
     runs-on: ubuntu-latest
     permissions:
       pages: write

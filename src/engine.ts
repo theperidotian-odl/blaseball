@@ -319,7 +319,7 @@ export function simulateGame(
       const record = (ev: Omit<PlayEvent, "inning" | "half" | "scoreAfter" | "scored">, scored: string[]) => {
         score[off] += scored.length;
         runsThisHalf += scored.length;
-        events.push({ inning, half, ...ev, scored, scoreAfter: { ...score } });
+        events.push({ inning, half, ...ev, t: ticks, scored, scoreAfter: { ...score } });
       };
 
       while (st.outs < CONFIG.outsPerHalf) {
@@ -328,6 +328,9 @@ export function simulateGame(
 
         let balls = 0;
         let strikes = 0;
+        let pitchCodes = "";
+        const pitchTicks: number[] = [];
+        const mark = (code: string): void => { pitchCodes += code; pitchTicks.push(ticks); }; // for the live view; changes no roll
 
         const ctx = (): ModContext => ({
           weather, day, inning, half, outs: st.outs, balls, strikes, bases: st.bases,
@@ -450,6 +453,7 @@ export function simulateGame(
             : check("swingOnBall", swingOnBallThreshold(m), () => X.explainSwingOnBall(m), !flinching);
           T?.(`      -> ${isStrike ? "strike" : "ball"}, ${flinching ? "flinched (no swing)" : swung ? "swings" : "takes it"}`);
           if (!swung) {
+            mark(isStrike ? "C" : "B");
             if (!isStrike) {
               if (++balls >= CONFIG.ballsForWalk) play = advanceOnWalk(batterId, st.bases);
             } else if (++strikes >= CONFIG.strikesForOut) {
@@ -461,17 +465,20 @@ export function simulateGame(
             ? check("contactOnStrike", contactOnStrikeThreshold(m), () => X.explainContactOnStrike(m))
             : check("contactOnBall", contactOnBallThreshold(m), () => X.explainContactOnBall(m));
           if (!contact) {
+            mark("S");
             if (++strikes >= CONFIG.strikesForOut) {
               play = { outcome: "K", bases: [...st.bases] as Bases, scored: [], outsMade: 1 };
             }
             continue;
           }
           if (check("foul", foulThreshold(m), () => X.explainFoul(m))) {
+            mark("F");
             strikes = Math.min(strikes + 1, CONFIG.strikesForOut - 1); // a foul can't be strike three
             continue;
           }
 
           // Ball in play. The fielder it goes to feeds the hit-or-out roll.
+          mark("X");
           const outFielder = pickFielder();
           const mp = matchup(outFielder);
           T?.(`      ball in play; fielder drawn for the hit check: ${nameOf(outFielder)}`);
@@ -516,6 +523,7 @@ export function simulateGame(
             batterId,
             pitcherId,
             outcome: play.outcome,
+            ...(pitchCodes !== "" ? { pitches: pitchCodes, pt: pitchTicks } : {}),
             ...(fielderId !== undefined ? { fielderId } : {}),
           },
           play.scored,

@@ -19,6 +19,7 @@ import { simNow } from "./clock.js";
 import { applySettingsCsv, SETTING_NEXT_START } from "./commandcenter.js";
 import { packDayBuffer, unpackDayBuffer } from "./daybuffer.js";
 import { buildTables } from "./export.js";
+import { buildLiveDay, encodeLive } from "./live.js";
 import { League, type DayBuffer, type NextDay } from "./league.js";
 import { buildDirectory, siteDataFiles, tableSource, type PublicData } from "./publicdata.js";
 import type { SheetsApi } from "./sheet/api.js";
@@ -37,11 +38,16 @@ export interface JobOptions {
   log?: (message: string) => void;
 }
 
+/** The live view's file in the site data folder (published to the website only, never committed). */
+export const LIVE_FILE = "live.dat";
+
 export interface JobReport {
   /** False when something needs the commissioner's attention before the league can go on (the sheet is wrong, or a saved day is missing). */
   ok: boolean;
   /** data/state.json was written. */
   changed: boolean;
+  /** The live view's data was written, so the website needs publishing even if the public state did not change. */
+  live: boolean;
   /** Games added to the public state this run. */
   revealed: number;
   /** Dates of the match days simulated this run. */
@@ -80,7 +86,7 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
   const nowMs = opts.now.getTime();
   const today = simNow(nowMs).date;
   const warnings: string[] = [];
-  const report: JobReport = { ok: true, changed: false, revealed: 0, simulated: [], warnings };
+  const report: JobReport = { ok: true, changed: false, live: false, revealed: 0, simulated: [], warnings };
   const store = new PrivateStore(sheets);
   let lastDay = "";
   let league: League | undefined;
@@ -142,6 +148,7 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
       }
     };
 
+    let liveBuf: DayBuffer | undefined; // the match day the live view shows
     for (let i = 0; i < MAX_DAYS_PER_RUN; i++) {
       let buf: DayBuffer;
       if (league.open) {
@@ -186,6 +193,7 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
       }
       lastDay = `${buf.date}, season ${buf.season} ${buf.kind === "playoff" ? "playoffs" : `day ${buf.seasonDay}`}`;
       report.revealed += league.reveal(buf, nowMs).length;
+      liveBuf = buf;
       if (league.open) break; // some of the day's games have not ended yet
     }
 
@@ -199,6 +207,10 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
     }
     if (opts.siteDataDir) {
       for (const f of siteDataFiles(buildTables(tableSource(league, directory)), league, opts.now)) writeAtomic(join(opts.siteDataDir, f.path), f.content);
+    }
+    if (opts.siteDataDir && liveBuf && (liveBuf.date === today || league.open)) {
+      writeAtomic(join(opts.siteDataDir, LIVE_FILE), encodeLive(buildLiveDay(liveBuf, teams)));
+      report.live = true;
     }
     log(`Revealed ${report.revealed} game(s); public data ${report.changed ? "changed" : "unchanged"}.`);
     return report;

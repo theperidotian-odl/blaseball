@@ -1,0 +1,89 @@
+// The live view's data: one match day's games, play by play, with the time each play happens, so the page can show a game as
+// it "happens". The page shows a play only when its time has come.
+//
+// THIS DATA IS PUBLISHED AHEAD OF TIME. It is put on the website (never in the repository's committed files) before the plays
+// are shown, so anyone who reads the page's files can read a game early. It is scrambled with a simple shift cipher, which
+// stops casual reading only. It is not secret. Player attributes, picks and batting orders are not in it, only names.
+
+import { instantOf } from "./clock.js";
+import type { DayBuffer } from "./league.js";
+import type { Team } from "./types.js";
+
+/** How far the letters of the base64 text are shifted. The page (site/live.js) has the same number. */
+export const LIVE_SHIFT = 19;
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+export interface LiveEvent {
+  /** Tick the play happens on (the game clock: one tick every `d` milliseconds from the start). */
+  t: number;
+  /** Inning, 0 for the top half and 1 for the bottom. */
+  i: number; b: 0 | 1;
+  o: number; oa: number;
+  r: string;
+  /** Pitcher, batter and (steals) runner: indexes into the game's `P` names. */
+  p: number; h: number; ru?: number;
+  /** Who was on each base before the play (index into P, or -1). */
+  bs: [number, number, number];
+  sc: number; sa: number; sh: number;
+  pc?: string; pt?: number[]; n?: string;
+}
+
+export interface LiveGame {
+  k: string;
+  home: { id: string; n: string }; away: { id: string; n: string };
+  /** First pitch (milliseconds since 1970) and the length of a tick in milliseconds. */
+  s: number; d: number; T: number;
+  P: string[];
+  e: LiveEvent[];
+  /** Runs per half inning, for the box score. */
+  ls: { a: number[]; h: number[] };
+  w: "away" | "home" | "tie";
+}
+
+export interface LiveDay { v: 1; date: string; season: number; kind: "regular" | "playoff"; games: LiveGame[] }
+
+export function buildLiveDay(buf: DayBuffer, teams: Team[]): LiveDay {
+  const names = new Map<string, string>();
+  const teamName = new Map<string, string>();
+  for (const t of teams) {
+    teamName.set(t.id, t.name);
+    for (const p of t.players) names.set(p.id, p.name);
+  }
+  const games: LiveGame[] = buf.games.map((g) => {
+    const idx = new Map<string, number>();
+    const P: string[] = [];
+    const at = (id: string | undefined): number => {
+      if (id === undefined) return -1;
+      let i = idx.get(id);
+      if (i === undefined) { i = P.length; idx.set(id, i); P.push(names.get(id) ?? id); }
+      return i;
+    };
+    const tickMs = ((g.endSec - g.startSec) / g.ticks) * 1000;
+    const e: LiveEvent[] = g.result.events.map((ev) => ({
+      t: ev.t ?? 0, i: ev.inning, b: ev.half === "top" ? 0 : 1, o: ev.outsBefore, oa: ev.outsAfter, r: ev.outcome,
+      p: at(ev.pitcherId), h: at(ev.batterId), ...(ev.runnerId !== undefined ? { ru: at(ev.runnerId) } : {}),
+      bs: [at(ev.basesBefore[0] ?? undefined), at(ev.basesBefore[1] ?? undefined), at(ev.basesBefore[2] ?? undefined)],
+      sc: ev.scored.length, sa: ev.scoreAfter.away, sh: ev.scoreAfter.home,
+      ...(ev.pitches !== undefined ? { pc: ev.pitches, ...(ev.pt ? { pt: ev.pt } : {}) } : {}),
+      ...(ev.note !== undefined ? { n: ev.note } : {}),
+    }));
+    return {
+      k: g.key,
+      home: { id: g.homeId, n: teamName.get(g.homeId) ?? g.homeId }, away: { id: g.awayId, n: teamName.get(g.awayId) ?? g.awayId },
+      s: instantOf(buf.date, g.startSec), d: tickMs, T: g.ticks, P, e,
+      ls: { a: g.result.lineScore.away, h: g.result.lineScore.home }, w: g.result.winner,
+    };
+  });
+  return { v: 1, date: buf.date, season: buf.season, kind: buf.kind, games };
+}
+
+/** The shift cipher over the base64 text. */
+export function shiftText(text: string, by: number): string {
+  return [...text].map((ch) => {
+    const i = ALPHABET.indexOf(ch);
+    return i < 0 ? ch : ALPHABET[(i + by + 64) % 64]!;
+  }).join("");
+}
+
+export const encodeLive = (day: LiveDay): string => shiftText(Buffer.from(JSON.stringify(day), "utf8").toString("base64"), LIVE_SHIFT);
+export const decodeLive = (text: string): LiveDay => JSON.parse(Buffer.from(shiftText(text.trim(), -LIVE_SHIFT), "base64").toString("utf8")) as LiveDay;
