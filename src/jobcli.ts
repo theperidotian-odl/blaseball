@@ -8,7 +8,7 @@
 
 import { appendFileSync } from "node:fs";
 import { runJob } from "./job.js";
-import { GoogleSheetsApi, parseServiceAccountKey } from "./sheet/api.js";
+import { GoogleSheetsApi, sheetIdFrom, parseServiceAccountKey } from "./sheet/api.js";
 
 const args = process.argv.slice(2);
 const arg = (name: string, fallback?: string): string | undefined => {
@@ -23,7 +23,7 @@ const need = (name: string): string => {
 };
 
 try {
-  const sheets = new GoogleSheetsApi(need("COMMAND_CENTER_SHEET_ID").trim(), parseServiceAccountKey(need("GOOGLE_SERVICE_ACCOUNT_JSON")));
+  const sheets = new GoogleSheetsApi(sheetIdFrom(need("COMMAND_CENTER_SHEET_ID")), parseServiceAccountKey(need("GOOGLE_SERVICE_ACCOUNT_JSON")));
   const now = arg("now") ? new Date(arg("now")!) : new Date();
   if (Number.isNaN(now.getTime())) throw new Error(`--now "${arg("now")}" is not a date and time`);
   const report = await runJob({ sheets, dataDir: arg("data", "data")!, siteDataDir: arg("site-data", "_site/data")!, now, log: (m) => console.log(m) });

@@ -33,6 +33,16 @@ export function parseServiceAccountKey(text: string): ServiceAccountKey {
   return key as ServiceAccountKey;
 }
 
+/** The sheet ID from what was pasted: the ID itself, or the sheet's whole address. Throws a plain message if it is neither. */
+export function sheetIdFrom(raw: string): string {
+  const text = raw.trim();
+  const id = /\/spreadsheets\/d\/([A-Za-z0-9_-]+)/.exec(text)?.[1] ?? text;
+  if (!/^[A-Za-z0-9_-]{20,}$/.test(id)) {
+    throw new Error("COMMAND_CENTER_SHEET_ID does not look like a sheet ID. It is the long part of the sheet's address between /d/ and /edit (letters, digits, - and _ only, no spaces or quotes).");
+  }
+  return id;
+}
+
 export class GoogleSheetsApi implements SheetsApi {
   private token: { value: string; expires: number } | undefined;
 
@@ -72,7 +82,7 @@ export class GoogleSheetsApi implements SheetsApi {
       if ((res.status === 429 || res.status >= 500) && attempt < 4) { await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt)); continue; }
       const text = await res.text();
       const hint = res.status === 403 || res.status === 404 ? " Check that the sheet is shared with the service account's email address as Editor, and that the sheet ID is right." : "";
-      throw new Error(`Google Sheets answered ${res.status} for ${init.method ?? "GET"} ${path.split("?")[0]}: ${text.slice(0, 300)}${hint}`);
+      throw new Error(`Google Sheets answered ${res.status} for ${init.method ?? "GET"} ${path.split("?")[0]}: ${/^\s*<(!doctype|html)/i.test(text) ? "(a web page, not data)" : text.slice(0, 300)}${hint || (res.status === 400 ? " The sheet ID is probably wrong, or the file is not a Google Sheet (an uploaded Excel file does not work: use File, Save as Google Sheets)." : "")}`);
     }
   }
 

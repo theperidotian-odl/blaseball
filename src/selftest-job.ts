@@ -14,7 +14,7 @@ import { dayKey, PRIVATE_TAB, PrivateStore } from "./sheet/private.js";
 import { MemorySheets } from "./sheet/memory.js";
 import { SheetProblems, teamsFromPlayersTable } from "./sheet/roster.js";
 import { addRosterColumns, playersSheetTable } from "./sheet/template.js";
-import { GoogleSheetsApi } from "./sheet/api.js";
+import { GoogleSheetsApi, sheetIdFrom } from "./sheet/api.js";
 import { FIELD_POSITIONS, STAT_NAMES, type Team } from "./types.js";
 
 let passed = 0;
@@ -427,6 +427,14 @@ test("job: a Google outage fails the run without touching the public data", asyn
   assert.match(rep.warnings.join(), /503/);
   assert.equal(existsSync(join(t.dir, "state.json")), false);
   t.cleanup();
+});
+
+test("sheet id: accepts the id or the whole address, refuses anything else", () => {
+  const id = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde";
+  assert.equal(sheetIdFrom(`  ${id}\n`), id);
+  assert.equal(sheetIdFrom(`https://docs.google.com/spreadsheets/d/${id}/edit#gid=0`), id);
+  assert.throws(() => sheetIdFrom("a b"), /does not look like a sheet ID/);
+  assert.throws(() => sheetIdFrom("short"), /does not look like a sheet ID/);
 });
 
 await queue;
