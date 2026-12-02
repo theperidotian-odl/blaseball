@@ -37,27 +37,6 @@ export const CONFIG = {
   double: { constant: 0.16 },
   triple: { constant: 0.045 },
 
-  /**
-   * PLACEHOLDERS. Blaseball's rolls for these were never solved (only the roll order is known), so these are
-   * flat numbers, not Blaseball's. Replace them with your own rules.
-   */
-  placeholders: {
-    /** Per pitch, per runner with the next base open: chance of attempting a steal. */
-    stealAttempt: 0.01,
-    /** Chance an attempted steal succeeds. */
-    stealSuccess: 0.7,
-    /** Fly out: each runner (last base first) with the next base open advances / tags up with this chance. */
-    flyOutAdvance: 0.4,
-    /** Ground ball, runner on first, fewer than 2 outs: chance of a double play. */
-    doublePlay: 0.3,
-    /** Otherwise, chance the lead force runner is retired instead (fielder's choice). */
-    fieldersChoice: 0.3,
-    /** Ground out: runners who are not forced advance with this chance. */
-    groundOutAdvance: 0.3,
-    /** On a single or double: each runner (last base first) with the next base open takes an extra base with this chance. */
-    hitExtraAdvance: 0.4,
-  },
-
   // League and schedule
   /** Hour (Eastern) a game starts when no schedule is given (single games, traces). The league sets its own hours. */
   defaultGameHour: 19,

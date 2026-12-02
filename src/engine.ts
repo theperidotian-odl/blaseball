@@ -1,3 +1,4 @@
+import { stealAttemptChance, stealSuccessChance, extraBaseChance, tagUpChance, groundAdvanceChance, doublePlayChance, fieldersChoiceChance, type Fielders, type Runner } from "./baserunning.js";
 import { CONFIG } from "./config.js";
 import { deriveFactors } from "./factors.js";
 import { effectiveStats, validateJerseys, validatePlayer } from "./modifiers.js";
@@ -64,7 +65,7 @@ export function validateTeam(team: Team): void {
   if (problems.length) throw new Error(problems.join("\n"));
 }
 
-// ---- Baserunning (placeholders where Blaseball's rolls were never solved) -----
+// ---- Baserunning (invented formulas in baserunning.ts; Blaseball's rolls were never solved) -----
 
 interface PlayOutcome {
   outcome: PAOutcome;
@@ -73,18 +74,27 @@ interface PlayOutcome {
   outsMade: number;
 }
 
-const P = CONFIG.placeholders;
+/** What the baserunning rolls need: each runner's chances, from baserunning.ts, for the game being played. */
+interface RunModel {
+  extra(id: string, hit: "1B" | "2B", from: 1 | 2 | 3): number;
+  tagUp(id: string, from: 1 | 2 | 3): number;
+  ground(id: string, from: 2 | 3): number;
+  doublePlay(batterId: string, fielderId: string): number;
+  fieldersChoice(leadRunnerId: string): number;
+}
 
-/** One placeholder yes/no roll: true if a fresh random number is below the threshold. The label is for the trace. */
+/** One yes/no roll: true if a fresh random number is below the threshold. The label is for the trace. */
 type Roller = (label: string, threshold: number) => boolean;
 
 /** Move runners after a batted ball in play. Hits move everyone by the hit's length, then may take an extra base. */
-function advanceOnHit(n: 1 | 2 | 3 | 4, batterId: string, bases: Bases, roll: Roller): PlayOutcome {
+function advanceOnHit(n: 1 | 2 | 3 | 4, batterId: string, bases: Bases, roll: Roller, m: RunModel): PlayOutcome {
   const outcome: PAOutcome = (["1B", "2B", "3B", "HR"] as const)[n - 1]!;
   const scored: string[] = [];
   const nb: Bases = [null, null, null];
+  const origin = new Map<string, 1 | 2 | 3>();
   bases.forEach((r, i) => {
     if (!r) return;
+    origin.set(r, (i + 1) as 1 | 2 | 3);
     const pos = i + n;
     if (pos >= 3) scored.push(r);
     else nb[pos] = r;
@@ -100,8 +110,8 @@ function advanceOnHit(n: 1 | 2 | 3 | 4, batterId: string, bases: Bases, roll: Ro
       const r = nb[pos];
       if (!r || r === batterId) continue;
       if (pos === 2) {
-        if (roll("runner on 3rd takes an extra base home", P.hitExtraAdvance)) { scored.push(r); nb[pos] = null; }
-      } else if (nb[pos + 1] === null && roll(`runner on base ${pos + 1} takes an extra base`, P.hitExtraAdvance)) {
+        if (roll(`runner from base ${origin.get(r)} takes an extra base home`, m.extra(r, n === 1 ? "1B" : "2B", origin.get(r)!))) { scored.push(r); nb[pos] = null; }
+      } else if (nb[pos + 1] === null && roll(`runner from base ${origin.get(r)} takes an extra base`, m.extra(r, "1B", origin.get(r)!))) {
         nb[pos + 1] = r;
         nb[pos] = null;
       }
@@ -121,7 +131,7 @@ function advanceOnWalk(batterId: string, bases: Bases): PlayOutcome {
   return { outcome: "BB", bases: n, scored, outsMade: 0 };
 }
 
-function advanceOnFlyOut(bases: Bases, outsBefore: number, roll: Roller): PlayOutcome {
+function advanceOnFlyOut(bases: Bases, outsBefore: number, roll: Roller, m: RunModel): PlayOutcome {
   const scored: string[] = [];
   const nb: Bases = [...bases];
   if (outsBefore + 1 < CONFIG.outsPerHalf) {
@@ -129,7 +139,7 @@ function advanceOnFlyOut(bases: Bases, outsBefore: number, roll: Roller): PlayOu
       const r = nb[pos];
       if (!r) continue;
       if (pos < 2 && nb[pos + 1] !== null) continue;
-      if (roll(`runner on base ${pos + 1} tags up`, P.flyOutAdvance)) {
+      if (roll(`runner on base ${pos + 1} tags up`, m.tagUp(r, (pos + 1) as 1 | 2 | 3))) {
         if (pos === 2) scored.push(r);
         else nb[pos + 1] = r;
         nb[pos] = null;
@@ -140,7 +150,7 @@ function advanceOnFlyOut(bases: Bases, outsBefore: number, roll: Roller): PlayOu
 }
 
 /** Forced runners always move; the rest move with the placeholder chance. Nobody moves if the inning just ended. */
-function groundAdvance(before: Bases, remaining: Bases, outsAfter: number, roll: Roller): { bases: Bases; scored: string[] } {
+function groundAdvance(before: Bases, remaining: Bases, outsAfter: number, roll: Roller, m: RunModel): { bases: Bases; scored: string[] } {
   const scored: string[] = [];
   const nb: Bases = [...remaining];
   if (outsAfter >= CONFIG.outsPerHalf) return { bases: nb, scored };
@@ -150,30 +160,30 @@ function groundAdvance(before: Bases, remaining: Bases, outsAfter: number, roll:
     const r = nb[pos];
     if (!r) continue;
     const forced = pos < forcedUntil;
-    if (!forced && !roll(`unforced runner on base ${pos + 1} advances`, P.groundOutAdvance)) continue;
+    if (!forced && !roll(`unforced runner on base ${pos + 1} advances`, m.ground(r, (pos + 1) as 2 | 3))) continue;
     if (pos === 2) { scored.push(r); nb[pos] = null; }
     else if (nb[pos + 1] === null) { nb[pos + 1] = r; nb[pos] = null; }
   }
   return { bases: nb, scored };
 }
 
-function advanceOnGroundOut(batterId: string, bases: Bases, outsBefore: number, roll: Roller): PlayOutcome {
+function advanceOnGroundOut(batterId: string, bases: Bases, outsBefore: number, fielderId: string, roll: Roller, m: RunModel): PlayOutcome {
   const runnerOnFirst = bases[0];
   if (runnerOnFirst && outsBefore < CONFIG.outsPerHalf - 1) {
-    if (roll("double play", P.doublePlay)) {
+    if (roll("double play", m.doublePlay(batterId, fielderId))) {
       const rem: Bases = [null, bases[1], bases[2]];
-      const g = groundAdvance(bases, rem, outsBefore + 2, roll);
+      const g = groundAdvance(bases, rem, outsBefore + 2, roll, m);
       return { outcome: "DP", bases: g.bases, scored: g.scored, outsMade: 2 };
     }
-    if (roll("fielder's choice", P.fieldersChoice)) {
+    if (roll("fielder's choice", m.fieldersChoice(runnerOnFirst))) {
       const rem: Bases = [null, bases[1], bases[2]];
-      const g = groundAdvance(bases, rem, outsBefore + 1, roll);
+      const g = groundAdvance(bases, rem, outsBefore + 1, roll, m);
       const nb: Bases = [...g.bases];
       nb[0] = batterId;
       return { outcome: "FC", bases: nb, scored: g.scored, outsMade: 1 };
     }
   }
-  const g = groundAdvance(bases, bases, outsBefore + 1, roll);
+  const g = groundAdvance(bases, bases, outsBefore + 1, roll, m);
   return { outcome: "GO", bases: g.bases, scored: g.scored, outsMade: 1 };
 }
 
@@ -257,11 +267,24 @@ export function simulateGame(
     T(fmtProfile(p, bd.get(id)!, vibe.get(id)!, day, role, !!worn.away || !!worn.home));
   };
   if (T) T(fmtFactorHeader(away, home, schedule, factors, day, starter));
-  /** Placeholder yes/no roll used by the baserunning rules. */
+  /** An attribute of a player as the baserunning formulas see it: effective, with vibes, kept between 0 and 1. */
+  const sk = (id: string, stat: "baseThirst" | "laserlikeness" | "continuation" | "indulgence" | "anticapitalism" | "watchfulness" | "tenaciousness"): number =>
+    Math.min(1, Math.max(0, eff.get(id)![stat] * (1 + 0.2 * vibe.get(id)!)));
+  const asRunner = (id: string): Runner => ({ baseThirst: sk(id, "baseThirst"), laserlikeness: sk(id, "laserlikeness"), continuation: sk(id, "continuation"), indulgence: sk(id, "indulgence") });
+  const avgOf = (ids: string[], stat: "anticapitalism" | "watchfulness") => ids.reduce((a, id) => a + sk(id, stat), 0) / ids.length;
+  const asFielders = (ids: string[]): Fielders => ({ anticapitalism: avgOf(ids, "anticapitalism"), watchfulness: avgOf(ids, "watchfulness") });
+  const run: RunModel = {
+    extra: (id, hit, from) => extraBaseChance(asRunner(id), hit, from),
+    tagUp: (id, from) => tagUpChance(asRunner(id), from),
+    ground: (id, from) => groundAdvanceChance(asRunner(id), from),
+    doublePlay: (batter, fielder) => doublePlayChance(sk(batter, "laserlikeness"), sk(fielder, "tenaciousness")),
+    fieldersChoice: (lead) => fieldersChoiceChance(sk(lead, "laserlikeness")),
+  };
+  /** Yes/no roll used by the baserunning rules. */
   const roll: Roller = (label, threshold) => {
     const r = rng();
     const yes = r < threshold;
-    T?.(`      [placeholder] ${label}: roll ${f3(r)} < ${f3(threshold)}? ${yes ? "YES" : "no"}`);
+    T?.(`      [invented] ${label}: roll ${f3(r)} < ${f3(threshold)}? ${yes ? "YES" : "no"}`);
     return yes;
   };
 
@@ -361,19 +384,22 @@ export function simulateGame(
           return yes;
         };
 
-        /** Between pitches: each runner with an open base ahead may try to steal (placeholder numbers). */
+        /** Between pitches: each runner with an open base ahead may try to steal (invented formulas). */
         const trySteal = (): boolean => {
           for (const pos of [1, 0] as const) {
             const r = st.bases[pos];
             if (!r || st.bases[pos + 1] !== null) continue;
+            const fielders = asFielders([...teams[def].lineup, pitcherId]);
+            const pAttempt = stealAttemptChance(asRunner(r), fielders, (pos + 1) as 1 | 2);
             const ra = rng();
-            T?.(`      [placeholder] steal attempt by ${nameOf(r)} from base ${pos + 1}: roll ${f3(ra)} < ${f3(P.stealAttempt)}? ${ra < P.stealAttempt ? "YES" : "no"}`);
-            if (ra >= P.stealAttempt) continue;
+            T?.(`      [invented] steal attempt by ${nameOf(r)} from base ${pos + 1}: roll ${f3(ra)} < ${f3(pAttempt)}? ${ra < pAttempt ? "YES" : "no"}`);
+            if (ra >= pAttempt) continue;
+            const pSafe = stealSuccessChance(asRunner(r), fielders);
             const basesBefore = [...st.bases] as Bases;
             const outsBefore = st.outs;
             const rs = rng();
-            T?.(`      [placeholder] steal success: roll ${f3(rs)} < ${f3(P.stealSuccess)}? ${rs < P.stealSuccess ? "YES (safe)" : "no (caught)"}`);
-            if (rs < P.stealSuccess) {
+            T?.(`      [invented] steal success: roll ${f3(rs)} < ${f3(pSafe)}? ${rs < pSafe ? "YES (safe)" : "no (caught)"}`);
+            if (rs < pSafe) {
               st.bases[pos + 1] = r;
               st.bases[pos] = null;
               record({ outsBefore, outsAfter: st.outs, basesBefore, batterId, pitcherId, outcome: "SB", runnerId: r }, []);
@@ -456,10 +482,10 @@ export function simulateGame(
             T?.(`      fielder who makes the play: ${nameOf(fielderId)}`);
             showPlayer(fielderId, "fielder");
             play = isFly
-              ? advanceOnFlyOut(st.bases, st.outs, roll)
-              : advanceOnGroundOut(batterId, st.bases, st.outs, roll);
+              ? advanceOnFlyOut(st.bases, st.outs, roll, run)
+              : advanceOnGroundOut(batterId, st.bases, st.outs, fielderId, roll, run);
           } else if (check("homeRun", homeRunThreshold(mp), () => X.explainHomeRun(mp))) {
-            play = advanceOnHit(4, batterId, st.bases, roll);
+            play = advanceOnHit(4, batterId, st.bases, roll, run);
           } else {
             const hitFielder = pickFielder();
             const mh = matchup(hitFielder);
@@ -467,7 +493,7 @@ export function simulateGame(
             showPlayer(hitFielder, "fielder");
             const dbl = check("double", doubleThreshold(mh), () => X.explainDouble(mh));
             const trp = check("triple", tripleThreshold(mh), () => X.explainTriple(mh));
-            play = advanceOnHit(trp ? 3 : dbl ? 2 : 1, batterId, st.bases, roll);
+            play = advanceOnHit(trp ? 3 : dbl ? 2 : 1, batterId, st.bases, roll, run);
           }
         }
         if (aborted) break; // caught stealing ended the inning; the same batter leads off next time

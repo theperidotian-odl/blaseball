@@ -26,7 +26,7 @@ export function fmtFactorHeader(
     "  (base / multiplier for patheticism, tragicness, buoyancy), plus jersey points, then kept between " + `${CONFIG.statMin * S} and ${CONFIG.statMax * S}.`,
     "  A '*' after an attribute in a formula means it is multiplied by (1 + 0.2 x that player's vibes).",
     "  Every yes/no check is: draw a random number from 0 to 1; YES if it is below the threshold.",
-    "  Lines tagged [placeholder] use flat numbers from config.ts, not Blaseball formulas.",
+    "  Lines tagged [invented] use the baserunning formulas in baserunning.ts, which are invented, not Blaseball's.",
     "=".repeat(78),
   ].join("\n");
 }

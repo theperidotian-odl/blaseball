@@ -10,6 +10,9 @@ your own computer.
 - **This repository** (public): the sim code (`src/`), the public results (`data/state.json`), the website (`site/`), and the
   hourly job (`.github/workflows/sim.yml`).
 
+> **Baserunning is invented.** Blaseball's own steal, advancement and double-play rolls were never solved, so the formulas in
+> `src/baserunning.ts` are made up (from the stats believed to matter) and tuned to give real-baseball rates. Change them there.
+
 > **The sim code is public.** Anyone can read how games are simulated, including the formulas. What stays private is the
 > players' attributes, boons and banes, batting orders, the league's random seed, and games that have not finished yet.
 
