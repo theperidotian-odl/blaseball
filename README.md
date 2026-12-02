@@ -48,7 +48,7 @@ You need a GitHub account and a Google account. Claude Code can do the command-l
    Or from a terminal: `gh secret set GOOGLE_SERVICE_ACCOUNT_JSON < key.json` and `gh secret set COMMAND_CENTER_SHEET_ID`.
    Never commit the key file.
 4. **GitHub Pages.** Settings, Pages, Source: **GitHub Actions**.
-5. **The Players tab needs four extra columns** (see below). If you have the old tab as a CSV, `npm run sheet -- upgrade --in old.csv --out new.csv` adds them
+5. **The Players tab needs three extra columns** (see below). If you have the old tab as a CSV, `npm run sheet -- upgrade --in old.csv --out new.csv` adds them
    from the Role column and row order. Import the result over the Players tab.
 6. **Set the first season's start**: Settings tab, cell B2 (`next_season_start`): a Monday, written `YYYY-MM-DD`.
 7. **First run:** Actions tab, "Daily sim", Run workflow. It creates the hidden tab and the first public data, and the status
@@ -64,16 +64,15 @@ One row per player. Columns are found by their heading, so their order does not 
 | --- | --- |
 | ID | The sim matches players by ID. Do not change it. |
 | Name | Shown on the site. Must be unique. |
-| Team | Team code (PHI, NYE, ...). Empty means free agent: the player is not on any team. |
+| Team | Team code (PHI, NYXL, LV, SC, ...). Empty means free agent: the player is not on any team. |
 | Role | For reading only; the job ignores it. |
 | 26 attributes | Whole or decimal numbers from 0 to 100. |
 | 12 boon/bane columns | Pick from the list, or leave empty for none. |
 | **Batting order** | 1 to 8 for the eight players who bat, no repeats. Empty for everyone else. |
 | **Rotation spot** | 1 to 5 for the starting pitchers, no repeats and no gaps. |
-| **Bullpen order** | 1, 2, 3 ... for relievers (not used by the sim yet). |
 | **Fielding position** | C, 1B, 2B, 3B, SS, LF, CF, RF for the batting-order players; no two the same. Optional (not used by the sim yet). |
 
-A player can be in only one of batting order, rotation and bullpen. A team needs 8 in the batting order and at least one in the rotation.
+A team has exactly 13 players: 8 fielders (batting order 1 to 8) and 5 pitchers (rotation spots 1 to 5). A player is in one or the other. There is no bullpen and no bench.
 The teams in the league cannot change once it has started.
 
 If anything on the tab is wrong, the job changes nothing, the run is marked failed (GitHub usually emails you about failed runs), and the Warning line in
@@ -127,7 +126,7 @@ npm ci
 npm test          # the sim, day-by-day play, and the job against an in-memory sheet
 npm run typecheck
 npm run job       # one run of the daily job (needs the two secrets as environment variables)
-npm run sheet -- new --players players.csv --out players-tab.csv   # a Players tab from a player CSV
+npm run sheet -- real --players real-players.csv --out players-tab.csv   # a Players tab from the real player list
 ```
 
 Layout: `src/league.ts` plays a match day (`simulateDay`, then `reveal`); `src/job.ts` is one hourly run; `src/sheet/` reads and

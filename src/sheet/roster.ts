@@ -1,7 +1,7 @@
 // Turns the Command Center's Players tab into the league's teams.
 //
 // The tab holds one row per player: ID, Name, Team, Role (for reading only), the 26 attributes, the 12 boon/bane columns, and
-// the four columns that say how a team plays them: Batting order (1-8), Rotation spot (1-5), Bullpen order (1, 2, ...) and
+// the three columns that say how a team plays them: Batting order (1-8), Rotation spot (1-5) and
 // Fielding position (optional: the sim does not use it yet). A blank Team means a free agent. Columns are found by their
 // header, so their order on the sheet does not matter. Everything is checked before any team is accepted.
 
@@ -10,8 +10,9 @@ import { EXAMPLE_TEAMS } from "../data/sample.js";
 import { validateTeam } from "../engine.js";
 import { FIELD_POSITIONS, ORIENTATION_KEYS, type FieldPosition, type Player, type Team } from "../types.js";
 
-export const ROSTER_COLUMNS = ["Team", "Batting order", "Rotation spot", "Bullpen order", "Fielding position"] as const;
+export const ROSTER_COLUMNS = ["Team", "Batting order", "Rotation spot", "Fielding position"] as const;
 export const MAX_ROTATION = 5;
+export const TEAM_SIZE = 13;
 
 /** The sheet has mistakes. `problems` lists every one found, each naming the row or team. */
 export class SheetProblems extends Error {
@@ -21,7 +22,7 @@ export class SheetProblems extends Error {
   }
 }
 
-interface Row { player: Player; row: number; team: string; bat: string; rot: string; pen: string; pos: string }
+interface Row { player: Player; row: number; team: string; bat: string; rot: string; pos: string }
 
 /** Reads a small whole number from a cell: blank is "none"; anything else that is not a whole number from 1 up is a problem. */
 function order(raw: string, what: string, who: string, problems: string[]): number | undefined {
@@ -66,7 +67,7 @@ export function teamsFromPlayersTable(table: string[][]): Team[] {
     if (team === "") continue; // a free agent
     if (!known.has(team)) { problems.push(`row ${r.row} (${r.name}): "${team}" is not a team (teams are ${[...known.keys()].join(", ")})`); continue; }
     const player: Player = { id: r.id, name: r.name, stats: r.stats, boons: r.boons, banes: r.banes };
-    const row: Row = { player, row: r.row, team, bat: r.cells["Batting order"]!, rot: r.cells["Rotation spot"]!, pen: r.cells["Bullpen order"]!, pos: r.cells["Fielding position"]! };
+    const row: Row = { player, row: r.row, team, bat: r.cells["Batting order"]!, rot: r.cells["Rotation spot"]!, pos: r.cells["Fielding position"]! };
     byTeam.set(team, [...(byTeam.get(team) ?? []), row]);
   }
 
@@ -76,17 +77,15 @@ export function teamsFromPlayersTable(table: string[][]): Team[] {
     if (!rows) continue;
     const bat: { who: string; n: number; player: Player }[] = [];
     const rot: typeof bat = [];
-    const pen: typeof bat = [];
     const positions: Record<string, FieldPosition> = {};
     const taken = new Map<FieldPosition, string>();
     for (const r of rows) {
       const who = `${r.player.name} (row ${r.row})`;
-      const b = order(r.bat, "Batting order", who, problems), s = order(r.rot, "Rotation spot", who, problems), p = order(r.pen, "Bullpen order", who, problems);
-      const groups = [b !== undefined, s !== undefined, p !== undefined].filter(Boolean).length;
-      if (groups > 1) problems.push(`${id}: ${who} is in more than one of batting order, rotation and bullpen`);
+      const b = order(r.bat, "Batting order", who, problems), s = order(r.rot, "Rotation spot", who, problems);
+      if (b !== undefined && s !== undefined) problems.push(`${id}: ${who} is in both the batting order and the rotation`);
+      else if (b === undefined && s === undefined) problems.push(`${id}: ${who} has neither a batting order nor a rotation spot`);
       if (b !== undefined) bat.push({ who, n: b, player: r.player });
       if (s !== undefined) rot.push({ who, n: s, player: r.player });
-      if (p !== undefined) pen.push({ who, n: p, player: r.player });
       if (r.pos !== "") {
         const pos = FIELD_POSITIONS.find((f) => f.toLowerCase() === r.pos.toLowerCase());
         if (!pos) problems.push(`${who}: "${r.pos}" is not a fielding position (use ${FIELD_POSITIONS.join(", ")})`);
@@ -97,14 +96,14 @@ export function teamsFromPlayersTable(table: string[][]): Team[] {
     }
     const lineup = sequence(bat, "batting order", id, problems, 8);
     const rotation = sequence(rot, "rotation spot", id, problems, MAX_ROTATION);
-    const bullpen = sequence(pen, "bullpen order", id, problems);
     if (lineup.length !== 8) problems.push(`${id}: the batting order needs 8 players (found ${lineup.length})`);
-    if (rotation.length < 1) problems.push(`${id}: needs at least one player in the rotation`);
+    if (rotation.length !== MAX_ROTATION) problems.push(`${id}: the rotation needs ${MAX_ROTATION} players (found ${rotation.length})`);
+    if (rows.length !== TEAM_SIZE) problems.push(`${id} has ${rows.length} players; a team has ${TEAM_SIZE} (8 fielders and 5 pitchers)`);
     teams.push({
       id, name: meta.name, conference: meta.group.conference, division: meta.group.division,
       park: { name: `${meta.name} Park`, orientation: ORIENTATION_KEYS[meta.index % ORIENTATION_KEYS.length]! },
       players: rows.map((r) => r.player), positions,
-      lineup: lineup.map((p) => p.id), rotation: rotation.map((p) => p.id), bullpen: bullpen.map((p) => p.id),
+      lineup: lineup.map((p) => p.id), rotation: rotation.map((p) => p.id), bullpen: [],
     });
   }
   if (problems.length === 0) {

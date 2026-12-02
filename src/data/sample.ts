@@ -12,7 +12,7 @@ export interface Group {
 
 export const EXAMPLE_TEAMS: { id: string; name: string; group: Group }[] = [
   { id: "PHI", name: "Philadelphia Fusion", group: { conference: "A", division: "A1" } },
-  { id: "NYE", name: "New York Excelsior", group: { conference: "A", division: "A1" } },
+  { id: "NYXL", name: "New York Excelsior", group: { conference: "A", division: "A1" } },
   { id: "MIA", name: "Miami Mutineers", group: { conference: "A", division: "A2" } },
   { id: "MIN", name: "Minnesota Rokkr", group: { conference: "B", division: "B2" } },
   { id: "ATL", name: "Atlanta Reign", group: { conference: "A", division: "A2" } },
@@ -24,13 +24,13 @@ export const EXAMPLE_TEAMS: { id: string; name: string; group: Group }[] = [
   { id: "SEA", name: "Seattle Surge", group: { conference: "B", division: "B1" } },
   { id: "HOU", name: "Houston Outlaws", group: { conference: "B", division: "B2" } },
   { id: "BOS", name: "Boston Uprising", group: { conference: "A", division: "A1" } },
-  { id: "LVE", name: "Las Vegas Eternal", group: { conference: "B", division: "B1" } },
+  { id: "LV", name: "Las Vegas Eternal", group: { conference: "B", division: "B1" } },
   { id: "WAS", name: "Washington Justice", group: { conference: "A", division: "A1" } },
   { id: "SFS", name: "San Francisco Shock", group: { conference: "B", division: "B1" } },
   { id: "SLC", name: "Salt Lake City Supernova", group: { conference: "B", division: "B2" } },
   { id: "CLE", name: "Cleveland Centurions", group: { conference: "A", division: "A2" } },
   { id: "DEN", name: "Denver Titans", group: { conference: "B", division: "B2" } },
-  { id: "SCV", name: "Space Coast Voyagers", group: { conference: "A", division: "A2" } },
+  { id: "SC", name: "Space Coast Voyagers", group: { conference: "A", division: "A2" } },
 ];
 
 export function makeSampleTeam(

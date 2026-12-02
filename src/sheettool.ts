@@ -3,8 +3,13 @@
 //   npm run sheet -- new     --players players.csv [--seed league] --out players-tab.csv
 //        Deals the players in a CSV (Name, the 26 attributes, the picks) onto the 20 teams at random, as the demo did, and writes
 //        a Players tab with the roster columns filled in. IDs are p001, p002 ... in the order of the input file.
+//   npm run sheet -- real --players real-players.csv --out players-tab.csv
+//        Builds a Players tab from the league's real player list (Name, Team, TRI, position, the attributes, the picks). The Team
+//        column gets the team code (TRI). IDs are p001, p002 ... in file order. The list has no batting or rotation order, so each
+//        team's fielders are put in the batting order in file order and its pitchers in the rotation in file order: a starting
+//        point to edit in the sheet. Players with no team stay in the tab with an empty Team (free agents).
 //   npm run sheet -- upgrade --in players-tab-old.csv --out players-tab.csv
-//        Adds the four roster columns (Batting order, Rotation spot, Bullpen order, Fielding position) to a Players tab that
+//        Adds the three roster columns (Batting order, Rotation spot, Fielding position) to a Players tab that
 //        has the Role column but not those. Teams and roles stay as they are; orders follow the sheet's row order.
 //
 // The output is a CSV: in Google Sheets use File, Import, "Replace current sheet" (or paste it over the Players tab).
@@ -13,7 +18,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { toCsv } from "./commandcenter.js";
 import { dealPlayers, parsePlayers } from "./data/load.js";
-import { addRosterColumns, parseCsv, playersSheetTable } from "./sheet/template.js";
+import { NEW_COLUMNS, addRosterColumns, parseCsv, playersSheetTable } from "./sheet/template.js";
+import { playerHeaders } from "./commandcenter.js";
+import { teamsFromPlayersTable } from "./sheet/roster.js";
+import { FIELD_POSITIONS, STAT_NAMES } from "./types.js";
 
 const [cmd, ...rest] = process.argv.slice(2);
 const arg = (name: string, fallback?: string): string | undefined => {
@@ -33,12 +41,39 @@ try {
     writeFileSync(need("out"), toCsv(table));
     console.log(`${deal.teams.length} teams, ${table.length - 1} rostered players, ${deal.unassigned.length} free agent(s) left out -> ${arg("out")}`);
     console.log("Free agents have no row until you add them (leave Team empty).");
+  } else if (cmd === "real") {
+    const src = parseCsv(readFileSync(need("players"), "utf8"));
+    parsePlayers(need("players")); // checks every name, attribute and pick
+    const head = src[0]!.map((h) => h.trim().toLowerCase());
+    const at = (name: string) => head.indexOf(name.toLowerCase());
+    const posCol = head.indexOf("", 3); // the unnamed column after TRI
+    const teamCol = at("tri");
+    if (teamCol < 0 || posCol < 0) throw new Error("The player list needs a TRI column and a position column right after it");
+    const pickCols = playerHeaders().slice(4 + STAT_NAMES.length);
+    const used = new Map<string, { bat: number; rot: number }>();
+    const rows = src.slice(1).map((r, i) => {
+      const team = (r[teamCol] ?? "").trim(), pos = (r[posCol] ?? "").trim();
+      const c = used.get(team) ?? { bat: 0, rot: 0 };
+      used.set(team, c);
+      const field = FIELD_POSITIONS.find((f) => f === pos);
+      if (team && pos && !field && pos !== "P") throw new Error(`row ${i + 2}: "${pos}" is not a position (use ${FIELD_POSITIONS.join(", ")} or P)`);
+      return [
+        `p${String(i + 1).padStart(3, "0")}`, (r[at("name")] ?? "").trim(), team, team ? (field ?? "starter") : "",
+        ...STAT_NAMES.map((n) => (r[at(n)] ?? "").trim()),
+        ...pickCols.map((h) => (r[at(h)] ?? "").trim()),
+        team && field ? String(++c.bat) : "", team && pos === "P" ? String(++c.rot) : "", team ? (field ?? "") : "",
+      ];
+    });
+    const table = [[...playerHeaders(), ...NEW_COLUMNS], ...rows];
+    const teams = teamsFromPlayersTable(table); // every team must have 13 players, 8 fielders and 5 pitchers
+    writeFileSync(need("out"), toCsv(table));
+    console.log(`${teams.length} teams of 13, ${rows.filter((r) => r[2] === "").length} players with no team -> ${arg("out")}`);
   } else if (cmd === "upgrade") {
     const table = addRosterColumns(parseCsv(readFileSync(need("in"), "utf8")));
     writeFileSync(need("out"), toCsv(table));
     console.log(`${table.length - 1} players -> ${arg("out")}`);
   } else {
-    console.log("Commands: new, upgrade (see the top of src/sheettool.ts)");
+    console.log("Commands: new, real, upgrade (see the top of src/sheettool.ts)");
   }
 } catch (e) {
   console.error(`Error: ${e instanceof Error ? e.message : String(e)}`);

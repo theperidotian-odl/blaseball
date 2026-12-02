@@ -33,6 +33,12 @@ const json = (x: unknown) => JSON.stringify(x);
 /** The sample league with fielding positions on the lineups, as the sheet will hold them. */
 function sampleTeams(seed: string, n = 20): Team[] {
   const teams = makeSampleLeague(n, seed);
+  for (const t of teams) {
+    // a team is 13 players: 8 fielders and 5 pitchers, no bullpen and no bench
+    t.rotation = t.rotation.slice(0, 5);
+    t.players = t.players.filter((p) => t.lineup.includes(p.id) || t.rotation.includes(p.id));
+    t.bullpen = [];
+  }
   for (const t of teams) t.positions = Object.fromEntries(t.lineup.map((id, i) => [id, FIELD_POSITIONS[i]!]));
   return teams;
 }
@@ -93,7 +99,7 @@ test("players tab: builds the teams in the league's order, columns found by head
   assert.deepStrictEqual(built.map((t) => t.id), makeSampleLeague(20, "tab").map((t) => t.id));
   assert.deepStrictEqual(built[0]!.lineup, teams[0]!.lineup);
   assert.deepStrictEqual(built[0]!.rotation, teams[0]!.rotation);
-  assert.deepStrictEqual(built[0]!.bullpen, teams[0]!.bullpen);
+  assert.equal(built[0]!.players.length, 13);
   assert.equal(built[0]!.positions![built[0]!.lineup[3]!], "3B");
   assert.equal(json(built[0]!.players[0]!.stats), json(teams[0]!.players[0]!.stats));
   // column order does not matter
@@ -138,18 +144,24 @@ test("players tab: every mistake is listed, and nothing is built", () => {
     assert.match(all, /batting order 2 is used twice/);
     assert.match(all, /"QB" is not a fielding position/);
   }
-  const noCol = table.map((r) => r.filter((_, i) => i !== col("Bullpen order")));
-  assert.throws(() => teamsFromPlayersTable(noCol), /missing column\(s\): Bullpen order/);
+  const big = table.map((r) => [...r]);
+  big[table.findIndex((r, i) => i > 0 && r[col("Rotation spot")] !== "")]![col("Rotation spot")] = ""; // a pitcher with no spot
+  assert.throws(() => teamsFromPlayersTable(big), /neither a batting order nor a rotation spot|rotation needs 5/);
+  const extra = [...table, [...table[1]!]];
+  extra[extra.length - 1]![0] = "px"; extra[extra.length - 1]![1] = "Extra Guy"; extra[extra.length - 1]![col("Batting order")] = ""; extra[extra.length - 1]![col("Rotation spot")] = "";
+  assert.throws(() => teamsFromPlayersTable(extra), /has 14 players; a team has 13/);
+  const noCol = table.map((r) => r.filter((_, i) => i !== col("Rotation spot")));
+  assert.throws(() => teamsFromPlayersTable(noCol), /missing column\(s\): Rotation spot/);
 });
 
 test("old Players tab gains the roster columns from Role and row order", () => {
   const teams = sampleTeams("old");
   const full = playersSheetTable(teams);
-  const old = full.map((r) => r.slice(0, r.length - 4));
+  const old = full.map((r) => r.slice(0, r.length - 3));
   const h = old[0]!, role = h.indexOf("Role");
-  old.slice(1).forEach((r, i) => { const t = teams.find((x) => x.id === r[2])!; const id = r[0]!; r[role] = t.positions?.[id] ?? (t.rotation.includes(id) ? "starter" : t.bullpen.includes(id) ? "reliever" : "bench"); void i; });
+  old.slice(1).forEach((r, i) => { const t = teams.find((x) => x.id === r[2])!; const id = r[0]!; r[role] = t.positions?.[id] ?? (t.rotation.includes(id) ? "starter" : "bench"); void i; });
   const upgraded = addRosterColumns(old);
-  assert.deepStrictEqual(upgraded[0]!.slice(-4), ["Batting order", "Rotation spot", "Bullpen order", "Fielding position"]);
+  assert.deepStrictEqual(upgraded[0]!.slice(-3), ["Batting order", "Rotation spot", "Fielding position"]);
   const back = teamsFromPlayersTable(upgraded);
   assert.deepStrictEqual(back.map((t) => t.lineup), teams.map((t) => t.lineup));
   assert.deepStrictEqual(back.map((t) => t.rotation), teams.map((t) => t.rotation));
