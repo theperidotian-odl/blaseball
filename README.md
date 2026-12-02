@@ -1,0 +1,138 @@
+# ODL league: public stats site and daily sim
+
+This repository runs the league. Every hour on match days a GitHub job reads the **Command Center** (a private Google Sheet),
+plays the day's games, and publishes the results that have happened so far to a public website. There is nothing to run on
+your own computer.
+
+- **The website** (GitHub Pages): standings, batting, pitching, splits, head to head, batter vs pitcher, history, game log.
+  Anyone can open it. No accounts.
+- **The Command Center** (Google Sheet, private): where you edit players, batting orders and the next season's start date.
+- **This repository** (public): the sim code (`src/`), the public results (`data/state.json`), the website (`site/`), and the
+  hourly job (`.github/workflows/sim.yml`).
+
+> **The sim code is public.** Anyone can read how games are simulated, including the formulas. What stays private is the
+> players' attributes, boons and banes, batting orders, the league's random seed, and games that have not finished yet.
+
+## How a match day works
+
+1. **First run of a match day (about 6:07am Eastern).** The job reads the sheet and plays **every game of the day at once**,
+   using the players exactly as the sheet has them at that moment. For a playoff day that includes the whole bracket. The
+   results are kept in a hidden tab of the Command Center. Nothing about them is public yet.
+2. **Every hour.** The job shows the games whose end time (start time + game length) has passed, in the order they finished.
+   The standings, stats and game log on the website include only those games.
+3. **After the last regular-season game of a day** is shown, the standings update. From season 2 on, the end-of-season roll is
+   made then (see the sim rules); if the season ends, the playoffs are set for the next match day.
+
+**When edits take effect:** an edit to a player or a batting order applies from the **next match day**. The games of a day are
+fixed when that day's first run happens; changing the sheet later that day does not change them.
+
+The game clock is **Eastern time with daylight saving**: "6am" games start at 6am on a clock in New York all year. Time-of-day
+boons and banes use that clock.
+
+## Setting it up (once)
+
+You need a GitHub account and a Google account. Claude Code can do the command-line parts if you ask.
+
+1. **The repository.** It is public (`theperidotian-odl/blaseball`). Make sure its default branch holds this code: scheduled
+   workflows only run from the default branch.
+2. **A Google service account** (this is how the job reads your sheet without your password):
+   1. In [Google Cloud Console](https://console.cloud.google.com/), create a project.
+   2. Enable the **Google Sheets API** for it (APIs & Services, Library).
+   3. Create a **service account** (IAM & Admin, Service Accounts). Open it, Keys, Add key, Create new key, **JSON**. A file downloads.
+   4. Open your Command Center sheet, Share, and add the service account's email address (it ends in `iam.gserviceaccount.com`)
+      as an **Editor**. The job writes the status area and the hidden tab, so it needs edit access.
+3. **Secrets.** In the repository: Settings, Secrets and variables, Actions, New repository secret:
+   - `GOOGLE_SERVICE_ACCOUNT_JSON`: the whole contents of the JSON file.
+   - `COMMAND_CENTER_SHEET_ID`: the long ID in the sheet's address (`docs.google.com/spreadsheets/d/<this part>/edit`).
+
+   Or from a terminal: `gh secret set GOOGLE_SERVICE_ACCOUNT_JSON < key.json` and `gh secret set COMMAND_CENTER_SHEET_ID`.
+   Never commit the key file.
+4. **GitHub Pages.** Settings, Pages, Source: **GitHub Actions**.
+5. **The Players tab needs four extra columns** (see below). If you have the old tab as a CSV, `npm run sheet -- upgrade --in old.csv --out new.csv` adds them
+   from the Role column and row order. Import the result over the Players tab.
+6. **Set the first season's start**: Settings tab, cell B2 (`next_season_start`): a Monday, written `YYYY-MM-DD`.
+7. **First run:** Actions tab, "Daily sim", Run workflow. It creates the hidden tab and the first public data, and the status
+   area on the Settings tab fills in. After that it runs by itself.
+
+## The Command Center
+
+### Players tab
+
+One row per player. Columns are found by their heading, so their order does not matter.
+
+| Column | Meaning |
+| --- | --- |
+| ID | The sim matches players by ID. Do not change it. |
+| Name | Shown on the site. Must be unique. |
+| Team | Team code (PHI, NYE, ...). Empty means free agent: the player is not on any team. |
+| Role | For reading only; the job ignores it. |
+| 26 attributes | Whole or decimal numbers from 0 to 100. |
+| 12 boon/bane columns | Pick from the list, or leave empty for none. |
+| **Batting order** | 1 to 8 for the eight players who bat, no repeats. Empty for everyone else. |
+| **Rotation spot** | 1 to 5 for the starting pitchers, no repeats and no gaps. |
+| **Bullpen order** | 1, 2, 3 ... for relievers (not used by the sim yet). |
+| **Fielding position** | C, 1B, 2B, 3B, SS, LF, CF, RF for the batting-order players; no two the same. Optional (not used by the sim yet). |
+
+A player can be in only one of batting order, rotation and bullpen. A team needs 8 in the batting order and at least one in the rotation.
+The teams in the league cannot change once it has started.
+
+If anything on the tab is wrong, the job changes nothing, the run is marked failed (GitHub usually emails you about failed runs), and the Warning line in
+the status area names the row. Fix the sheet; the next run catches up on everything that ended in the meantime.
+
+### Settings tab
+
+- **B2 `next_season_start`**: the first day of the next season. A Monday, `YYYY-MM-DD`, after the last playoffs ended. The job
+  looks at it only when no season is running. Season 1 starts on the date in B2 when the job first sees it. A start date that
+  passes without any match day being played is not used: set a new one.
+- **B4, B5**: "Last playoffs ended" and "Seasons played". The job keeps these current.
+- **E1:F8, the status area** (written by the job): last run time, last match day simulated, games shown so far, next match day,
+  the season, and a **Warning**. When a season has ended and no valid start date is set, the Warning says so.
+
+### The hidden "Sim private" tab
+
+Holds the league's random seed (cell B1) and the day that has been played but not fully shown. **Do not edit or delete it.**
+Anyone with edit access to the sheet can unhide it and would see games before they are shown, so it is a spoiler, not a lock.
+
+## Schedule
+
+GitHub starts the job a few minutes past each hour, Monday to Thursday, covering both summer and winter clocks (the workflow file
+explains the hours). Hours with nothing to do finish quickly and change nothing. GitHub sometimes delays scheduled runs by many
+minutes; games are shown by their end time, so a late run simply shows more at once.
+
+**GitHub switches off scheduled workflows after about 60 days with no activity in the repository.** If the site stops updating
+and the Actions tab shows "This scheduled workflow is disabled", open Actions, Daily sim, and click **Enable workflow**.
+Any commit to the repository also resets the timer.
+
+## When something goes wrong
+
+Open the repository's **Actions** tab, then the red run, then the "Run the sim" step. The message names the problem.
+
+| Message | What to do |
+| --- | --- |
+| `The Players tab needs fixing ...` | Fix the rows it names. The next run catches up. |
+| `Google Sheets answered 403/404 ...` | The sheet is not shared with the service account as Editor, or `COMMAND_CENTER_SHEET_ID` is wrong. |
+| `Google refused the service account ...` | The `GOOGLE_SERVICE_ACCOUNT_JSON` secret is wrong or the key was deleted. Make a new key and update the secret. |
+| `Season N is over. Set next_season_start ...` | Not an error. Put the next season's Monday in Settings B2. |
+| `... was due to start on ..., which has passed` | The start date went by without a run. Set a new date in B2. |
+| `... saved results are missing from the hidden "Sim private" tab` | The hidden tab was edited or deleted in the middle of a match day. Ask for help before changing anything. |
+| `The league's private seed is missing` | Cell B1 of the hidden tab was cleared. The seed cannot be recovered from the repository; restore it from the sheet's version history (File, Version history). |
+
+A run that stops half way is safe to repeat: a played day is saved before anything is shown, and a repeated run shows the same games
+again without changing anything. To run it by hand: Actions, Daily sim, Run workflow.
+
+## For developers
+
+```bash
+npm ci
+npm test          # the sim, day-by-day play, and the job against an in-memory sheet
+npm run typecheck
+npm run job       # one run of the daily job (needs the two secrets as environment variables)
+npm run sheet -- new --players players.csv --out players-tab.csv   # a Players tab from a player CSV
+```
+
+Layout: `src/league.ts` plays a match day (`simulateDay`, then `reveal`); `src/job.ts` is one hourly run; `src/sheet/` reads and
+writes the Command Center; `src/publicdata.ts` and `src/export.ts` build what is public; `site/` is the website; `src/clock.ts`
+is the Eastern-time clock. `npm run league` (a local command-line league, not used by the job) and the tools in `tools/` are
+from the earlier setup.
+
+Keep player CSVs and any `league.json` out of the repository (`.gitignore` already skips the usual names).

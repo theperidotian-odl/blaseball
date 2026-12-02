@@ -13,8 +13,7 @@
     "typecheck": "tsc --noEmit",
     "league": "tsx src/cli.ts",
     "job": "tsx src/jobcli.ts",
-    "sheet": "tsx src/sheettool.ts",
-    "site": "tsx src/buildsite.ts"
+    "sheet": "tsx src/sheettool.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

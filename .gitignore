@@ -11,3 +11,4 @@ trace.txt
 *.key.json
 service-account*.json
 .env
+_site/

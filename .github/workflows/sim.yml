@@ -1,0 +1,73 @@
+name: Daily sim
+
+# Every hour during the hours the games run, on match days (Monday to Thursday, Eastern time). GitHub's cron is in UTC and
+# the league clock is Eastern time with daylight saving, so the schedule covers both: 6am Eastern is 10:00 UTC in summer and
+# 11:00 UTC in winter, and the last playoff game ends about 7pm Eastern (23:00 UTC in summer, 00:00 UTC in winter).
+# Runs on hours with nothing to do change nothing and finish in under a minute. The job itself decides what is due.
+on:
+  schedule:
+    - cron: "7 10-23 * * 1-4"
+    - cron: "7 0-1 * * 2-5"
+  workflow_dispatch:
+
+# One run at a time: a run never starts while another is still working on the same sheet and data.
+concurrency:
+  group: sim
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  sim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      changed: ${{ steps.job.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run the sim
+        id: job
+        run: npm run job
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          COMMAND_CENTER_SHEET_ID: ${{ secrets.COMMAND_CENTER_SHEET_ID }}
+      - name: Commit the new results
+        if: always() && steps.job.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git commit -m "Update results"
+          for attempt in 1 2 3 4; do
+            git push && exit 0
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            sleep $((attempt * 3))
+          done
+          exit 1
+      - name: Build the site
+        if: always() && steps.job.outputs.changed == 'true'
+        run: cp -r site/. _site/
+      - uses: actions/upload-pages-artifact@v3
+        if: always() && steps.job.outputs.changed == 'true'
+        with:
+          path: _site
+
+  deploy:
+    needs: sim
+    if: always() && needs.sim.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
