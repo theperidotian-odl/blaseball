@@ -1,0 +1,607 @@
+// The league: plays seasons on the schedule in schedule.ts, ranks teams with standings.ts and runs the bracket in playoffs.ts.
+//
+// A match day is played in two steps. simulateDay() plays every game of the day at once and returns them as a DayBuffer,
+// without touching the league. reveal() then applies the games to the league (ledger, stats book, standings) in the order
+// they finish, as many as are due by the given time, and moves the calendar on once the last game of the day is in.
+// Playing a whole season in one call (playSeason1 / playLaterSeason) is just those two steps in a loop, so the two ways
+// always agree.
+//
+// Each game carries a clock: it starts at its slot's hour (regular season) or when the previous game of its series ended
+// plus a buffer (playoffs), and lasts ticks x tick-seconds. The first-pitch hour feeds the time-of-day boons and banes, and
+// the date feeds the zodiac and day-of-week ones. A game's result depends only on the seed, its key and the attributes
+// of the day it was simulated.
+//
+// The league keeps a ledger with one stored result per home-vs-away matchup (A at B is separate from B at A). Standings
+// are the total of the stored results, so they carry from season to season: a new game replaces the stored result of
+// its matchup. The head-to-head tiebreaker is the more recent of a pair's two stored matchups. Playoff games are not stored.
+
+import { clockAt, nextMatchDay, nextMonday, weekdayIndex } from "./calendar.js";
+import { instantOf } from "./clock.js";
+import { CONFIG } from "./config.js";
+import { simulateGame, validateTeam } from "./engine.js";
+import { makeRng } from "./rng.js";
+import { playBracket, type Bracket, type TimedGame } from "./playoffs.js";
+import {
+  checkLeagueSize, laterDayPlan, peakConcurrent, season1Plan, slotStartSec, teamOverlaps,
+  type DayPlan,
+} from "./schedule.js";
+import { buildStandings, type StandingRow } from "./standings.js";
+import { addGame, emptyBook, recordSeason, type Book } from "./stats.js";
+import type { GameResult, Team } from "./types.js";
+
+export type { StandingRow } from "./standings.js";
+
+// ---- Records ----------------------------------------------------------------
+
+export interface GameRecord extends TimedGame {
+  season: number;
+  /** Match day number since the league began (the playoffs are one match day). Drives vibes. */
+  day: number;
+  /** Calendar date (Eastern) the game started on. */
+  date: string;
+  /** First-pitch hour (Eastern). */
+  hour: number;
+  phase: "regular" | "playoff";
+  /** Regular season: 0-based slot within the day. */
+  slot?: number;
+  /** Playoffs: round name and game number in the series. */
+  round?: string;
+  gameNo?: number;
+  ticks: number;
+  /** Unique name of the game (seeds it). Orders games that end at the same moment. */
+  key: string;
+  homeStarterId: string;
+  awayStarterId: string;
+  /** The batting orders the game was played with (the rosters may be edited before the game is revealed). */
+  homeLineup: string[];
+  awayLineup: string[];
+  result: GameResult;
+}
+
+/** The stored result of one home-vs-away matchup. A new game between the same home and away team replaces it. */
+export interface LedgerEntry {
+  homeId: string;
+  awayId: string;
+  homeScore: number;
+  awayScore: number;
+  season: number;
+  day: number;
+  /** Counts regular-season games in the order they were played (bigger = more recent). */
+  seq: number;
+}
+
+export interface Matchday {
+  day: number;
+  date: string;
+  /** Hourly slots used (first pitches at firstSlotHour onward). */
+  slots: number;
+  games: GameRecord[];
+  /** Most games running at the same moment (5 normally, more when games run past the hour). */
+  peakConcurrent: number;
+  /** Times a team had a game start while another of its games was still running. */
+  teamOverlaps: number;
+  /** When the last game ended, seconds after midnight Eastern. */
+  lastEndSec: number;
+}
+
+export interface PlayoffReport extends Bracket<GameRecord> {
+  date: string;
+  /** Calendar date the final ended on (later than `date` only if play ran past midnight). */
+  endDate: string;
+}
+
+export interface EndRoll {
+  /** After this match day of the season. */
+  afterDay: number;
+  chance: number;
+  ended: boolean;
+}
+
+export interface SeasonReport {
+  season: number;
+  startDate: string;
+  matchdays: Matchday[];
+  /** Regular-season standings, every seed tiebreaker applied. */
+  standings: StandingRow[];
+  /** Season 2+: the roll after each match day from the minimum onward. */
+  endRolls: EndRoll[];
+  playoffs: PlayoffReport;
+}
+
+/** Everything a jersey chooser might want to know about one team's upcoming game. */
+export interface JerseyContext {
+  team: Team;
+  opponent: Team;
+  isHome: boolean;
+  season: number;
+  day: number;
+  date: string;
+  hour: number;
+  phase: "regular" | "playoff";
+}
+
+/** Where a season stands between match days (public: it only holds dates, counts and the standings). */
+export interface SeasonRun {
+  season: number;
+  startDate: string;
+  phase: "regular" | "playoffs";
+  /** Regular-season match days finished (every game revealed). */
+  daysDone: number;
+  /** Date of the next match day to simulate: a regular day, or the playoff day once the regular season is over. */
+  nextDate: string;
+  /** Season 2+: the roll after each match day from the minimum onward. */
+  endRolls: EndRoll[];
+  /** Set when the regular season ends: the standings the playoffs are seeded from. */
+  standings?: StandingRow[];
+}
+
+/** A match day that has been simulated and is being revealed game by game. */
+export interface OpenDay {
+  season: number;
+  day: number;
+  date: string;
+  kind: "regular" | "playoff";
+  total: number;
+  /** Games applied so far (the day's games are applied in the order they finish). */
+  revealed: number;
+}
+
+/** Every game of one match day, played in advance. Keep it private until the games are revealed. */
+export interface DayBuffer {
+  version: 1;
+  season: number;
+  /** Match day number since the league began (the playoffs are one match day). */
+  day: number;
+  date: string;
+  kind: "regular" | "playoff";
+  /** Regular season: 1-based match day of the season. Playoffs: 0. */
+  seasonDay: number;
+  /** Hourly slots used (regular days). */
+  slots: number;
+  /** In the order the games finish (end time, then start time, then key). */
+  games: GameRecord[];
+  /** Playoff day: the bracket (its series hold the same game records as `games`). */
+  bracket?: Bracket<GameRecord>;
+}
+
+/** What the league will play next. */
+export interface NextDay {
+  season: number;
+  kind: "regular" | "playoff";
+  date: string;
+  /** Regular season: 1-based match day of the season. Playoffs: 0. */
+  seasonDay: number;
+}
+
+/** What is saved between runs (see League.toState). */
+export interface LeagueState {
+  version: 1;
+  seed: string;
+  startDate?: string;
+  season: number;
+  day: number;
+  gameSeq: number;
+  lastPlayedDate: string;
+  nextSeasonStart?: string;
+  run?: SeasonRun;
+  open?: OpenDay;
+  teams: Team[];
+  ledger: LedgerEntry[];
+  book: Book;
+}
+
+/** The part of the league that is safe to publish: no seed, no players, no attributes (see League.toPublicState). */
+export type PublicLeagueState = Omit<LeagueState, "seed" | "teams">;
+
+export interface LeagueOptions {
+  seed: string;
+  /** First match day of season 1, "YYYY-MM-DD", a Monday. Optional: without it, season 1 starts on the date given to setNextSeasonStart like any later season. */
+  startDate?: string;
+  /**
+   * Called for each team before each game; return the name of one of `team.jerseys` to wear it,
+   * or undefined for no jersey. The choosing rule lives here, outside the engine.
+   */
+  jerseyFor?: (ctx: JerseyContext) => string | undefined;
+}
+
+interface PlayRequest {
+  homeId: string;
+  awayId: string;
+  season: number;
+  /** Match day number. */
+  day: number;
+  phase: "regular" | "playoff";
+  /** Date the day's clock is measured from. */
+  date: string;
+  startSec: number;
+  /** Unique name for this game; seeds the game and the starter picks. */
+  key: string;
+  slot?: number;
+  round?: string;
+  gameNo?: number;
+}
+
+/** Games in the order they finish. */
+const byFinish = (a: GameRecord, b: GameRecord): number => a.endSec - b.endSec || a.startSec - b.startSec || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+
+/** The summary of a regular-season match day, worked out from its games. */
+export function matchdayOf(buf: DayBuffer): Matchday {
+  const games = [...buf.games].sort((a, b) => a.startSec - b.startSec || (a.key < b.key ? -1 : 1));
+  const spans = games.map((g) => ({ teamIds: [g.homeId, g.awayId] as [string, string], startSec: g.startSec, endSec: g.endSec }));
+  return {
+    day: buf.day, date: buf.date, slots: buf.slots, games,
+    peakConcurrent: peakConcurrent(spans), teamOverlaps: teamOverlaps(spans),
+    lastEndSec: Math.max(...games.map((g) => g.endSec)),
+  };
+}
+
+// ---- League -----------------------------------------------------------------
+
+export class League {
+  readonly teams: Team[];
+  /** One stored result per home>away matchup, carried across seasons. The standings are the total of these. */
+  readonly ledger = new Map<string, LedgerEntry>();
+  /** Regular-season games revealed so far (orders the ledger entries). */
+  private gameSeq = 0;
+  /** Games revealed since this League object was made, in the order they were revealed. */
+  readonly games: GameRecord[] = [];
+  /** Running totals for the stats sheets (every regular-season and playoff game feeds it). */
+  book: Book = emptyBook();
+  /** Match days finished so far. */
+  day = 0;
+  /** Seasons started so far. */
+  season = 0;
+  /** The season in progress, if any (absent before season 1 and between seasons). */
+  run: SeasonRun | undefined;
+  /** The match day being revealed, if any. */
+  open: OpenDay | undefined;
+
+  private byId = new Map<string, Team>();
+  private readonly seed: string;
+  private readonly startDate: string | undefined;
+  /** Last calendar day anything was played (the previous season's playoffs). A new season must start after it. */
+  private lastPlayedDate = "";
+  /** The commissioner's start date for the next season (a Monday). Set from the command center; cleared once that season starts. */
+  nextSeasonStart: string | undefined;
+  private readonly jerseyFor?: (ctx: JerseyContext) => string | undefined;
+
+  constructor(teams: Team[], opts: LeagueOptions) {
+    checkLeagueSize(teams.length);
+    if (teams.length < CONFIG.playoffs.teams) throw new Error(`The playoffs need at least ${CONFIG.playoffs.teams} teams (found ${teams.length})`);
+    for (const t of teams) {
+      validateTeam(t);
+      if (this.byId.has(t.id)) throw new Error(`Duplicate team id "${t.id}"`);
+      this.byId.set(t.id, t);
+    }
+    if (opts.startDate !== undefined && weekdayIndex(opts.startDate) !== 0) throw new Error(`Season 1 must start on a Monday (${opts.startDate} is not)`);
+    this.teams = teams;
+    this.seed = opts.seed;
+    this.startDate = opts.startDate;
+    if (opts.jerseyFor) this.jerseyFor = opts.jerseyFor;
+  }
+
+  private get ids(): string[] {
+    return this.teams.map((t) => t.id);
+  }
+
+  /** Winner of the more recent of the two stored matchups between a and b (A at B, B at A), or undefined. Used by the tiebreakers. */
+  lastMeetingWinner = (a: string, b: string): string | undefined => {
+    const x = this.ledger.get(`${a}>${b}`);
+    const y = this.ledger.get(`${b}>${a}`);
+    const last = x && y ? (x.seq > y.seq ? x : y) : (x ?? y);
+    if (!last || last.homeScore === last.awayScore) return undefined;
+    return last.homeScore > last.awayScore ? last.homeId : last.awayId;
+  };
+
+  // ---- Simulating a game (changes nothing in the league) ----
+
+  /** A random starter from the 5-man rotation: back-to-back starts and overlapping games are allowed, with no penalty. */
+  private pickStarter(team: Team, key: string): string {
+    const rng = makeRng(`${this.seed}|sp|${key}|${team.id}`);
+    return team.rotation[Math.floor(rng() * team.rotation.length)]!;
+  }
+
+  private simulateOne(req: PlayRequest): GameRecord {
+    const home = this.byId.get(req.homeId)!;
+    const away = this.byId.get(req.awayId)!;
+    const { date, hour } = clockAt(req.date, req.startSec);
+    const homeStarterId = this.pickStarter(home, req.key);
+    const awayStarterId = this.pickStarter(away, req.key);
+
+    const pick = (team: Team, opponent: Team, isHome: boolean) =>
+      this.jerseyFor?.({ team, opponent, isHome, season: req.season, day: req.day, date, hour, phase: req.phase });
+    const homeJersey = pick(home, away, true);
+    const awayJersey = pick(away, home, false);
+
+    const result = simulateGame(away, home, { date, hour, day: req.day }, `${this.seed}|${req.key}`, {
+      homeStarterId,
+      awayStarterId,
+      ...(homeJersey !== undefined ? { homeJersey } : {}),
+      ...(awayJersey !== undefined ? { awayJersey } : {}),
+    });
+
+    const tickSec = req.phase === "regular" ? CONFIG.schedule.regularTickSeconds : CONFIG.schedule.playoffTickSeconds;
+    return {
+      season: req.season,
+      day: req.day,
+      date,
+      hour,
+      phase: req.phase,
+      ...(req.slot !== undefined ? { slot: req.slot } : {}),
+      ...(req.round !== undefined ? { round: req.round } : {}),
+      ...(req.gameNo !== undefined ? { gameNo: req.gameNo } : {}),
+      key: req.key,
+      homeId: req.homeId,
+      awayId: req.awayId,
+      homeScore: result.score.home,
+      awayScore: result.score.away,
+      startSec: req.startSec,
+      endSec: req.startSec + result.ticks * tickSec,
+      ticks: result.ticks,
+      homeStarterId,
+      awayStarterId,
+      homeLineup: [...home.lineup],
+      awayLineup: [...away.lineup],
+      result,
+    };
+  }
+
+  /** Puts a finished game into the league: stats book, game list and (regular season) the ledger. */
+  private applyGame(rec: GameRecord): void {
+    this.games.push(rec);
+    addGame(this.book, rec, this.byId);
+    if (rec.phase === "regular") {
+      // The stored result of this home-vs-away matchup is replaced.
+      this.ledger.set(`${rec.homeId}>${rec.awayId}`, {
+        homeId: rec.homeId,
+        awayId: rec.awayId,
+        homeScore: rec.homeScore,
+        awayScore: rec.awayScore,
+        season: rec.season,
+        day: rec.day,
+        seq: this.gameSeq++,
+      });
+    }
+  }
+
+  // ---- Standings ----
+
+  /** Standings: the total of every stored matchup result, so season 1's table carries into later seasons. */
+  standings(): StandingRow[] {
+    const rng = makeRng(`${this.seed}|season${this.season}|tiebreak|${this.gameSeq}`);
+    return buildStandings(this.ids, [...this.ledger.values()], this.lastMeetingWinner, rng);
+  }
+
+  // ---- The calendar: simulate a day, then reveal it ----
+
+  /** The day that follows the last one finished, or throws if its start date is not allowed. */
+  private upcoming(): NextDay {
+    const run = this.run;
+    if (!run) {
+      const start = this.nextSeasonStart ?? (this.season === 0 ? this.startDate : undefined);
+      if (!start) throw new Error("Later seasons need a start date (a Monday, set by the commissioner)");
+      if (weekdayIndex(start) !== 0) throw new Error(`A season must start on a Monday (${start} is not)`);
+      if (start <= this.lastPlayedDate) throw new Error(`Season ${this.season + 1} must start after ${this.lastPlayedDate}, when the last playoffs ended`);
+      return { season: this.season + 1, kind: "regular", date: start, seasonDay: 1 };
+    }
+    return run.phase === "regular"
+      ? { season: run.season, kind: "regular", date: run.nextDate, seasonDay: run.daysDone + 1 }
+      : { season: run.season, kind: "playoff", date: run.nextDate, seasonDay: 0 };
+  }
+
+  /**
+   * The next match day to simulate, or undefined when there is none: a day is still being revealed, or no season is
+   * running and no start date is set. Throws if a start date is set but not allowed (not a Monday, or not after the last playoffs).
+   */
+  nextDay(): NextDay | undefined {
+    if (this.open) return undefined;
+    if (!this.run && !this.nextSeasonStart && !(this.season === 0 && this.startDate)) return undefined;
+    return this.upcoming();
+  }
+
+  /**
+   * Plays every game of the next match day with the players as they are now, and returns them. The league is not changed:
+   * nothing counts until reveal() is called with the result.
+   */
+  simulateDay(): DayBuffer {
+    if (this.open) throw new Error("The match day in progress must be revealed in full before the next one is simulated");
+    const up = this.upcoming();
+    const day = this.day;
+    const base = { version: 1 as const, season: up.season, day, date: up.date, kind: up.kind, seasonDay: up.seasonDay };
+
+    if (up.kind === "regular") {
+      const plan: DayPlan = up.season === 1
+        ? season1Plan(this.ids, makeRng(`${this.seed}|season1`))[up.seasonDay - 1]!
+        : laterDayPlan(this.ids, makeRng(`${this.seed}|season${up.season}|day${up.seasonDay}`));
+      const games: GameRecord[] = [];
+      plan.slots.forEach((slot, i) => {
+        for (const f of slot) {
+          games.push(this.simulateOne({
+            homeId: f.homeId, awayId: f.awayId, season: up.season, day, phase: "regular", date: up.date,
+            startSec: slotStartSec(i), key: `s${up.season}|d${day}|slot${i}|${f.homeId}>${f.awayId}`, slot: i,
+          }));
+        }
+      });
+      return { ...base, slots: plan.slots.length, games: games.sort(byFinish) };
+    }
+
+    const seeds = this.run!.standings!.slice(0, CONFIG.playoffs.teams).map((r) => r.teamId);
+    const bracket = playBracket<GameRecord>(seeds, (req) =>
+      this.simulateOne({
+        homeId: req.homeId, awayId: req.awayId, season: up.season, day, phase: "playoff", date: up.date, startSec: req.startSec,
+        key: `s${up.season}|po|${req.round}|${req.series}|${req.gameNo}`, round: req.round, gameNo: req.gameNo,
+      }),
+    );
+    const games = bracket.rounds.flatMap((r) => r.series.flatMap((s) => s.games)).sort(byFinish);
+    return { ...base, slots: 0, games, bracket };
+  }
+
+  /**
+   * Applies the games of a simulated day that have finished by `nowMs` (UTC milliseconds), in the order they finish, and
+   * returns them. Call it again with a later time to reveal more. Once every game is in, the calendar moves on (the
+   * end-of-season roll, the playoff day, or the end of the season). Calling it again for a day already finished does
+   * nothing, so a repeated run is harmless. Without a time, the whole day is revealed.
+   */
+  reveal(buf: DayBuffer, nowMs = Infinity): GameRecord[] {
+    if (buf.day < this.day) return [];
+    if (!this.open) this.openDay(buf);
+    const open = this.open!;
+    if (open.season !== buf.season || open.day !== buf.day || open.total !== buf.games.length) {
+      throw new Error("These results do not belong to the match day being revealed");
+    }
+    const out: GameRecord[] = [];
+    while (open.revealed < buf.games.length && instantOf(buf.date, buf.games[open.revealed]!.endSec) <= nowMs) {
+      const g = buf.games[open.revealed]!;
+      this.applyGame(g);
+      out.push(g);
+      open.revealed++;
+    }
+    if (open.revealed === buf.games.length) this.finishDay(buf);
+    return out;
+  }
+
+  private openDay(buf: DayBuffer): void {
+    const up = this.upcoming();
+    if (up.season !== buf.season || up.kind !== buf.kind || up.date !== buf.date || this.day !== buf.day) {
+      throw new Error(`These results are for ${buf.date}, but the next match day is ${up.date}`);
+    }
+    if (!this.run) {
+      this.season = up.season;
+      this.nextSeasonStart = undefined;
+      this.run = { season: up.season, startDate: up.date, phase: "regular", daysDone: 0, nextDate: up.date, endRolls: [] };
+    }
+    this.open = { season: buf.season, day: buf.day, date: buf.date, kind: buf.kind, total: buf.games.length, revealed: 0 };
+  }
+
+  /** Every game of the open day is in: move the calendar on. */
+  private finishDay(buf: DayBuffer): void {
+    const run = this.run!;
+    this.open = undefined;
+    this.day++;
+
+    if (buf.kind === "playoff") {
+      const bracket = buf.bracket!;
+      this.lastPlayedDate = clockAt(buf.date, bracket.endSec).date;
+      recordSeason(this.book, { season: run.season, startDate: run.startDate, standings: run.standings!, playoffs: { ...bracket, date: buf.date } });
+      this.run = undefined;
+      return;
+    }
+
+    run.daysDone++;
+    const { gamesPerTeamPerDay: per, minGamesLaterSeason: min, endChanceStart, endChanceStep } = CONFIG.schedule;
+    let over: boolean;
+    if (run.season === 1) {
+      over = run.daysDone >= Math.ceil((2 * (this.teams.length - 1)) / per);
+    } else if (run.daysDone * per >= min) {
+      const failures = run.endRolls.filter((r) => !r.ended).length;
+      const chance = Math.min(1, endChanceStart + endChanceStep * failures);
+      const ended = makeRng(`${this.seed}|season${run.season}|end|${run.daysDone}`)() < chance;
+      run.endRolls.push({ afterDay: run.daysDone, chance, ended });
+      over = ended;
+    } else {
+      over = false;
+    }
+    if (over) {
+      run.phase = "playoffs";
+      run.standings = this.standings();
+      run.nextDate = run.season === 1 ? nextMonday(buf.date) : nextMatchDay(buf.date);
+    } else {
+      run.nextDate = nextMatchDay(buf.date);
+    }
+  }
+
+  // ---- Seasons (a whole season in one call) ----
+
+  /** Season 1 the first time (it starts on the date the league was created with), then a later season every time after, which needs its start date. */
+  playNextSeason(startDate?: string): SeasonReport {
+    if (this.season === 0) return this.playSeason1();
+    const start = startDate ?? this.nextSeasonStart;
+    if (!start) throw new Error("Later seasons need a start date (a Monday, set by the commissioner)");
+    return this.playLaterSeason(start);
+  }
+
+  /** The day the previous season's playoffs ended (empty before any season). A new season must start after it. */
+  get lastPlayed(): string {
+    return this.lastPlayedDate;
+  }
+
+  /** The start date season 1 would use if none was set later (the league's creation date). */
+  get firstSeasonStart(): string | undefined {
+    return this.startDate;
+  }
+
+  /**
+   * Season 1: a double round robin (38 games for 20 teams), 5 games per team on each match day Monday to Thursday,
+   * the last match day taking what is left. The playoffs are on the Monday after the final game.
+   */
+  playSeason1(): SeasonReport {
+    if (this.season !== 0) throw new Error("Season 1 has already been played");
+    return this.playWholeSeason();
+  }
+
+  /**
+   * Season 2 and beyond: random pairings every match day, ignoring earlier results. Once every team has the minimum
+   * number of games, there is a chance after each match day that the season ends (rising with each failed roll).
+   * The playoffs run on the next match day. The commissioner picks the start date: a Monday after the last season's
+   * playoffs, a week or more later if they like.
+   */
+  playLaterSeason(startDate: string): SeasonReport {
+    if (this.season === 0) throw new Error("Play season 1 first");
+    if (weekdayIndex(startDate) !== 0) throw new Error(`A season must start on a Monday (${startDate} is not)`);
+    if (startDate <= this.lastPlayedDate) throw new Error(`Season ${this.season + 1} must start after ${this.lastPlayedDate}, when the last playoffs ended`);
+    this.nextSeasonStart = startDate;
+    return this.playWholeSeason();
+  }
+
+  /** Simulates and reveals match days until the season in progress (or the next one) is over. */
+  private playWholeSeason(): SeasonReport {
+    const matchdays: Matchday[] = [];
+    let run: SeasonRun | undefined;
+    for (;;) {
+      const buf = this.simulateDay();
+      this.reveal(buf);
+      if (buf.kind === "regular") { matchdays.push(matchdayOf(buf)); run = this.run; continue; }
+      const bracket = buf.bracket!;
+      const playoffs: PlayoffReport = { ...bracket, date: buf.date, endDate: clockAt(buf.date, bracket.endSec).date };
+      return { season: buf.season, startDate: run!.startDate, matchdays, standings: run!.standings!, endRolls: run!.endRolls, playoffs };
+    }
+  }
+
+  // ---- Saving and loading ----
+
+  /** Everything needed to carry on later: teams (with any edits), the ledger, the counters and the stats book. */
+  toState(): LeagueState {
+    return { ...this.toPublicState(), seed: this.seed, teams: this.teams };
+  }
+
+  /** The same without the seed, the players and their attributes, fit to be committed to a public repository. */
+  toPublicState(): PublicLeagueState {
+    return {
+      version: 1, ...(this.startDate !== undefined ? { startDate: this.startDate } : {}),
+      season: this.season, day: this.day, gameSeq: this.gameSeq, lastPlayedDate: this.lastPlayedDate,
+      ...(this.nextSeasonStart ? { nextSeasonStart: this.nextSeasonStart } : {}),
+      ...(this.run ? { run: this.run } : {}), ...(this.open ? { open: this.open } : {}),
+      ledger: [...this.ledger.values()], book: this.book,
+    };
+  }
+
+  static fromState(s: LeagueState, opts: { jerseyFor?: LeagueOptions["jerseyFor"] } = {}): League {
+    return League.fromPublicState(s, s.teams, s.seed, opts);
+  }
+
+  /** Carries on from a public state with the teams as they are now (read from the command center) and the private seed. */
+  static fromPublicState(s: PublicLeagueState, teams: Team[], seed: string, opts: { jerseyFor?: LeagueOptions["jerseyFor"] } = {}): League {
+    if (s.version !== 1) throw new Error(`Unknown league file version ${String(s.version)}`);
+    const league = new League(teams, { seed, ...(s.startDate !== undefined ? { startDate: s.startDate } : {}), ...(opts.jerseyFor ? { jerseyFor: opts.jerseyFor } : {}) });
+    league.season = s.season;
+    league.day = s.day;
+    league.gameSeq = s.gameSeq;
+    league.lastPlayedDate = s.lastPlayedDate;
+    league.nextSeasonStart = s.nextSeasonStart;
+    league.run = s.run;
+    league.open = s.open;
+    for (const e of s.ledger) league.ledger.set(`${e.homeId}>${e.awayId}`, e);
+    league.book = s.book;
+    return league;
+  }
+}

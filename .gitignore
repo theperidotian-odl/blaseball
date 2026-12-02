@@ -1,0 +1,13 @@
+node_modules/
+league.json
+export/
+# Private: player attributes, picks and roster order live only in the Command Center sheet.
+players.csv
+data-players.csv
+demo-players*.csv
+roster.csv
+trace.txt
+# Credentials: never commit.
+*.key.json
+service-account*.json
+.env

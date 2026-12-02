@@ -1,0 +1,231 @@
+// Tests for playing the league one match day at a time (simulate a day, then reveal its games as they finish).
+
+import assert from "node:assert/strict";
+import { mondayAfter, nextMatchDay } from "./calendar.js";
+import { instantOf } from "./clock.js";
+import { packDayBuffer, unpackDayBuffer, chunkText } from "./daybuffer.js";
+import { makeSampleLeague } from "./data/sample.js";
+import { League, type DayBuffer, type PublicLeagueState } from "./league.js";
+
+let passed = 0;
+function test(name: string, fn: () => void) {
+  fn();
+  passed++;
+  console.log(`ok  ${name}`);
+}
+
+const SEED = "daily";
+const START = "2026-12-07";
+const fresh = (seed = SEED, teams = 10) => new League(makeSampleLeague(teams, seed), { seed, startDate: START });
+const json = (x: unknown) => JSON.stringify(x);
+
+/** Plays one match day, revealing it in three steps (nothing finished yet, part of the day, all of it). Returns the buffer. */
+function playDayInPieces(l: League): DayBuffer {
+  const buf = l.simulateDay();
+  const ends = buf.games.map((g) => instantOf(buf.date, g.endSec));
+  const first = Math.min(...ends), last = Math.max(...ends);
+  l.reveal(buf, first - 1);
+  l.reveal(buf, Math.floor((first + last) / 2));
+  l.reveal(buf, last);
+  return buf;
+}
+
+function playSeasonInPieces(l: League, until: "playoffs" | "end"): void {
+  for (;;) {
+    const next = l.nextDay();
+    if (!next || (until === "playoffs" && next.kind === "playoff")) return;
+    playDayInPieces(l);
+    if (until === "end" && !l.run) return;
+  }
+}
+
+test("one match day at a time gives the same season as playing it in one go (season 1 and a later season)", () => {
+  const whole = fresh();
+  const s1 = whole.playSeason1();
+  const s2 = whole.playLaterSeason(mondayAfter(s1.playoffs.endDate));
+
+  const days = fresh();
+  playSeasonInPieces(days, "end");
+  assert.equal(days.season, 1);
+  days.nextSeasonStart = mondayAfter(days.lastPlayed);
+  playSeasonInPieces(days, "end");
+  assert.equal(days.season, 2);
+
+  assert.equal(json(days.toPublicState()), json(whole.toPublicState()));
+  assert.deepStrictEqual(days.standings(), whole.standings());
+  assert.equal(days.day, whole.day);
+  assert.ok(s2.matchdays.length >= 4);
+});
+
+test("reveal by end time: a game counts once it has ended, in the order games end, and not before", () => {
+  const l = fresh("reveal");
+  const buf = l.simulateDay();
+  assert.equal(l.season, 0, "simulating a day changes nothing");
+  assert.equal(l.book.games.length, 0);
+  const ends = buf.games.map((g) => instantOf(buf.date, g.endSec));
+  assert.deepStrictEqual(ends, [...ends].sort((a, b) => a - b), "the buffer is in finishing order");
+
+  assert.equal(l.reveal(buf, ends[0]! - 1).length, 0, "nothing has ended yet");
+  assert.equal(l.season, 1, "the day is open once it has been looked at");
+  assert.equal(l.open?.revealed, 0);
+  assert.equal(l.ledger.size, 0);
+
+  const firstTwo = l.reveal(buf, ends[1]!); // the second game ends exactly now
+  assert.ok(firstTwo.length >= 2 && firstTwo.every((g) => instantOf(buf.date, g.endSec) <= ends[1]!));
+  assert.equal(l.book.games.length, firstTwo.length);
+  assert.equal(l.ledger.size, firstTwo.length);
+  const seqs = [...l.ledger.values()].map((e) => e.seq).sort((a, b) => a - b);
+  assert.deepStrictEqual(seqs, seqs.map((_, i) => i), "ledger order is the order the games ended");
+
+  assert.equal(l.reveal(buf, ends[1]!).length, 0, "asking again at the same time adds nothing");
+  assert.throws(() => l.simulateDay(), /must be revealed in full/);
+  assert.equal(l.nextDay(), undefined, "no next day while one is still being revealed");
+
+  const rest = l.reveal(buf, Infinity);
+  assert.equal(firstTwo.length + rest.length, buf.games.length);
+  assert.equal(l.open, undefined);
+  assert.equal(l.day, 1);
+  assert.equal(l.reveal(buf).length, 0, "a finished day cannot be revealed twice");
+  assert.equal(l.book.games.length, buf.games.length);
+  assert.equal(l.nextDay()?.date, nextMatchDay(START));
+});
+
+test("edits apply from the next match day; a day's games are fixed once it has been simulated", () => {
+  const control = fresh("edits");
+  const edited = fresh("edits");
+  const day1 = control.simulateDay();
+  const day1e = edited.simulateDay();
+  assert.equal(json(day1), json(day1e), "same seed, same players: same day");
+
+  // The commissioner edits attributes and the batting order after the day was simulated but before it ends.
+  for (const t of edited.teams) {
+    for (const p of t.players) { p.stats.thwackability = 1; p.stats.musclitude = 1; p.stats.unthwackability = 0; }
+    t.lineup = [...t.lineup].reverse();
+  }
+  control.reveal(day1);
+  edited.reveal(day1e);
+  assert.equal(json(edited.book), json(control.book), "the games already played ignore the edits, and credit the lineups they were played with");
+  assert.equal(json([...edited.ledger]), json([...control.ledger]));
+
+  const day2 = control.simulateDay();
+  const day2e = edited.simulateDay();
+  assert.notEqual(json(day2.games.map((g) => [g.homeScore, g.awayScore])), json(day2e.games.map((g) => [g.homeScore, g.awayScore])), "the next day uses the edited players");
+  assert.ok(day2e.games.reduce((a, g) => a + g.homeScore + g.awayScore, 0) > day2.games.reduce((a, g) => a + g.homeScore + g.awayScore, 0), "better hitters score more");
+});
+
+test("a game depends only on the seed, its key and the attributes when the day was simulated", () => {
+  const a = fresh("pure"), b = fresh("pure");
+  const x = a.simulateDay();
+  playDayInPieces(b); // b revealed a day, a did not
+  const again = a.simulateDay(); // simulating again, with the same attributes, changes nothing
+  assert.equal(json(x), json(again));
+  assert.equal(a.season, 0);
+  const y = b.simulateDay();
+  assert.notEqual(y.games[0]!.key, x.games[0]!.key, "another day, other games");
+});
+
+test("end-of-season roll runs one day at a time, after the last game of the day, and sets the playoff day", () => {
+  const whole = fresh("rolls");
+  const s1 = whole.playSeason1();
+  const start = mondayAfter(s1.playoffs.endDate);
+  const s2 = whole.playLaterSeason(start);
+
+  const l = fresh("rolls");
+  playSeasonInPieces(l, "end");
+  l.nextSeasonStart = start;
+  let sawRoll = 0;
+  for (;;) {
+    const next = l.nextDay()!;
+    if (next.kind === "playoff") break;
+    const buf = l.simulateDay();
+    const rolls = l.run?.endRolls.length ?? 0;
+    const ends = buf.games.map((g) => instantOf(buf.date, g.endSec));
+    l.reveal(buf, Math.max(...ends) - 1); // all but the last game
+    assert.equal(l.run!.endRolls.length, rolls, "no roll before the last game of the day");
+    assert.equal(l.run!.phase, "regular");
+    l.reveal(buf, Math.max(...ends));
+    if (l.run!.endRolls.length > rolls) sawRoll++;
+  }
+  assert.ok(sawRoll >= 1);
+  assert.deepStrictEqual(l.run!.endRolls, s2.endRolls);
+  assert.equal(l.run!.phase, "playoffs");
+  assert.equal(l.run!.nextDate, s2.playoffs.date);
+  assert.equal(l.run!.nextDate, nextMatchDay(s2.matchdays.at(-1)!.date), "the playoffs are on the next match day");
+  assert.deepStrictEqual(l.run!.standings, s2.standings);
+  assert.equal(l.nextDay()!.kind, "playoff");
+
+  const po = l.simulateDay();
+  assert.equal(po.games.length, s2.playoffs.rounds.flatMap((r) => r.series.flatMap((s) => s.games)).length);
+  l.reveal(po);
+  assert.equal(l.run, undefined);
+  assert.equal(l.lastPlayed, s2.playoffs.endDate);
+  assert.equal(l.book.seasons.at(-1)!.champion, s2.playoffs.champion);
+});
+
+test("season 1: the playoffs come on the Monday after the last regular day", () => {
+  const l = fresh("s1po"); // 10 teams: 18 rounds = 4 match days (5, 5, 5, 3 rounds), Monday to Thursday
+  playSeasonInPieces(l, "playoffs");
+  const next = l.nextDay()!;
+  assert.equal(next.kind, "playoff");
+  assert.equal(next.date, "2026-12-14");
+  assert.equal(l.run!.daysDone, 4);
+  const big = fresh("s1po20", 20); // 20 teams: 38 rounds = 8 match days over two weeks
+  playSeasonInPieces(big, "playoffs");
+  assert.equal(big.nextDay()!.date, "2026-12-21");
+  assert.equal(big.run!.daysDone, 8);
+});
+
+test("recovery: a missed run, a repeated run and a restart in the middle of a day give the same league", () => {
+  const straight = fresh("recover");
+  straight.playSeason1();
+
+  const l = fresh("recover");
+  let state: PublicLeagueState | undefined;
+  let saved: string | undefined; // the private copy of the day
+  let step = 0;
+  for (;;) {
+    // Every "run" starts from what the previous one saved (the public state, the private day and the teams from the sheet).
+    const cur = state ? League.fromPublicState(JSON.parse(JSON.stringify(state)) as PublicLeagueState, l.teams, "recover") : fresh("recover");
+    let buf = saved ? unpackDayBuffer(saved) : undefined;
+    if (!buf || buf.day !== cur.day || (cur.run === undefined && buf.date !== START)) {
+      if (!cur.nextDay()) break;
+      buf = cur.simulateDay();
+      saved = packDayBuffer(buf);
+    }
+    const ends = buf.games.map((g) => instantOf(buf!.date, g.endSec));
+    const horizon = Math.min(...ends) + (Math.max(...ends) - Math.min(...ends)) * (step % 3 === 2 ? 2 : 0.4); // some runs reveal part of a day
+    cur.reveal(buf, horizon);
+    if (step % 4 === 1) cur.reveal(buf, horizon); // a repeated run changes nothing
+    if (step % 5 !== 3) state = cur.toPublicState(); // a lost run: it saved nothing, the next one repeats its work
+    step++;
+    if (cur.season === 1 && !cur.run && !cur.open && state && state.day === straight.day) break;
+    assert.ok(step < 500, "does not loop forever");
+  }
+  const final = League.fromPublicState(state!, l.teams, "recover");
+  assert.equal(json(final.toPublicState()), json(straight.toPublicState()));
+});
+
+test("a saved day survives packing and cutting into cells", () => {
+  const l = fresh("pack");
+  playSeasonInPieces(l, "playoffs");
+  const po = l.simulateDay();
+  const text = packDayBuffer(po);
+  const cells = chunkText(text, 5000);
+  assert.ok(cells.length >= 2 && cells.every((c) => c.length <= 5000));
+  const back = unpackDayBuffer(cells.join(""));
+  assert.equal(json(back), json(po));
+  assert.equal(back.bracket!.rounds[2]!.series[0]!.games[0], back.games.find((g) => g.key === back.bracket!.rounds[2]!.series[0]!.games[0]!.key), "bracket games are the day's games");
+  l.reveal(back);
+  assert.equal(l.book.seasons.length, 1);
+});
+
+test("the public state holds no players and no seed", () => {
+  const l = fresh("priv");
+  playDayInPieces(l);
+  const text = json(l.toPublicState());
+  assert.ok(!text.includes("thwackability") && !text.includes("boons"));
+  assert.ok(!text.includes('"seed"') && !text.includes('"teams"'));
+  assert.ok(!text.includes("priv"));
+});
+
+console.log(`\n${passed} daily tests passed`);
