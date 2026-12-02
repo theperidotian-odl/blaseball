@@ -1,36 +1,30 @@
 // Example league data. Team names are yours; the players are neutral placeholders with random attributes.
 // None of the players have any boons or banes yet, so those do nothing until you add them.
-// The conference and division labels below are a TEST SETUP (neutral names) - swap in your own.
 
 import { makeRng } from "../rng.js";
 import { ORIENTATION_KEYS, type Park, type Player, type Team } from "../types.js";
 
-export interface Group {
-  conference: string;
-  division: string;
-}
-
-export const EXAMPLE_TEAMS: { id: string; name: string; group: Group }[] = [
-  { id: "PHI", name: "Philadelphia Fusion", group: { conference: "A", division: "A1" } },
-  { id: "NYXL", name: "New York Excelsior", group: { conference: "A", division: "A1" } },
-  { id: "MIA", name: "Miami Mutineers", group: { conference: "A", division: "A2" } },
-  { id: "MIN", name: "Minnesota Rokkr", group: { conference: "B", division: "B2" } },
-  { id: "ATL", name: "Atlanta Reign", group: { conference: "A", division: "A2" } },
-  { id: "CHI", name: "Chicago Huntsmen", group: { conference: "A", division: "A2" } },
-  { id: "LAV", name: "Los Angeles Valiant", group: { conference: "B", division: "B1" } },
-  { id: "LAG", name: "Los Angeles Gladiators", group: { conference: "B", division: "B1" } },
-  { id: "DAL", name: "Dallas Fuel", group: { conference: "B", division: "B2" } },
-  { id: "TOR", name: "Toronto Ultra", group: { conference: "A", division: "A1" } },
-  { id: "SEA", name: "Seattle Surge", group: { conference: "B", division: "B1" } },
-  { id: "HOU", name: "Houston Outlaws", group: { conference: "B", division: "B2" } },
-  { id: "BOS", name: "Boston Uprising", group: { conference: "A", division: "A1" } },
-  { id: "LV", name: "Las Vegas Eternal", group: { conference: "B", division: "B1" } },
-  { id: "WAS", name: "Washington Justice", group: { conference: "A", division: "A1" } },
-  { id: "SFS", name: "San Francisco Shock", group: { conference: "B", division: "B1" } },
-  { id: "SLC", name: "Salt Lake City Supernova", group: { conference: "B", division: "B2" } },
-  { id: "CLE", name: "Cleveland Centurions", group: { conference: "A", division: "A2" } },
-  { id: "DEN", name: "Denver Titans", group: { conference: "B", division: "B2" } },
-  { id: "SC", name: "Space Coast Voyagers", group: { conference: "A", division: "A2" } },
+export const EXAMPLE_TEAMS: { id: string; name: string }[] = [
+  { id: "PHI", name: "Philadelphia Fusion" },
+  { id: "NYXL", name: "New York Excelsior" },
+  { id: "MIA", name: "Miami Mutineers" },
+  { id: "MIN", name: "Minnesota Rokkr" },
+  { id: "ATL", name: "Atlanta Reign" },
+  { id: "CHI", name: "Chicago Huntsmen" },
+  { id: "LAV", name: "Los Angeles Valiant" },
+  { id: "LAG", name: "Los Angeles Gladiators" },
+  { id: "DAL", name: "Dallas Fuel" },
+  { id: "TOR", name: "Toronto Ultra" },
+  { id: "SEA", name: "Seattle Surge" },
+  { id: "HOU", name: "Houston Outlaws" },
+  { id: "BOS", name: "Boston Uprising" },
+  { id: "LV", name: "Las Vegas Eternal" },
+  { id: "WAS", name: "Washington Justice" },
+  { id: "SFS", name: "San Francisco Shock" },
+  { id: "SLC", name: "Salt Lake City Supernova" },
+  { id: "CLE", name: "Cleveland Centurions" },
+  { id: "DEN", name: "Denver Titans" },
+  { id: "SC", name: "Space Coast Voyagers" },
 ];
 
 export function makeSampleTeam(
@@ -38,7 +32,6 @@ export function makeSampleTeam(
   name: string,
   park: Park,
   seed: string,
-  group: Group = { conference: "A", division: "A1" },
 ): Team {
   const rng = makeRng(seed);
   // Placeholder attributes only, random within a range per group. Replace with your own players.
@@ -69,8 +62,6 @@ export function makeSampleTeam(
   return {
     id,
     name,
-    conference: group.conference,
-    division: group.division,
     park,
     players: [...position, ...starters, ...relievers],
     lineup: position.map((p) => p.id),
@@ -80,21 +71,16 @@ export function makeSampleTeam(
 }
 
 /**
- * The first n example teams (there are 20). Beyond 12, generic "Team n" entries are added, alternating
- * conferences. Parks cycle through the eight directions.
+ * The first n example teams (there are 20). Beyond 20, generic "Team n" entries are added. Parks cycle through the eight directions.
  */
 export function makeSampleLeague(n: number, seed = "sample"): Team[] {
   return Array.from({ length: n }, (_, i) => {
-    const conf = i % 2 === 0 ? "A" : "B";
-    const t =
-      EXAMPLE_TEAMS[i] ??
-      { id: `T${i + 1}`, name: `Team ${i + 1}`, group: { conference: conf, division: `${conf}${(Math.floor(i / 2) % 2) + 1}` } };
+    const t = EXAMPLE_TEAMS[i] ?? { id: `T${i + 1}`, name: `Team ${i + 1}` };
     return makeSampleTeam(
       t.id,
       t.name,
       { name: `${t.name} Park`, orientation: ORIENTATION_KEYS[i % ORIENTATION_KEYS.length]! },
       `${seed}-${t.id}`,
-      t.group,
     );
   });
 }

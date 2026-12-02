@@ -113,7 +113,7 @@ export function dealPlayers(players: Player[], seed = "deal", nTeams = EXAMPLE_T
     bullpen.forEach((p) => roles.set(p.id, "reliever"));
     roster.slice(18).forEach((p) => roles.set(p.id, "bench"));
     return {
-      id: t.id, name: t.name, conference: t.group.conference, division: t.group.division,
+      id: t.id, name: t.name,
       park: { name: `${t.name} Park`, orientation: ORIENTATION_KEYS[i % ORIENTATION_KEYS.length]! },
       players: roster, positions, lineup: lineup.map((p) => p.id), rotation: rotation.map((p) => p.id), bullpen: bullpen.map((p) => p.id),
     } satisfies Team;

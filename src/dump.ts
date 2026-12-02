@@ -13,13 +13,13 @@ function arg(name: string, fallback: string): string {
 
 const teams = makeSampleLeague(Number(arg("teams", "20")), arg("seed", "league"));
 const rows = [
-  ["team", "conference", "division", "player", "role", ...STAT_NAMES, "boons_and_banes"].join(","),
+  ["team", "player", "role", ...STAT_NAMES, "boons_and_banes"].join(","),
 ];
 for (const t of teams) {
   for (const p of t.players) {
     const role = t.lineup.includes(p.id) ? "position" : t.rotation.includes(p.id) ? "starter" : "reliever";
     const entries = Object.keys(p.boons).length + Object.keys(p.banes).length;
-    rows.push([t.id, t.conference, t.division, p.name, role, ...STAT_NAMES.map((s) => Math.round(p.stats[s] * CONFIG.statScale * 100) / 100), entries].join(","));
+    rows.push([t.id, p.name, role, ...STAT_NAMES.map((s) => Math.round(p.stats[s] * CONFIG.statScale * 100) / 100), entries].join(","));
   }
 }
 writeFileSync(arg("out", "players.csv"), rows.join("\n") + "\n");

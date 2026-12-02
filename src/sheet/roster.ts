@@ -100,7 +100,7 @@ export function teamsFromPlayersTable(table: string[][]): Team[] {
     if (rotation.length !== MAX_ROTATION) problems.push(`${id}: the rotation needs ${MAX_ROTATION} players (found ${rotation.length})`);
     if (rows.length !== TEAM_SIZE) problems.push(`${id} has ${rows.length} players; a team has ${TEAM_SIZE} (8 fielders and 5 pitchers)`);
     teams.push({
-      id, name: meta.name, conference: meta.group.conference, division: meta.group.division,
+      id, name: meta.name,
       park: { name: `${meta.name} Park`, orientation: ORIENTATION_KEYS[meta.index % ORIENTATION_KEYS.length]! },
       players: rows.map((r) => r.player), positions,
       lineup: lineup.map((p) => p.id), rotation: rotation.map((p) => p.id), bullpen: [],

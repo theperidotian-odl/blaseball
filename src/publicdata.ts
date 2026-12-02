@@ -9,7 +9,7 @@ import type { League, PublicLeagueState } from "./league.js";
 import type { Book } from "./stats.js";
 
 export interface Directory {
-  teams: { id: string; name: string; conference: string; division: string }[];
+  teams: { id: string; name: string }[];
   /** Players who appear in the stats, with the team they played for last. */
   players: Record<string, { name: string; team: string }>;
 }
@@ -37,7 +37,7 @@ export function buildDirectory(league: League, prev?: Directory): Directory {
     for (const p of t.players) if (known.has(p.id)) players[p.id] = { name: p.name, team: t.id };
   }
   return {
-    teams: league.teams.map((t) => ({ id: t.id, name: t.name, conference: t.conference, division: t.division })),
+    teams: league.teams.map((t) => ({ id: t.id, name: t.name })),
     players,
   };
 }

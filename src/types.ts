@@ -115,10 +115,6 @@ export type FieldPosition = (typeof FIELD_POSITIONS)[number];
 export interface Team {
   id: string;
   name: string;
-  /** Conference (playoffs: exactly two conferences). */
-  conference: string;
-  /** Division within the conference (playoffs: exactly two divisions per conference). */
-  division: string;
   park: Park;
   /** Named jerseys this team can wear (each adds points to stats). Which one is worn is supplied per game (see GameSetup). */
   jerseys?: Record<string, JerseyAdjustment>;
