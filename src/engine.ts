@@ -277,7 +277,7 @@ export function simulateGame(
     extra: (id, hit, from) => extraBaseChance(asRunner(id), hit, from),
     tagUp: (id, from) => tagUpChance(asRunner(id), from),
     ground: (id, from) => groundAdvanceChance(asRunner(id), from),
-    doublePlay: (batter, fielder) => doublePlayChance(sk(batter, "laserlikeness"), sk(fielder, "tenaciousness")),
+    doublePlay: (batter, fielder) => doublePlayChance(sk(batter, "laserlikeness"), sk(fielder, "tenaciousness"), park),
     fieldersChoice: (lead) => fieldersChoiceChance(sk(lead, "laserlikeness")),
   };
   /** Yes/no roll used by the baserunning rules. */
@@ -390,11 +390,11 @@ export function simulateGame(
             const r = st.bases[pos];
             if (!r || st.bases[pos + 1] !== null) continue;
             const fielders = asFielders([...teams[def].lineup, pitcherId]);
-            const pAttempt = stealAttemptChance(asRunner(r), fielders, (pos + 1) as 1 | 2);
+            const pAttempt = stealAttemptChance(asRunner(r), fielders, (pos + 1) as 1 | 2, park);
             const ra = rng();
             T?.(`      [invented] steal attempt by ${nameOf(r)} from base ${pos + 1}: roll ${f3(ra)} < ${f3(pAttempt)}? ${ra < pAttempt ? "YES" : "no"}`);
             if (ra >= pAttempt) continue;
-            const pSafe = stealSuccessChance(asRunner(r), fielders);
+            const pSafe = stealSuccessChance(asRunner(r), fielders, park);
             const basesBefore = [...st.bases] as Bases;
             const outsBefore = st.outs;
             const rs = rng();

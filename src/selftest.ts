@@ -1156,14 +1156,19 @@ test("baserunning formulas: average players get the base chances, and better run
   const fast = { ...avg, laserlikeness: 1, continuation: 1, indulgence: 1, baseThirst: 1 };
   const slow = { baseThirst: 0, laserlikeness: 0, continuation: 0, indulgence: 0 };
   const def = { anticapitalism: 0.5, watchfulness: 0.5 };
-  assert.ok(Math.abs(b.stealSuccessChance(avg, def) - 0.78) < 1e-9);
-  assert.ok(b.stealAttemptChance(fast, def, 1) > b.stealAttemptChance(avg, def, 1) && b.stealAttemptChance(avg, def, 1) > b.stealAttemptChance(slow, def, 1));
-  assert.ok(b.stealSuccessChance(fast, def) > b.stealSuccessChance(slow, def));
-  assert.ok(b.stealSuccessChance(avg, { anticapitalism: 1, watchfulness: 0.5 }) < b.stealSuccessChance(avg, def));
-  assert.ok(b.stealAttemptChance(avg, { anticapitalism: 0.5, watchfulness: 1 }, 1) < b.stealAttemptChance(avg, def, 1));
+  const mid = { inconvenience: 0.5, elongation: 0.5 };
+  assert.ok(Math.abs(b.stealSuccessChance(avg, def, mid) - 0.78) < 1e-9);
+  assert.ok(b.stealAttemptChance(fast, def, 1, mid) > b.stealAttemptChance(avg, def, 1, mid) && b.stealAttemptChance(avg, def, 1, mid) > b.stealAttemptChance(slow, def, 1, mid));
+  assert.ok(b.stealSuccessChance(fast, def, mid) > b.stealSuccessChance(slow, def, mid));
+  assert.ok(b.stealSuccessChance(avg, { anticapitalism: 1, watchfulness: 0.5 }, mid) < b.stealSuccessChance(avg, def, mid));
+  assert.ok(b.stealAttemptChance(avg, { anticapitalism: 0.5, watchfulness: 1 }, 1, mid) < b.stealAttemptChance(avg, def, 1, mid));
+  const far = { inconvenience: 1, elongation: 1 };
+  assert.ok(b.stealAttemptChance(avg, def, 1, far) < b.stealAttemptChance(avg, def, 1, mid));
+  assert.ok(b.stealSuccessChance(avg, def, far) < b.stealSuccessChance(avg, def, mid));
+  assert.ok(b.doublePlayChance(0.5, 0.5, far) < b.doublePlayChance(0.5, 0.5, mid));
   assert.ok(b.extraBaseChance(fast, "1B", 1) > b.extraBaseChance(slow, "1B", 1));
   assert.ok(b.tagUpChance(fast, 3) > b.tagUpChance(slow, 3));
-  assert.ok(b.doublePlayChance(0, 1) > b.doublePlayChance(1, 0));
+  assert.ok(b.doublePlayChance(0, 1, mid) > b.doublePlayChance(1, 0, mid));
   for (const v of [slow, avg, fast]) for (const f of [1, 2, 3] as const) for (const h of ["1B", "2B"] as const) {
     const p = b.extraBaseChance(v, h, f); assert.ok(p > 0 && p < 1);
   }
