@@ -12,3 +12,5 @@ trace.txt
 service-account*.json
 .env
 _site/
+players-tab.csv
+real-players.csv
