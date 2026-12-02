@@ -1,0 +1,50 @@
+// Team emoji and colours, from branding.json (one entry per team: emoji, primary and secondary colour as #rrggbb). A team with
+// an empty entry has no emoji and gets neutral colours. Used by the stats page and the live page.
+
+(function () {
+  "use strict";
+  var byId = {}, byName = {};
+  var HEX = /^#[0-9a-fA-F]{6}$/;
+
+  function luminance(hex) {
+    var c = [1, 3, 5].map(function (i) {
+      var v = parseInt(hex.substr(i, 2), 16) / 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  /** Black or white, whichever reads better on this colour. */
+  function textOn(hex) { return luminance(hex) > 0.4 ? "#111111" : "#ffffff"; }
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
+
+  window.Brand = {
+    ready: fetch("branding.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : { teams: [] }; }).catch(function () { return { teams: [] }; }).then(function (b) {
+      (b.teams || []).forEach(function (t) {
+        var team = { id: t.id, name: t.name, emoji: t.emoji || "", primary: HEX.test(t.primary || "") ? t.primary : "", secondary: HEX.test(t.secondary || "") ? t.secondary : "" };
+        byId[t.id] = team; byName[t.name] = team;
+      });
+    }),
+    byId: function (id) { return byId[id]; },
+    byName: function (name) { return byName[name]; },
+    /** The team's name with its emoji in front, as safe HTML. Anything that is not a team name comes back escaped as it is. */
+    label: function (name) {
+      var t = byName[name];
+      return t && t.emoji ? esc(t.emoji) + " " + esc(name) : esc(name);
+    },
+    /** Inline style that fills a card with the team's colours (primary, with a secondary stripe) and a readable text colour. */
+    cardStyle: function (id) {
+      var t = byId[id];
+      if (!t || !t.primary) return "";
+      var sec = t.secondary || t.primary;
+      return "background:linear-gradient(90deg," + t.primary + " 0," + t.primary + " 88%," + sec + " 88%," + sec + " 100%);color:" + textOn(t.primary) + ";--on2:" + textOn(sec) + ";";
+    },
+    textOn: textOn,
+    /** A favicon (SVG data address) showing the team's emoji. */
+    favicon: function (id) {
+      var t = byId[id];
+      if (!t || !t.emoji) return "";
+      return "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">' + t.emoji + "</text></svg>");
+    },
+  };
+})();

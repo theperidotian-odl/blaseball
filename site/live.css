@@ -38,3 +38,7 @@
 .feed li.run { font-weight: 700; border-left: 4px solid var(--lamp-on); }
 .feed li.pitch { color: var(--muted); font-size: .9rem; padding: 5px 12px 5px 22px; }
 .feed li.final { font-weight: 700; text-align: center; }
+.gcard .row { padding: 4px 8px; border-radius: 8px; margin-bottom: 3px; }
+.teamrow { padding: 6px 10px; border-radius: 10px; margin-bottom: 4px; }
+.teamrow.bat { outline: 3px solid var(--lamp-on); outline-offset: -3px; color: inherit; }
+.gcard .row > span:last-child, .teamrow > span:last-child { color: var(--on2, inherit); margin: -4px -8px -4px 0; padding: 4px 8px; min-width: 2.2em; text-align: right; }

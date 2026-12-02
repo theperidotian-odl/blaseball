@@ -6,6 +6,8 @@ import { instantOf } from "./clock.js";
 import { packDayBuffer, unpackDayBuffer, chunkText } from "./daybuffer.js";
 import { makeSampleLeague } from "./data/sample.js";
 import { buildLiveDay, decodeLive, encodeLive, shiftText } from "./live.js";
+import { readFileSync } from "node:fs";
+import { EXAMPLE_TEAMS } from "./data/sample.js";
 import { League, type DayBuffer, type PublicLeagueState } from "./league.js";
 
 let passed = 0;
@@ -260,6 +262,16 @@ test("live view data: plays are timed, pitch counts agree with the plays, and no
   assert.ok(!plain.includes("thwackability") && !plain.includes("boons") && !plain.includes("banes") && !plain.includes('"seed"'));
   // the same day simulated again gives the same plays (the new fields change no roll)
   assert.equal(json(fresh("live").simulateDay()), json(buf));
+});
+
+test("site/branding.json lists every team once, with an emoji and two #rrggbb colours or nothing at all", () => {
+  const b = JSON.parse(readFileSync(new URL("../site/branding.json", import.meta.url), "utf8")) as { teams: { id: string; name: string; emoji: string; primary: string; secondary: string }[] };
+  assert.deepStrictEqual(b.teams.map((t) => [t.id, t.name]), EXAMPLE_TEAMS.map((t) => [t.id, t.name]));
+  for (const t of b.teams) {
+    const filled = [t.emoji, t.primary, t.secondary].filter((x) => x !== "").length;
+    assert.ok(filled === 0 || filled === 3, `${t.id}: give the emoji and both colours, or none`);
+    if (filled) assert.ok(/^#[0-9a-fA-F]{6}$/.test(t.primary) && /^#[0-9a-fA-F]{6}$/.test(t.secondary), `${t.id}: colours look like #1a2b3c`);
+  }
 });
 
 console.log(`\n${passed} daily tests passed`);

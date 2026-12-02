@@ -1,0 +1,144 @@
+{
+ "teams": [
+  {
+   "id": "PHI",
+   "name": "Philadelphia Fusion",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  },
+  {
+   "id": "NYXL",
+   "name": "New York Excelsior",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  },
+  {
+   "id": "MIA",
+   "name": "Miami Mutineers",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  },
+  {
+   "id": "MIN",
+   "name": "Minnesota Rokkr",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  },
+  {
+   "id": "ATL",
+   "name": "Atlanta Reign",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  },
+  {
+   "id": "CHI",
+   "name": "Chicago Huntsmen",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  },
+  {
+   "id": "LAV",
+   "name": "Los Angeles Valiant",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  },
+  {
+   "id": "LAG",
+   "name": "Los Angeles Gladiators",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  },
+  {
+   "id": "DAL",
+   "name": "Dallas Fuel",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  },
+  {
+   "id": "TOR",
+   "name": "Toronto Ultra",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  },
+  {
+   "id": "SEA",
+   "name": "Seattle Surge",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  },
+  {
+   "id": "HOU",
+   "name": "Houston Outlaws",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  },
+  {
+   "id": "BOS",
+   "name": "Boston Uprising",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  },
+  {
+   "id": "LV",
+   "name": "Las Vegas Eternal",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  },
+  {
+   "id": "WAS",
+   "name": "Washington Justice",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  },
+  {
+   "id": "SFS",
+   "name": "San Francisco Shock",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  },
+  {
+   "id": "SLC",
+   "name": "Salt Lake City Supernova",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  },
+  {
+   "id": "CLE",
+   "name": "Cleveland Centurions",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  },
+  {
+   "id": "DEN",
+   "name": "Denver Titans",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  },
+  {
+   "id": "SC",
+   "name": "Space Coast Voyagers",
+   "emoji": "",
+   "primary": "",
+   "secondary": ""
+  }
+ ]
+}

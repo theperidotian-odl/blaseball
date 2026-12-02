@@ -7,6 +7,7 @@
 
   var SHIFT = 19; // the same number as LIVE_SHIFT in src/live.ts
   var ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  var B = window.Brand;
   var view = document.getElementById("view");
   var updatedEl = document.getElementById("updated");
   var day = null;
@@ -124,8 +125,8 @@
     h += '<div class="glist">';
     day.games.forEach(function (g) {
       var st = stateAt(g, now), sx = statusOf(g, st, now);
-      h += '<button class="gcard" data-k="' + esc(g.k) + '"><div class="row"><span>' + esc(g.away.n) + "</span><span>" + (st.started ? st.away : "") + "</span></div>" +
-        '<div class="row"><span>' + esc(g.home.n) + "</span><span>" + (st.started ? st.home : "") + "</span></div>" +
+      h += '<button class="gcard" data-k="' + esc(g.k) + '"><div class="row" style="' + B.cardStyle(g.away.id) + '"><span>' + B.label(g.away.n) + "</span><span>" + (st.started ? st.away : "") + "</span></div>" +
+        '<div class="row" style="' + B.cardStyle(g.home.id) + '"><span>' + B.label(g.home.n) + "</span><span>" + (st.started ? st.home : "") + "</span></div>" +
         '<div class="status' + (sx.live ? " tag-live" : "") + '">' + esc(sx.text) + "</div></button>";
     });
     return h + "</div>";
@@ -135,8 +136,8 @@
     var st = stateAt(g, now), sx = statusOf(g, st, now), cur = st.current;
     var h = '<p class="back"><button class="btn" data-back="1">All games</button></p><section class="board" aria-label="Scoreboard">';
     h += '<div class="scorehead"><div class="teams">' +
-      '<div class="teamrow' + (cur && cur.b === 0 ? " bat" : "") + '"><span>' + esc(g.away.n) + "</span><span>" + (st.started ? st.away : "–") + "</span></div>" +
-      '<div class="teamrow' + (cur && cur.b === 1 ? " bat" : "") + '"><span>' + esc(g.home.n) + "</span><span>" + (st.started ? st.home : "–") + "</span></div>" +
+      '<div class="teamrow' + (cur && cur.b === 0 ? " bat" : "") + '" style="' + B.cardStyle(g.away.id) + '"><span>' + B.label(g.away.n) + "</span><span>" + (st.started ? st.away : "–") + "</span></div>" +
+      '<div class="teamrow' + (cur && cur.b === 1 ? " bat" : "") + '" style="' + B.cardStyle(g.home.id) + '"><span>' + B.label(g.home.n) + "</span><span>" + (st.started ? st.home : "–") + "</span></div>" +
       '<div class="inning' + (sx.live ? " tag-live" : "") + '">' + esc(sx.text) + "</div></div></div>";
     if (cur) {
       var c = countAt(cur.pc, cur.pt, st.tick);
@@ -180,6 +181,13 @@
     return h;
   }
 
+  var iconEl = null;
+  function setIcon(teamId) {
+    var href = teamId ? B.favicon(teamId) : "";
+    if (!iconEl) { iconEl = document.createElement("link"); iconEl.rel = "icon"; document.head.appendChild(iconEl); }
+    if (href) { iconEl.href = href; } else { iconEl.removeAttribute("href"); }
+  }
+
   function draw() {
     var now = Date.now();
     if (!day || !day.games.length) {
@@ -193,6 +201,7 @@
     if (html === lastHtml) return;
     lastHtml = html;
     view.innerHTML = html;
+    setIcon(g ? g.home.id : "");
     var f = view.querySelector(".feed");
     if (f) f.scrollTop = top;
     updatedEl.textContent = "Times are Eastern. This page follows your clock.";
@@ -205,7 +214,7 @@
     if (t.closest && t.closest("[data-back]")) { picked = null; lastHtml = ""; draw(); }
   });
 
-  load().then(function () { draw(); });
+  B.ready.then(load).then(function () { draw(); });
   setInterval(function () {
     if (Date.now() - loadedAt > 5 * 60 * 1000) load().then(draw); else draw();
   }, 1000);

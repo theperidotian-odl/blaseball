@@ -54,7 +54,7 @@
 
   function fmt(header, v) {
     if (v === null || v === undefined || v === "") return "";
-    if (typeof v !== "number") return esc(v);
+    if (typeof v !== "number") return window.Brand ? window.Brand.label(v) : esc(v);
     var d = DEC[header];
     return d === undefined ? String(v) : v.toFixed(d);
   }
@@ -257,7 +257,7 @@
     } catch (e) { return ""; }
   }
 
-  getJson("index.json").then(function (idx) {
+  (window.Brand ? window.Brand.ready : Promise.resolve()).then(function () { return getJson("index.json"); }).then(function (idx) {
     index = idx;
     updatedEl.textContent = idx.updated ? "Updated " + fmtUpdated(idx.updated) : "";
     var names = idx.tables.map(function (t) { return t.name; }).concat([ABOUT]);
