@@ -13,6 +13,7 @@
 // ever receives games that have ended. If a run stops half way, the next one carries on from the same saved day.
 
 import { randomBytes } from "node:crypto";
+import { ANNOUNCE_FILE, addPending, loadAnnounce, recorder, saveAnnounce, type Announcement } from "./announce.js";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { simNow } from "./clock.js";
@@ -153,6 +154,7 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
       }
     };
 
+    const announcements: Announcement[] = []; // games revealed this run, for the Discord posts
     let liveBuf: DayBuffer | undefined; // the match day the live view shows
     for (let i = 0; i < MAX_DAYS_PER_RUN; i++) {
       let buf: DayBuffer;
@@ -197,7 +199,7 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
         }
       }
       lastDay = `${buf.date}, season ${buf.season} ${buf.kind === "playoff" ? "playoffs" : `day ${buf.seasonDay}`}`;
-      report.revealed += league.reveal(buf, nowMs).length;
+      report.revealed += league.reveal(buf, nowMs, recorder(teams, buf, announcements)).length;
       liveBuf = buf;
       if (league.open) break; // some of the day's games have not ended yet
     }
@@ -208,6 +210,12 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
     const text = JSON.stringify(data);
     if (text !== priorText) {
       writeAtomic(stateFile, text);
+      report.changed = true;
+    }
+    if (announcements.length) {
+      // The revealed games wait here until `announce` has posted them (see announce.ts). Written with the public state, so both agree.
+      const file = join(opts.dataDir, ANNOUNCE_FILE);
+      saveAnnounce(file, addPending(loadAnnounce(file), announcements));
       report.changed = true;
     }
     if (opts.siteDataDir) {

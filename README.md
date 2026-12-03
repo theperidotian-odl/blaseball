@@ -41,6 +41,40 @@ shows its date only, as its matchups depend on the standings. Start times are co
 zone. Games show who is home and away, a "Played" mark once the day has passed (no scores) and the teams' current records
 from `data/standings.json`. Today's games link to the live page.
 
+## Discord posts
+
+Each finished game is posted to a Discord channel through a webhook, once, by the `announce` job at the end of the hourly
+workflow (after the site is published, so every link works). A failure here never fails the sim or the deploy: the run shows a
+warning and the unposted games are tried again next run.
+
+How it works: when the job reveals a game it records what is public at that moment (score, starting pitchers with W/L, the
+best hitters, the standings just before and just after that one game, or the series score in the playoffs) in
+`data/announce.json`. `announce` posts those in end-time order and moves each to the `posted` list only after Discord accepts
+it. The file holds only revealed games, so it is safe in the public repository. A post never contains an unrevealed game,
+end-of-day standings or player attributes.
+
+- **Wording:** `data/discord-template.json` decides the layout (fields in `{braces}`, one line per entry; a line whose field is
+  empty for that game is left out). The shipped file is a neutral placeholder. `topHittersPerTeam` sets how many hitters show.
+  Hitters are ranked by home runs, then hits, then RBI, and only batters with a hit are listed.
+- **Standings change:** record after the game, and rank before and after it (`{awayRankChange}` is positive when a team moved
+  up). Before the first games of a season everyone is 0-0, so the starting rank order is arbitrary and early moves mean little.
+- **Playoffs:** show the series score (`{awaySeriesWins}`, `{homeSeriesWins}`, `{seriesBestOf}`, `{seriesOver}`); the standings do not move.
+- **Link:** each post links to `game.html#d=<date>&s=<first-pitch seconds>&a=<away id>&h=<home id>`, a page that reads the public
+  Game Log and shows nothing for a game that is not in it.
+- **Safety:** one embed per game, up to 10 per request and 6000 characters per request (Discord's limits), mentions switched
+  off. A 429 waits for Discord's `retry_after` and retries a few times; any other failure leaves the game unposted. A refused
+  webhook (401, 403, 404) stops the run after one try. The address is read only from the `DISCORD_WEBHOOK_URL` secret and is
+  never logged or committed.
+
+```bash
+npm run league -- announce --dry-run --state data/state.json   # print what would be sent; changes nothing
+npm run league -- announce --baseline --state data/state.json  # mark everything revealed so far as posted, send nothing
+```
+
+Before going live: add the `DISCORD_WEBHOOK_URL` repository secret, then run the workflow once by hand with "announce_baseline"
+ticked, so old games are not posted. Games revealed before the first run with this feature were never recorded and are never posted.
+If the webhook ever leaks, delete it in Discord, create a new one and replace the secret.
+
 ## Checking the schedule
 
 ```bash

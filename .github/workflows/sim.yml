@@ -11,6 +11,11 @@ on:
     - cron: "7 9-23 * * 1-4"
     - cron: "7 0-1 * * 2-5"
   workflow_dispatch:
+    inputs:
+      announce_baseline:
+        description: "Mark every game revealed so far as already posted to Discord, and send nothing (run once before going live)"
+        type: boolean
+        default: false
   # A change to the website's files is published right away (the job is safe to run at any time; before 5am Eastern the gate
   # below still holds it back, and the next scheduled run publishes the change).
   push:
@@ -91,3 +96,39 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Posts finished games to Discord, only after the site is published (so every link in a post works). A problem here never
+  # fails the sim or the deploy: it only shows up as a warning on the run, and the unposted games are tried again next run.
+  announce:
+    needs: [sim, deploy]
+    if: always() && needs.sim.result == 'success' && (needs.deploy.result == 'success' || needs.deploy.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Post the finished games
+        run: npm run league -- announce ${{ inputs.announce_baseline && '--baseline' || '' }}
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      - name: Record what was posted
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/announce.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Record Discord posts"
+          for attempt in 1 2 3 4; do
+            git push && exit 0
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            sleep $((attempt * 3))
+          done
+          exit 1

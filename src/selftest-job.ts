@@ -258,6 +258,15 @@ test("job: a whole season, hour by hour, with edits, missed runs and nothing rev
   assert.deepStrictEqual(state.league.book.games.map((g) => `${g.home}>${g.away}`), day1.games.slice(0, rep.revealed).map((g) => `${g.homeId}>${g.awayId}`), "in the order the games ended");
   rep = await run("2026-12-07", "07:30");
   assert.deepStrictEqual([rep.revealed, rep.changed], [0, false], "a repeated run changes nothing");
+  {
+    // Discord: every revealed game (and only those) waits to be posted, once, and the file holds no attributes or unrevealed games.
+    const ann = JSON.parse(readFileSync(join(t.dir, "announce.json"), "utf8")) as { posted: object; pending: { id: string; endMs: number }[] };
+    assert.equal(ann.pending.length, state.league.book.games.length);
+    assert.ok(ann.pending.every((a) => a.endMs <= t730.getTime()), "nothing that has not ended is in it");
+    const annText = readFileSync(join(t.dir, "announce.json"), "utf8");
+    assert.ok(!annText.includes(seed) && !annText.includes('"stats"') && !annText.includes("boons"));
+    assert.equal(new Set(ann.pending.map((a) => a.id)).size, ann.pending.length);
+  }
 
   // The commissioner edits attributes and the batting order after the day began: the day's games are not affected.
   const first = sheets.rows("Players");

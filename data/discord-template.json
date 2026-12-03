@@ -1,0 +1,23 @@
+{
+  "topHittersPerTeam": 2,
+  "siteUrl": "https://theperidotian-odl.github.io/blaseball/",
+  "hitterLine": "{name}: {hr} HR, {h} for {ab}, {rbi} RBI",
+  "regular": {
+    "title": "{away} {awayScore} @ {home} {homeScore}",
+    "lines": [
+      "Starters: {awayStarter} {awayDecision}, {homeStarter} {homeDecision}",
+      "{hitters}",
+      "{away}: {awayRecord}, rank {awayRankBefore} to {awayRankAfter}",
+      "{home}: {homeRecord}, rank {homeRankBefore} to {homeRankAfter}"
+    ]
+  },
+  "playoff": {
+    "title": "{away} {awayScore} @ {home} {homeScore}",
+    "lines": [
+      "{round}, game {gameNo}",
+      "Series: {away} {awaySeriesWins}, {home} {homeSeriesWins}, best of {seriesBestOf}",
+      "Starters: {awayStarter} {awayDecision}, {homeStarter} {homeDecision}",
+      "{hitters}"
+    ]
+  }
+}

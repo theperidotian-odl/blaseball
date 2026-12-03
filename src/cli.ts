@@ -5,10 +5,14 @@
 //   npm run league -- apply  [--players-csv players.csv] [--settings-csv settings.csv] [--state league.json]
 //   npm run league -- play   [--start 2027-01-11] [--state league.json]        (season 1 needs no date; later seasons use the date set in the command center)
 //   npm run league -- export [--dir export] [--state league.json]               (writes the CSVs behind both Google Sheets)
+//   npm run league -- announce [--state data/state.json] [--now <iso>] [--dry-run] [--baseline] [--webhook-env DISCORD_WEBHOOK_URL]
+//        Posts the games that have finished to Discord, once each (the webhook address is read from the environment variable).
+//        --dry-run prints what would be sent and changes nothing; --baseline marks everything revealed so far as posted, sending nothing.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fmtClock } from "./calendar.js";
+import { ANNOUNCE_FILE, TEMPLATE_FILE, announce, loadTemplate, webhookSender } from "./announce.js";
 import { applyPlayersCsv, applySettingsCsv, pickChoices, playerHeaders, playersTable, SETTING_NEXT_START, toCsv } from "./commandcenter.js";
 import { dealPlayers, parsePlayers } from "./data/load.js";
 import { makeSampleLeague } from "./data/sample.js";
@@ -94,8 +98,28 @@ switch (cmd) {
     console.log(`Wrote the sheet tables to ${dir}/`);
     break;
   }
+  case "announce": {
+    // Posts finished games to Discord (see src/announce.ts). The ledger sits next to the public state file.
+    const state = arg("state", "data/state.json")!;
+    const file = join(dirname(state), ANNOUNCE_FILE);
+    const dry = rest.includes("--dry-run"), baseline = rest.includes("--baseline");
+    const envName = arg("webhook-env", "DISCORD_WEBHOOK_URL")!;
+    const url = process.env[envName];
+    const now = arg("now") ? Date.parse(arg("now")!) : Date.now();
+    if (Number.isNaN(now)) throw new Error("--now must be a date and time such as 2026-12-07T15:00:00Z");
+    if (!dry && !baseline && !url) { console.log(`${envName} is not set: nothing was posted.`); break; }
+    const rep = await announce({
+      file, template: loadTemplate(arg("template", join(dirname(state), TEMPLATE_FILE))!), now, dryRun: dry, baseline,
+      ...(url && !dry && !baseline ? { send: webhookSender(url) } : {}), log: (l) => console.log(l),
+    });
+    if (dry) for (const p of rep.payloads) console.log(JSON.stringify(p, null, 1));
+    console.log(`Posted ${rep.posted.length}, failed ${rep.failed.length}, waiting ${rep.skipped}${baseline ? `, baselined ${rep.baselined}` : ""}.`);
+    for (const id of rep.failed) console.log(`  not posted: ${id}`);
+    if (rep.failed.length) console.log(`::warning::${rep.failed.length} Discord post(s) did not go out and will be tried again on the next run.`);
+    break;
+  }
   default:
-    console.log("Commands: init, status, apply, play, export (see the top of src/cli.ts)");
+    console.log("Commands: init, status, apply, play, export, announce (see the top of src/cli.ts)");
 }
 } catch (e) {
   console.error(`Error: ${e instanceof Error ? e.message : String(e)}`);

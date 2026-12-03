@@ -371,8 +371,8 @@ export class League {
   // ---- Standings ----
 
   /** Standings: the total of every stored matchup result, so season 1's table carries into later seasons. */
-  standings(): StandingRow[] {
-    const rng = makeRng(`${this.seed}|season${this.season}|tiebreak|${this.gameSeq}`);
+  standings(tiebreakSeq = this.gameSeq): StandingRow[] {
+    const rng = makeRng(`${this.seed}|season${this.season}|tiebreak|${tiebreakSeq}`);
     return buildStandings(this.ids, [...this.ledger.values()], this.lastMeetingWinner, rng);
   }
 
@@ -501,9 +501,10 @@ export class League {
    * Applies the games of a simulated day that have finished by `nowMs` (UTC milliseconds), in the order they finish, and
    * returns them. Call it again with a later time to reveal more. Once every game is in, the calendar moves on (the
    * end-of-season roll, the playoff day, or the end of the season). Calling it again for a day already finished does
-   * nothing, so a repeated run is harmless. Without a time, the whole day is revealed.
+   * nothing, so a repeated run is harmless. Without a time, the whole day is revealed. `onGame` is called for each game as it
+   * goes in, with the standings just before and just after that game (empty for playoff games).
    */
-  reveal(buf: DayBuffer, nowMs = Infinity): GameRecord[] {
+  reveal(buf: DayBuffer, nowMs = Infinity, onGame?: (g: GameRecord, before: StandingRow[], after: StandingRow[]) => void): GameRecord[] {
     if (buf.day < this.day) return [];
     if (!this.open) this.openDay(buf);
     const open = this.open!;
@@ -513,7 +514,11 @@ export class League {
     const out: GameRecord[] = [];
     while (open.revealed < buf.games.length && instantOf(buf.date, buf.games[open.revealed]!.endSec) <= nowMs) {
       const g = buf.games[open.revealed]!;
+      // The table just before and just after this one game (regular season only: the playoffs do not move the standings).
+      // (the same random tiebreak stream is used for both tables, so teams still tied do not trade places between them)
+      const before = onGame && g.phase === "regular" ? this.standings(this.gameSeq + 1) : [];
       this.applyGame(g);
+      if (onGame) onGame(g, before, g.phase === "regular" ? this.standings() : []);
       out.push(g);
       open.revealed++;
     }

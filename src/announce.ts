@@ -1,0 +1,384 @@
+// Discord announcements: one post per finished game, sent by the hourly job through a webhook.
+//
+// How it works. When the job reveals a game (league.reveal), it also records an Announcement for it: only data that is public
+// at that moment (the score, the pitchers, the best hitters, the standings just before and just after that one game, the series
+// status in the playoffs). Announcements wait in data/announce.json until they are posted; `announce` (this file) sends them,
+// oldest end time first, and moves each one to the "posted" list once Discord has accepted it. Nothing here ever reads the
+// private sheet, and the webhook address is only ever read from an environment variable and never printed.
+//
+// The wording is not decided here: messages are built from data/discord-template.json (see renderGame).
+
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { CONFIG } from "./config.js";
+import { instantOf } from "./clock.js";
+import type { DayBuffer, GameRecord, StandingRow } from "./league.js";
+import type { Team } from "./types.js";
+
+// ---- What is recorded for each game ------------------------------------------------------------------------------------
+
+export interface HitterLine { team: "away" | "home"; name: string; ab: number; h: number; hr: number; rbi: number }
+
+export interface Announcement {
+  /** The game's unique key. A game is posted at most once under this id. */
+  id: string;
+  /** When the game ended (UTC milliseconds): its reveal time. */
+  endMs: number;
+  season: number;
+  phase: "regular" | "playoff";
+  date: string;
+  startSec: number;
+  round?: string;
+  gameNo?: number;
+  away: { id: string; name: string; score: number };
+  home: { id: string; name: string; score: number };
+  /** Starting pitchers; the decision (W or L) goes to the starter of the winning or losing team. */
+  awayStarter: { name: string; decision: "W" | "L" | "" };
+  homeStarter: { name: string; decision: "W" | "L" | "" };
+  /** The best hitters of each team, ranked by home runs, then hits, then RBI (only batters with a hit). */
+  hitters: HitterLine[];
+  /** Regular season: the table just before and just after this one game. */
+  standings?: { away: StandingMove; home: StandingMove };
+  /** Playoffs: the series after this game. */
+  series?: { bestOf: number; awayWins: number; homeWins: number; over: boolean };
+}
+
+export interface StandingMove { recordBefore: string; recordAfter: string; rankBefore: number; rankAfter: number }
+
+/** The most hitters kept per team in a recorded announcement (the template's setting picks how many are shown). */
+const KEEP_HITTERS = 5;
+const HITS = new Set(["1B", "2B", "3B", "HR"]);
+
+/** The one game's batting lines, best first. */
+function hittersOf(g: GameRecord, names: Map<string, string>, side: Map<string, "away" | "home">): HitterLine[] {
+  const lines = new Map<string, HitterLine>();
+  for (const ev of g.result.events) {
+    if (ev.outcome === "EVENT" || ev.outcome === "SB" || ev.outcome === "CS") continue;
+    const team = side.get(ev.batterId);
+    if (!team) continue;
+    const l = lines.get(ev.batterId) ?? { team, name: names.get(ev.batterId) ?? ev.batterId, ab: 0, h: 0, hr: 0, rbi: 0 };
+    lines.set(ev.batterId, l);
+    if (ev.outcome !== "BB") l.ab++;
+    if (HITS.has(ev.outcome)) l.h++;
+    if (ev.outcome === "HR") l.hr++;
+    if (ev.outcome !== "DP") l.rbi += ev.scored.length; // as the stats tables count RBI
+  }
+  const out: HitterLine[] = [];
+  for (const t of ["away", "home"] as const) {
+    out.push(...[...lines.values()].filter((l) => l.team === t && l.h > 0)
+      .sort((a, b) => b.hr - a.hr || b.h - a.h || b.rbi - a.rbi || a.name.localeCompare(b.name))
+      .slice(0, KEEP_HITTERS));
+  }
+  return out;
+}
+
+/** Series status after `g`: from the playoff games of this match day that ended up to and including it. */
+function seriesAfter(g: GameRecord, buf: DayBuffer): NonNullable<Announcement["series"]> {
+  const bestOf = CONFIG.playoffs.bestOf[(CONFIG.playoffs.roundNames as readonly string[]).indexOf(g.round ?? "")] ?? 0;
+  let awayWins = 0, homeWins = 0;
+  for (const x of buf.games) {
+    if (x.phase !== "playoff" || x.round !== g.round) continue;
+    if (!((x.homeId === g.homeId && x.awayId === g.awayId) || (x.homeId === g.awayId && x.awayId === g.homeId))) continue;
+    if (x.endSec < g.endSec || (x.endSec === g.endSec && x.key <= g.key)) {
+      const winner = x.homeScore > x.awayScore ? x.homeId : x.awayId;
+      if (winner === g.awayId) awayWins++; else homeWins++;
+    }
+  }
+  return { bestOf, awayWins, homeWins, over: bestOf > 0 && Math.max(awayWins, homeWins) >= Math.ceil(bestOf / 2) };
+}
+
+/**
+ * The hook to give league.reveal: it records an Announcement for every game as it goes in. `buf` is the match day being revealed.
+ * Everything in an announcement is already public at that moment (the game is revealed).
+ */
+export function recorder(teams: Team[], buf: DayBuffer, into: Announcement[]): (g: GameRecord, before: StandingRow[], after: StandingRow[]) => void {
+  const name = new Map<string, string>(), teamName = new Map<string, string>();
+  for (const t of teams) { teamName.set(t.id, t.name); for (const p of t.players) name.set(p.id, p.name); }
+  return (g, before, after) => {
+    const side = new Map<string, "away" | "home">();
+    for (const id of [...g.awayLineup, g.awayStarterId]) side.set(id, "away");
+    for (const id of [...g.homeLineup, g.homeStarterId]) side.set(id, "home");
+    const winner = g.homeScore === g.awayScore ? "" : g.homeScore > g.awayScore ? "home" : "away";
+    const a: Announcement = {
+      id: g.key,
+      endMs: instantOf(g.date, g.endSec),
+      season: g.season, phase: g.phase, date: g.date, startSec: g.startSec,
+      ...(g.round ? { round: g.round } : {}), ...(g.gameNo ? { gameNo: g.gameNo } : {}),
+      away: { id: g.awayId, name: teamName.get(g.awayId) ?? g.awayId, score: g.awayScore },
+      home: { id: g.homeId, name: teamName.get(g.homeId) ?? g.homeId, score: g.homeScore },
+      awayStarter: { name: name.get(g.awayStarterId) ?? g.awayStarterId, decision: winner === "" ? "" : winner === "away" ? "W" : "L" },
+      homeStarter: { name: name.get(g.homeStarterId) ?? g.homeStarterId, decision: winner === "" ? "" : winner === "home" ? "W" : "L" },
+      hitters: hittersOf(g, name, side),
+    };
+    if (g.phase === "regular") {
+      const move = (id: string): StandingMove => {
+        const b = before.find((r) => r.teamId === id), f = after.find((r) => r.teamId === id);
+        return { recordBefore: b ? `${b.w}-${b.l}` : "0-0", recordAfter: f ? `${f.w}-${f.l}` : "0-0", rankBefore: b?.seed ?? 0, rankAfter: f?.seed ?? 0 };
+      };
+      a.standings = { away: move(g.awayId), home: move(g.homeId) };
+    } else {
+      a.series = seriesAfter(g, buf);
+    }
+    into.push(a);
+  };
+}
+
+// ---- The ledger ----------------------------------------------------------------------------------------------------------
+
+/** data/announce.json. Everything in it is already revealed, so it is safe in the public repository. */
+export interface AnnounceFile {
+  v: 1;
+  /** Game id -> when it was posted (ISO time). A game in here is never posted again. */
+  posted: Record<string, string>;
+  /** Revealed games waiting to be posted. */
+  pending: Announcement[];
+}
+
+export const ANNOUNCE_FILE = "announce.json";
+
+export function loadAnnounce(path: string): AnnounceFile {
+  if (!existsSync(path)) return { v: 1, posted: {}, pending: [] };
+  const f = JSON.parse(readFileSync(path, "utf8")) as AnnounceFile;
+  return { v: 1, posted: f.posted ?? {}, pending: f.pending ?? [] };
+}
+
+export function saveAnnounce(path: string, f: AnnounceFile): void {
+  mkdirSync(dirname(path), { recursive: true });
+  const tmp = `${path}.tmp`;
+  writeFileSync(tmp, JSON.stringify(f));
+  renameSync(tmp, path);
+}
+
+/** Adds newly revealed games to the waiting list. A game already waiting or already posted is left alone. */
+export function addPending(f: AnnounceFile, items: Announcement[]): AnnounceFile {
+  const have = new Set([...Object.keys(f.posted), ...f.pending.map((p) => p.id)]);
+  const add = items.filter((a) => !have.has(a.id));
+  return { ...f, pending: [...f.pending, ...add].sort(byEnd) };
+}
+
+const byEnd = (a: Announcement, b: Announcement): number => a.endMs - b.endMs || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+// ---- The template --------------------------------------------------------------------------------------------------------
+
+export interface GameTemplate {
+  title: string;
+  /** One line each. A line with a field that has no value for this game (for example no series in a regular-season game) is left out. */
+  lines: string[];
+  /** Embed colour as a number (optional). */
+  color?: number;
+}
+
+export interface Template {
+  /** How many hitters per team to show (the rule that picks them is fixed: home runs, hits, RBI). */
+  topHittersPerTeam: number;
+  /** The game page's link: the site address and the page. */
+  siteUrl: string;
+  /** One hitter, for the {hitters} field; hitters are joined with new lines. */
+  hitterLine: string;
+  regular: GameTemplate;
+  playoff: GameTemplate;
+}
+
+export const TEMPLATE_FILE = "discord-template.json";
+
+export const FIELDS = [
+  "away", "home", "awayScore", "homeScore", "awayId", "homeId", "date", "time", "season", "round", "gameNo",
+  "awayStarter", "homeStarter", "awayDecision", "homeDecision", "winnerPitcher", "loserPitcher", "winner", "loser",
+  "awayHitters", "homeHitters", "hitters",
+  "awayRecord", "homeRecord", "awayRecordBefore", "homeRecordBefore", "awayRankBefore", "homeRankBefore", "awayRankAfter", "homeRankAfter", "awayRankChange", "homeRankChange",
+  "awaySeriesWins", "homeSeriesWins", "seriesBestOf", "seriesOver", "link",
+] as const;
+const HITTER_FIELDS = ["name", "team", "ab", "h", "hr", "rbi"];
+
+const PLACEHOLDER = /\{([A-Za-z]+)\}/g;
+
+export function loadTemplate(path: string): Template {
+  const t = JSON.parse(readFileSync(path, "utf8")) as Template;
+  const bad = templateProblems(t);
+  if (bad.length) throw new Error(`The Discord template ${path} has problems: ${bad.join("; ")}`);
+  return t;
+}
+
+export function templateProblems(t: Template): string[] {
+  const out: string[] = [];
+  const check = (what: string, text: string, allowed: readonly string[]): void => {
+    for (const m of text.matchAll(PLACEHOLDER)) if (!allowed.includes(m[1]!)) out.push(`${what} uses an unknown field {${m[1]}}`);
+  };
+  if (!Number.isInteger(t.topHittersPerTeam) || t.topHittersPerTeam < 0 || t.topHittersPerTeam > KEEP_HITTERS) out.push(`topHittersPerTeam must be a whole number from 0 to ${KEEP_HITTERS}`);
+  if (typeof t.siteUrl !== "string" || !/^https:\/\//.test(t.siteUrl)) out.push("siteUrl must start with https://");
+  check("hitterLine", t.hitterLine ?? "", HITTER_FIELDS);
+  for (const k of ["regular", "playoff"] as const) {
+    const g = t[k];
+    if (!g || typeof g.title !== "string" || !Array.isArray(g.lines)) { out.push(`${k} needs a title and lines`); continue; }
+    check(`${k} title`, g.title, FIELDS);
+    g.lines.forEach((l, i) => check(`${k} line ${i + 1}`, l, FIELDS));
+  }
+  return out;
+}
+
+/** The link to one game's page on the site (see site/game.html). */
+export function gameLink(siteUrl: string, a: Announcement): string {
+  const q = new URLSearchParams({ d: a.date, s: String(a.startSec), a: a.away.id, h: a.home.id });
+  return `${siteUrl.replace(/\/+$/, "")}/game.html#${q.toString()}`;
+}
+
+const sign = (n: number): string => (n > 0 ? `+${n}` : String(n));
+
+/** All the fields available for one game. A field that does not apply is an empty string. */
+export function fieldsOf(a: Announcement, t: Template): Record<string, string> {
+  const hit = (side: "away" | "home"): string[] =>
+    a.hitters.filter((h) => h.team === side).slice(0, t.topHittersPerTeam).map((h) =>
+      t.hitterLine.replace(PLACEHOLDER, (_, k: string) => ({ name: h.name, team: h.team === "away" ? a.away.name : a.home.name, ab: String(h.ab), h: String(h.h), hr: String(h.hr), rbi: String(h.rbi) } as Record<string, string>)[k] ?? ""));
+  const sp = a.awayStarter.decision === "W" ? a.awayStarter : a.homeStarter.decision === "W" ? a.homeStarter : undefined;
+  const lp = a.awayStarter.decision === "L" ? a.awayStarter : a.homeStarter.decision === "L" ? a.homeStarter : undefined;
+  const aw = a.away.score > a.home.score ? a.away : a.home.score > a.away.score ? a.home : undefined;
+  const lo = aw ? (aw === a.away ? a.home : a.away) : undefined;
+  const s = a.standings, sr = a.series;
+  const mins = Math.round((a.startSec % 3600) / 60);
+  return {
+    away: a.away.name, home: a.home.name, awayScore: String(a.away.score), homeScore: String(a.home.score), awayId: a.away.id, homeId: a.home.id,
+    date: a.date, time: `${Math.floor(a.startSec / 3600)}:${String(mins).padStart(2, "0")}`, season: String(a.season), round: a.round ?? "", gameNo: a.gameNo ? String(a.gameNo) : "",
+    awayStarter: a.awayStarter.name, homeStarter: a.homeStarter.name, awayDecision: a.awayStarter.decision, homeDecision: a.homeStarter.decision,
+    winnerPitcher: sp?.name ?? "", loserPitcher: lp?.name ?? "", winner: aw?.name ?? "", loser: lo?.name ?? "",
+    awayHitters: hit("away").join("\n"), homeHitters: hit("home").join("\n"), hitters: [...hit("away"), ...hit("home")].join("\n"),
+    awayRecord: s?.away.recordAfter ?? "", homeRecord: s?.home.recordAfter ?? "", awayRecordBefore: s?.away.recordBefore ?? "", homeRecordBefore: s?.home.recordBefore ?? "",
+    awayRankBefore: s ? String(s.away.rankBefore) : "", homeRankBefore: s ? String(s.home.rankBefore) : "", awayRankAfter: s ? String(s.away.rankAfter) : "", homeRankAfter: s ? String(s.home.rankAfter) : "",
+    // rank change: positive means the team moved up the table
+    awayRankChange: s ? sign(s.away.rankBefore - s.away.rankAfter) : "", homeRankChange: s ? sign(s.home.rankBefore - s.home.rankAfter) : "",
+    awaySeriesWins: sr ? String(sr.awayWins) : "", homeSeriesWins: sr ? String(sr.homeWins) : "", seriesBestOf: sr ? String(sr.bestOf) : "", seriesOver: sr ? (sr.over ? "yes" : "") : "",
+    link: gameLink(t.siteUrl, a),
+  };
+}
+
+export interface Embed { title: string; description: string; url: string; color?: number }
+
+// Discord's limits for webhook messages (embed title 256 characters, description 4096, 6000 characters across all of a
+// message's embeds, at most 10 embeds per message).
+export const LIMITS = { title: 256, description: 4096, perMessage: 6000, embeds: 10 } as const;
+
+const clip = (s: string, n: number): string => (s.length <= n ? s : `${s.slice(0, n - 1)}…`);
+
+/** One embed for a game, made from the template. A line whose fields have no value for this game is left out. */
+export function renderGame(a: Announcement, t: Template): Embed {
+  const g = a.phase === "playoff" ? t.playoff : t.regular;
+  const f = fieldsOf(a, t);
+  const fill = (text: string): { text: string; empty: boolean } => {
+    let empty = false;
+    const out = text.replace(PLACEHOLDER, (_, k: string) => { const v = f[k] ?? ""; if (v === "") empty = true; return v; });
+    return { text: out, empty };
+  };
+  const lines = g.lines.map(fill).filter((l) => !l.empty && l.text.trim() !== "").map((l) => l.text);
+  return {
+    title: clip(fill(g.title).text, LIMITS.title),
+    description: clip(lines.join("\n"), LIMITS.description),
+    url: f.link!,
+    ...(g.color !== undefined ? { color: g.color } : {}),
+  };
+}
+
+/** Groups embeds into messages: at most 10 embeds and 6000 characters each, keeping the order. */
+export function chunkEmbeds(embeds: Embed[]): Embed[][] {
+  const out: Embed[][] = [];
+  let cur: Embed[] = [], size = 0;
+  for (const e of embeds) {
+    const n = e.title.length + e.description.length;
+    if (cur.length && (cur.length >= LIMITS.embeds || size + n > LIMITS.perMessage)) { out.push(cur); cur = []; size = 0; }
+    cur.push(e); size += n;
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+
+/** The body sent to Discord. Mentions are switched off, so nothing ever pings anyone. */
+export function payloadOf(embeds: Embed[]): { allowed_mentions: { parse: never[] }; embeds: Embed[] } {
+  return { allowed_mentions: { parse: [] }, embeds };
+}
+
+// ---- Sending -------------------------------------------------------------------------------------------------------------
+
+export type Send = (body: string) => Promise<{ status: number; text: string }>;
+
+/** A sender that posts to the webhook. The address is only held in this closure: it is never logged or put in an error. */
+export function webhookSender(url: string, fetchFn: typeof fetch = fetch): Send {
+  return async (body) => {
+    try {
+      const r = await fetchFn(url, { method: "POST", headers: { "content-type": "application/json" }, body });
+      return { status: r.status, text: await r.text().catch(() => "") };
+    } catch {
+      return { status: 0, text: "" }; // a network failure (the error text could contain the address)
+    }
+  };
+}
+
+export interface AnnounceOptions {
+  file: string;
+  template: Template;
+  now: number;
+  send?: Send;
+  dryRun?: boolean;
+  baseline?: boolean;
+  log?: (line: string) => void;
+  /** Milliseconds to wait between requests (Discord allows about 5 requests per 2 seconds). */
+  pauseMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+  maxRetries?: number;
+}
+
+export interface AnnounceReport { posted: string[]; failed: string[]; skipped: number; baselined: number; payloads: unknown[] }
+
+export async function announce(o: AnnounceOptions): Promise<AnnounceReport> {
+  const log = o.log ?? (() => {});
+  const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const report: AnnounceReport = { posted: [], failed: [], skipped: 0, baselined: 0, payloads: [] };
+  let f = loadAnnounce(o.file);
+
+  if (o.baseline) {
+    // Everything revealed so far counts as posted, and nothing is sent.
+    for (const a of f.pending) { f.posted[a.id] = new Date(o.now).toISOString(); report.baselined++; }
+    f = { ...f, pending: [] };
+    if (!o.dryRun) saveAnnounce(o.file, f);
+    log(`Baseline: ${report.baselined} game(s) marked as posted; nothing was sent.`);
+    return report;
+  }
+
+  // Due: revealed (its end time has passed) and not posted yet. A game that has not ended is never touched.
+  const due = f.pending.filter((a) => a.endMs <= o.now && !f.posted[a.id]).sort(byEnd);
+  report.skipped = f.pending.length - due.length;
+  if (!due.length) { log("Nothing to announce."); return report; }
+
+  const chunks = chunkEmbeds(due.map((a) => renderGame(a, o.template)));
+  let at = 0;
+  let stopped = false; // the webhook itself is refused (deleted, wrong address): do not keep knocking
+  for (const chunk of chunks) {
+    const items = due.slice(at, at + chunk.length);
+    at += chunk.length;
+    const body = JSON.stringify(payloadOf(chunk));
+    report.payloads.push(JSON.parse(body));
+    if (o.dryRun) continue;
+    if (stopped) { for (const a of items) report.failed.push(a.id); continue; }
+    if (!o.send) throw new Error("No way to send (the webhook is not set)");
+    let ok = false, status = 0;
+    for (let attempt = 0; attempt <= (o.maxRetries ?? 3); attempt++) {
+      const r = await o.send(body);
+      status = r.status;
+      if (r.status >= 200 && r.status < 300) { ok = true; break; }
+      if (r.status === 401 || r.status === 403 || r.status === 404) { stopped = true; break; }
+      if (r.status !== 429) break;
+      let wait = 1;
+      try { const j = JSON.parse(r.text) as { retry_after?: number }; if (typeof j.retry_after === "number") wait = j.retry_after; } catch { /* default wait */ }
+      await sleep(Math.min(30, Math.max(0.1, wait)) * 1000);
+    }
+    if (ok) {
+      const when = new Date(o.now).toISOString();
+      for (const a of items) { f.posted[a.id] = when; report.posted.push(a.id); }
+      f = { ...f, pending: f.pending.filter((p) => !f.posted[p.id]) };
+      saveAnnounce(o.file, f); // recorded straight away, so a later failure cannot make these post twice
+      log(`Posted ${items.length} game(s).`);
+    } else {
+      for (const a of items) report.failed.push(a.id);
+      log(`Could not post ${items.length} game(s) (HTTP status ${status}); they stay unposted and the next run tries again.`);
+    }
+    await sleep(o.pauseMs ?? 500);
+  }
+  return report;
+}
