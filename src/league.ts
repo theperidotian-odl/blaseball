@@ -440,6 +440,27 @@ export class League {
   }
 
   /**
+   * What the schedule page shows: the whole of season 1 (days already played included, pairings and start times only) while
+   * season 1 is the season on the calendar; otherwise the same as schedulePreview(). Never any results.
+   */
+  schedule(): UpcomingDay[] {
+    const start = this.run?.season === 1 ? this.run.startDate : this.season === 0 ? this.startDate : undefined;
+    if (!start) return this.schedulePreview();
+    const plans = season1Plan(this.ids, makeRng(`${this.seed}|season1`));
+    const out: UpcomingDay[] = [];
+    let date = start;
+    plans.forEach((plan, i) => {
+      out.push({ season: 1, kind: "regular", seasonDay: i + 1, date, games: plan.slots.flatMap((slot, k) => slot.map((f) => ({ home: f.homeId, away: f.awayId, sec: slotStartSec(k) }))) });
+      date = nextMatchDay(date);
+    });
+    // the playoffs come on the Monday after the last regular day
+    let last = start;
+    for (let i = 1; i < plans.length; i++) last = nextMatchDay(last);
+    out.push({ season: 1, kind: "playoff", seasonDay: 0, date: nextMonday(last), games: [] });
+    return out;
+  }
+
+  /**
    * Plays every game of the next match day with the players as they are now, and returns them. The league is not changed:
    * nothing counts until reveal() is called with the result.
    */

@@ -1,0 +1,20 @@
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 14px; }
+.tabs button { font: inherit; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: inherit; cursor: pointer; }
+.tabs button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.sday { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); margin-bottom: 8px; padding: 8px 12px; }
+.sday summary { cursor: pointer; }
+.sday table { margin-top: 8px; }
+.tag { font-size: .75rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); margin-left: 6px; white-space: nowrap; }
+.tag.played { color: var(--muted); }
+.tag.today { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.rec { color: var(--muted); font-size: .85em; white-space: nowrap; }
+.teams { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.teams button { font: inherit; padding: 4px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: inherit; cursor: pointer; }
+.teams button[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: -2px; }
+.gridwrap { overflow-x: auto; }
+.grid { border-collapse: collapse; }
+.grid th, .grid td { padding: 5px 8px; border: 1px solid var(--line); text-align: center; white-space: nowrap; font-size: .85rem; }
+.grid th.l, .grid td.l { text-align: left; position: sticky; left: 0; background: var(--panel); }
+.grid td small { display: block; color: var(--muted); }
+.grid td.past { opacity: .55; }
+.note { color: var(--muted); font-size: .85rem; }

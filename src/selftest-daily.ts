@@ -322,6 +322,9 @@ test("upcoming matches: season 1 in full and the next day of later seasons, exac
   }
   assert.deepStrictEqual(l.schedulePreview().map((d) => d.kind), ["playoff"]);
   assert.equal(l.schedulePreview()[0]!.date, "2026-12-14");
+  const full = l.schedule();
+  assert.equal(full.filter((d) => d.kind === "regular").length, 4, "played days stay on the schedule page");
+  assert.deepStrictEqual(full.map((d) => d.date), ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-14"]);
   l.nextSeasonStart = mondayAfter("2026-12-14");
   const po = l.simulateDay();
   l.reveal(po);
