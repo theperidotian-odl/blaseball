@@ -42,3 +42,8 @@
 .teamrow { padding: 6px 10px; border-radius: 10px; margin-bottom: 4px; }
 .teamrow.bat { outline: 3px solid var(--lamp-on); outline-offset: -3px; color: inherit; }
 .gcard .row > span:last-child, .teamrow > span:last-child { color: var(--on2, inherit); margin: -4px -8px -4px 0; padding: 4px 8px; min-width: 2.2em; text-align: right; }
+#upcoming { margin-top: 28px; }
+#upcoming h2 { font-size: 1.15rem; }
+.updays { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); margin-bottom: 8px; padding: 8px 12px; }
+.updays summary { cursor: pointer; }
+.updays table { margin-top: 8px; }

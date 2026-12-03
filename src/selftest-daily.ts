@@ -298,4 +298,37 @@ test("rosters page: names and positions only until a week after the first game; 
 });
 function toHalf(v: number): number { return Math.round(v * 10) / 2; }
 
+test("upcoming matches: season 1 in full and the next day of later seasons, exactly the games that will be played", () => {
+  const l = fresh("upc");
+  const all = l.schedulePreview();
+  assert.equal(all.filter((d) => d.kind === "regular").length, 4, "10 teams: 4 match days");
+  assert.deepStrictEqual(all.map((d) => d.date), ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-14"]);
+  assert.equal(all.at(-1)!.kind, "playoff");
+  assert.ok(!json(all).includes("Score") && !json(all).includes("winner"), "no results in it");
+  // what is published is what is played, day after day, also in the middle of a day
+  for (let d = 0; d < 4; d++) {
+    const plan = l.schedulePreview();
+    assert.equal(plan.filter((x) => x.kind === "regular").length, 4 - d);
+    const buf = l.simulateDay();
+    const mine = plan[0]!;
+    assert.equal(mine.date, buf.date);
+    const key = (h: string, a: string, sec: number) => `${h}>${a}@${sec}`;
+    assert.deepStrictEqual(mine.games.map((g) => key(g.home, g.away, g.sec)).sort(), buf.games.map((g) => key(g.homeId, g.awayId, g.startSec)).sort());
+    const ends = buf.games.map((g) => instantOf(buf.date, g.endSec));
+    l.reveal(buf, Math.min(...ends)); // the day is open now
+    const mid = l.schedulePreview();
+    assert.equal(mid.filter((x) => x.kind === "regular").length, 4 - d - 1, "the day being shown is not upcoming");
+    l.reveal(buf);
+  }
+  assert.deepStrictEqual(l.schedulePreview().map((d) => d.kind), ["playoff"]);
+  assert.equal(l.schedulePreview()[0]!.date, "2026-12-14");
+  l.nextSeasonStart = mondayAfter("2026-12-14");
+  const po = l.simulateDay();
+  l.reveal(po);
+  const next = l.schedulePreview();
+  assert.equal(next.length, 1, "a later season shows its next match day only");
+  assert.equal(next[0]!.season, 2);
+  assert.ok(next[0]!.games.length > 0);
+});
+
 console.log(`\n${passed} daily tests passed`);

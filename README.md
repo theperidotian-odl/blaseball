@@ -32,6 +32,13 @@ fixed when that day's first run happens; changing the sheet later that day does 
 The game clock is **Eastern time with daylight saving**: "6am" games start at 6am on a clock in New York all year. Time-of-day
 boons and banes use that clock.
 
+## Upcoming matches
+
+The live page has an "Upcoming matches" section (`site/upcoming.js`, data in `data/upcoming.json` on the website only, never
+committed). It lists pairings and start times, never results. Season 1 is shown in full (the schedule is fixed by the private
+seed, so it is the same schedule the job later plays); later seasons show the next match day. A playoff day shows its date
+only, because its matchups depend on the standings. A day being shown live is no longer listed as upcoming.
+
 ## Watching games live
 
 The website has a **Live Games** page (`live.html`, linked from the stats page). It lists the day's games and lets a viewer open

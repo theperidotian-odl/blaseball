@@ -41,6 +41,8 @@ export interface JobOptions {
 
 /** The live view's file in the site data folder (published to the website only, never committed). */
 export const LIVE_FILE = "live.dat";
+/** The matches still to come (pairings and start times), published to the website only. */
+export const UPCOMING_FILE = "upcoming.json";
 /** The team rosters page's data (published to the website only). */
 export const ROSTER_FILE = "roster.json";
 
@@ -212,6 +214,13 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
       const tables = buildTables(tableSource(league, directory));
       for (const f of siteDataFiles(tables, league, opts.now)) writeAtomic(join(opts.siteDataDir, f.path), f.content);
       writeAtomic(join(opts.siteDataDir, ROSTER_FILE), JSON.stringify(buildRosterPage(teams, league.book, tables, today)));
+    }
+    if (opts.siteDataDir) {
+      const days = league.schedulePreview();
+      if (days.length) {
+        writeAtomic(join(opts.siteDataDir, UPCOMING_FILE), JSON.stringify({ v: 1, days }));
+        report.live = true; // the schedule is on the website, which is published again when it changes (the next day's matches appear each morning)
+      }
     }
     if (opts.siteDataDir && liveBuf && (liveBuf.date === today || league.open)) {
       writeAtomic(join(opts.siteDataDir, LIVE_FILE), encodeLive(buildLiveDay(liveBuf, teams)));

@@ -136,6 +136,10 @@ export interface SeasonRun {
 }
 
 /** A match day that has been simulated and is being revealed game by game. */
+export interface UpcomingGame { home: string; away: string; sec: number }
+/** A match day still to come: its date and (regular days) its games, or only the date for the playoffs. */
+export interface UpcomingDay { season: number; kind: "regular" | "playoff"; seasonDay: number; date: string; games: UpcomingGame[] }
+
 export interface OpenDay {
   season: number;
   day: number;
@@ -397,6 +401,42 @@ export class League {
     if (this.open) return undefined;
     if (!this.run && !this.nextSeasonStart && !(this.season === 0 && this.startDate)) return undefined;
     return this.upcoming();
+  }
+
+  /**
+   * The matches still to come that are already decided, without playing anything: all the rest of season 1 (the pairings and
+   * start times are fixed by the seed), or the next match day of a later season. Playoff matchups depend on the standings, so a
+   * playoff day shows its date only. Results are never part of this.
+   */
+  schedulePreview(): UpcomingDay[] {
+    let cursor: NextDay | undefined;
+    if (this.open) {
+      if (this.open.kind !== "regular") return [];
+      const done = (this.run?.daysDone ?? 0) + 1; // the open day is match day `done` of the season
+      cursor = { season: this.open.season, kind: "regular", date: nextMatchDay(this.open.date), seasonDay: done + 1 };
+    } else {
+      try { cursor = this.nextDay(); } catch { return []; }
+    }
+    if (!cursor) return [];
+    const fixtures = (plan: DayPlan): UpcomingGame[] =>
+      plan.slots.flatMap((slot, i) => slot.map((f) => ({ home: f.homeId, away: f.awayId, sec: slotStartSec(i) })));
+    if (cursor.kind === "playoff") {
+      return [{ season: cursor.season, kind: "playoff", seasonDay: 0, date: cursor.date, games: [] }];
+    }
+    if (cursor.season !== 1) {
+      const plan = laterDayPlan(this.ids, makeRng(`${this.seed}|season${cursor.season}|day${cursor.seasonDay}`));
+      return [{ season: cursor.season, kind: "regular", seasonDay: cursor.seasonDay, date: cursor.date, games: fixtures(plan) }];
+    }
+    const plans = season1Plan(this.ids, makeRng(`${this.seed}|season1`));
+    if (cursor.seasonDay > plans.length) return [{ season: 1, kind: "playoff", seasonDay: 0, date: nextMonday(this.open?.date ?? cursor.date), games: [] }];
+    const out: UpcomingDay[] = [];
+    let date = cursor.date;
+    for (let d = cursor.seasonDay; d <= plans.length; d++) {
+      out.push({ season: 1, kind: "regular", seasonDay: d, date, games: fixtures(plans[d - 1]!) });
+      if (d < plans.length) date = nextMatchDay(date);
+    }
+    out.push({ season: 1, kind: "playoff", seasonDay: 0, date: nextMonday(date), games: [] });
+    return out;
   }
 
   /**
