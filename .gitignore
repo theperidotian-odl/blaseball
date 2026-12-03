@@ -14,3 +14,4 @@ service-account*.json
 _site/
 players-tab.csv
 real-players.csv
+rosters-preview.html
