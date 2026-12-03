@@ -58,7 +58,11 @@ export function teamsFromPlayersTable(table: string[][]): Team[] {
   const problems: string[] = [];
   const header = table.find((r) => r.some((c) => c.trim() !== ""))!.map((h) => h.trim().toLowerCase());
   const missing = ROSTER_COLUMNS.filter((c) => !header.includes(c.toLowerCase()));
-  if (missing.length) throw new SheetProblems([`The players tab is missing column(s): ${missing.join(", ")}`]);
+  if (missing.length) {
+    const found = table.find((r) => r.some((c) => c.trim() !== ""))!.map((h) => h.trim());
+    const tail = found.slice(-8).map((h) => `"${h}"`).join(", ");
+    throw new SheetProblems([`The players tab is missing column(s): ${missing.join(", ")}. The tab has ${found.length} columns and the last ones are: ${tail}. Each missing column needs a header spelled exactly as above in the first row`]);
+  }
 
   const known = new Map(EXAMPLE_TEAMS.map((t, i) => [t.id, { ...t, index: i }]));
   const byTeam = new Map<string, Row[]>();
