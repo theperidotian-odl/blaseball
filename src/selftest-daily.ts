@@ -8,7 +8,9 @@ import { makeSampleLeague } from "./data/sample.js";
 import { buildLiveDay, decodeLive, encodeLive, shiftText } from "./live.js";
 import { readFileSync } from "node:fs";
 import { EXAMPLE_TEAMS } from "./data/sample.js";
-import { checkSeason1, report } from "./schedulecheck.js";
+import { checkSeason1, coverageProblems, report } from "./schedulecheck.js";
+import { season1Plan } from "./schedule.js";
+import { makeRng } from "./rng.js";
 import { buildRosterPage, starsFor, unlockDate } from "./rosterpage.js";
 import { emptyBook } from "./stats.js";
 import { League, type DayBuffer, type PublicLeagueState } from "./league.js";
@@ -344,6 +346,27 @@ test("schedule check: season 1 passes for 10 and 20 teams, and the report runs",
     const r = report(ids, "t", 5, 4);
     assert.ok(r.ok && r.text.includes("SEASON 1") && r.text.includes("LATER SEASONS"));
   }
+});
+
+test("season 1 is a full double round robin: every pair meets twice, once at each park, for several seeds and league sizes", () => {
+  for (const n of [10, 20, 30]) {
+    const ids = Array.from({ length: n }, (_, i) => `T${i}`);
+    for (const seed of ["a", "b", "c", "league-seed", "x9"]) {
+      const plans = season1Plan(ids, makeRng(`${seed}|season1`));
+      assert.deepStrictEqual(coverageProblems(plans, ids), [], `${n} teams, seed ${seed}`);
+      const games = plans.flatMap((d) => d.slots.flat());
+      assert.equal(games.length, n * (n - 1));
+      const pair = new Map<string, number>();
+      for (const f of games) { const k = [f.homeId, f.awayId].sort().join("|"); pair.set(k, (pair.get(k) ?? 0) + 1); }
+      assert.equal(pair.size, (n * (n - 1)) / 2);
+      assert.ok([...pair.values()].every((c) => c === 2), "every pair meets exactly twice");
+    }
+  }
+  // the check notices a hole
+  const ids = Array.from({ length: 10 }, (_, i) => `T${i}`);
+  const plans = season1Plan(ids, makeRng("a|season1"));
+  plans[0]!.slots[0]![0] = { ...plans[0]!.slots[0]![1]! };
+  assert.ok(coverageProblems(plans, ids).length > 0);
 });
 
 console.log(`\n${passed} daily tests passed`);

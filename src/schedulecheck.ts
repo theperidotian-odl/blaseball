@@ -24,11 +24,34 @@ export interface LaterReport {
   sameDaySamePairing: number;
 }
 
+/**
+ * An independent check of full coverage (it does not use the generator's own validation): over the whole season every team
+ * hosts every other team exactly once, so every pair meets exactly twice, once at each park. Returns what is wrong, if anything.
+ */
+export function coverageProblems(plans: DayPlan[], ids: string[]): string[] {
+  const seen = new Map<string, number>();
+  for (const day of plans) for (const slot of day.slots) for (const f of slot) {
+    const k = `${f.homeId}>${f.awayId}`;
+    seen.set(k, (seen.get(k) ?? 0) + 1);
+  }
+  const problems: string[] = [];
+  for (const h of ids) for (const a of ids) {
+    if (h === a) continue;
+    const n = seen.get(`${h}>${a}`) ?? 0;
+    if (n !== 1) problems.push(`${a} visits ${h} ${n} times (expected once)`);
+  }
+  const total = [...seen.values()].reduce((x, y) => x + y, 0);
+  if (total !== ids.length * (ids.length - 1)) problems.push(`${total} games in the season, expected ${ids.length * (ids.length - 1)}`);
+  return problems;
+}
+
 export function checkSeason1(ids: string[], seed: string): Season1Report {
   let plans: DayPlan[];
   try { plans = season1Plan(ids, makeRng(`${seed}|season1`)); } catch (e) {
     return { structureError: (e as Error).message, days: 0, games: 0, teams: [], slotsPerDay: 0 };
   }
+  const gaps = coverageProblems(plans, ids);
+  if (gaps.length) return { structureError: `season 1 is not a full double round robin: ${gaps.slice(0, 5).join("; ")}${gaps.length > 5 ? ` (and ${gaps.length - 5} more)` : ""}`, days: plans.length, games: 0, teams: [], slotsPerDay: 0 };
   const t = new Map<string, TeamBalance & { slotSum: number; n: number }>(ids.map((id) => [id, { id, home: 0, away: 0, firstSlot: 0, lastSlot: 0, avgSlot: 0, slotSum: 0, n: 0 }]));
   let games = 0;
   for (const day of plans) {
@@ -85,7 +108,7 @@ export function report(ids: string[], seed: string, trials: number, days: number
   if (s1.structureError) {
     out.push(`  STRUCTURE FAILED: ${s1.structureError}`);
   } else {
-    out.push(`  structure: ok (${s1.days} match days, ${s1.games} games, ${s1.slotsPerDay} hourly slots a day; every team plays 5 games a day, nobody twice in a slot, every pairing once)`);
+    out.push(`  structure: ok (${s1.days} match days, ${s1.games} games, ${s1.slotsPerDay} hourly slots a day; every team plays 5 games a day, nobody twice in a slot, full double round robin: every team hosts every other team once, so every pair meets twice)`);
     const homes = s1.teams.map((t) => t.home), first = s1.teams.map((t) => t.firstSlot), last = s1.teams.map((t) => t.lastSlot), avg = s1.teams.map((t) => t.avgSlot);
     const r = (a: number[]): string => `${Math.min(...a)} to ${Math.max(...a)}`;
     out.push(`  home games per team: ${r(homes)} (of ${2 * (ids.length - 1)})`);
