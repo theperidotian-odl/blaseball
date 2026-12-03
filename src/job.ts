@@ -23,7 +23,7 @@ import { buildTables } from "./export.js";
 import { buildRosterPage } from "./rosterpage.js";
 import { buildLiveDay, encodeLive } from "./live.js";
 import { League, type DayBuffer, type NextDay } from "./league.js";
-import { buildDirectory, siteDataFiles, tableSource, type PublicData } from "./publicdata.js";
+import { buildDirectory, buildGrid, siteDataFiles, tableSource, type PublicData } from "./publicdata.js";
 import type { SheetsApi } from "./sheet/api.js";
 import { dayKey, PrivateStore } from "./sheet/private.js";
 import { SheetProblems, teamsFromPlayersTable } from "./sheet/roster.js";
@@ -46,6 +46,8 @@ export const LIVE_FILE = "live.dat";
 export const SCHEDULE_FILE = "schedule.json";
 /** The team rosters page's data (published to the website only). */
 export const ROSTER_FILE = "roster.json";
+/** The standings page's grid of last results (published to the website only). */
+export const GRID_FILE = "grid.json";
 
 export interface JobReport {
   /** False when something needs the commissioner's attention before the league can go on (the sheet is wrong, or a saved day is missing). */
@@ -222,6 +224,7 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
       const tables = buildTables(tableSource(league, directory));
       for (const f of siteDataFiles(tables, league, opts.now)) writeAtomic(join(opts.siteDataDir, f.path), f.content);
       writeAtomic(join(opts.siteDataDir, ROSTER_FILE), JSON.stringify(buildRosterPage(teams, league.book, tables, today)));
+      writeAtomic(join(opts.siteDataDir, GRID_FILE), JSON.stringify(buildGrid(league)));
     }
     if (opts.siteDataDir) {
       const days = league.schedule();

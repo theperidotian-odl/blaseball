@@ -77,7 +77,27 @@ export function siteDataFiles(tables: Table[], league: League, updated: Date): {
   });
   const index: SiteIndex = {
     updated: updated.toISOString(), seasons: league.season, lastPlayed: league.lastPlayed,
-    tables: tables.map((t) => ({ name: t.name, file: `${slug(t.name)}.json`, rows: t.rows.length })),
+    // The current standings have their own page (standings.html); the stats page does not list them as a tab. The data file is still written.
+    tables: tables.filter((t) => t.name !== "Standings").map((t) => ({ name: t.name, file: `${slug(t.name)}.json`, rows: t.rows.length })),
   };
   return [{ path: "index.json", content: JSON.stringify(index) }, ...files];
+}
+
+// ---- The standings page's grid -------------------------------------------------------------------------------------------
+
+/** The standings page's grid: every stored home-vs-away result (the league's ledger, which is public) and the teams in table order. */
+export interface GridData {
+  v: 1;
+  /** Team ids, best first (the current standings order). */
+  teams: string[];
+  /** One entry per home-vs-away matchup that has been played: [home id, away id, home score, away score, season, match day]. */
+  results: [string, string, number, number, number, number][];
+}
+
+export function buildGrid(league: League): GridData {
+  return {
+    v: 1,
+    teams: league.standings().map((r) => r.teamId),
+    results: [...league.ledger.values()].map((e): GridData["results"][number] => [e.homeId, e.awayId, e.homeScore, e.awayScore, e.season, e.day + 1]),
+  };
 }

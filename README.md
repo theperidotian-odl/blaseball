@@ -32,6 +32,15 @@ fixed when that day's first run happens; changing the sheet later that day does 
 The game clock is **Eastern time with daylight saving**: "6am" games start at 6am on a clock in New York all year. Time-of-day
 boons and banes use that clock.
 
+## Standings page
+
+`site/standings.html` has the current standings table (rank, W, L, PCT, RS, RA, Diff, streak and last 10) and a grid of every
+home-versus-away matchup's last result (`data/grid.json`, from the league's ledger, on the website only). Each row is a team and
+each cell holds its two games with the team in that column ("vs" at home, "@" away, that team's score first); the winner's team
+colours fill the result and the winning score is bold. A dot means the game has not been played yet. Standings carry over between
+seasons, so a cell keeps the previous season's result until that matchup is played again. Streak and last 10 count every regular-season
+game played. The stats page no longer has a Standings tab (its data file is still published for the new page and the schedule page).
+
 ## Jersey numbers
 
 Every player can have a jersey number (0 to 99) in the Players tab's optional **Number** column. It is a label only and never

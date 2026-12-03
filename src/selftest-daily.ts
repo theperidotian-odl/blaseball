@@ -14,7 +14,7 @@ import { season1Plan } from "./schedule.js";
 import { makeRng } from "./rng.js";
 import { buildRosterPage, starsFor, unlockDate } from "./rosterpage.js";
 import { emptyBook } from "./stats.js";
-import { buildDirectory, tableSource } from "./publicdata.js";
+import { buildDirectory, buildGrid, siteDataFiles, tableSource } from "./publicdata.js";
 import { buildTables } from "./export.js";
 import { playersSheetTable, uniqueJerseyNumbers } from "./sheet/template.js";
 import { teamsFromPlayersTable } from "./sheet/roster.js";
@@ -427,6 +427,26 @@ test("jersey numbers: read from the Players tab, repeats moved up within a team,
   assert.ok(g.N.some((n) => n >= 0) && g.N.every((n) => n >= -1 && n <= 99));
   // nothing about attributes comes with the numbers
   assert.ok(!json(page).includes("buoyancy") && !json(dir).includes("stats"));
+});
+
+test("standings page: the grid holds every matchup's last result, and the stats tabs no longer list Standings", () => {
+  const l = fresh("grid");
+  assert.deepStrictEqual(buildGrid(l).results, [], "nothing played, nothing in the grid");
+  for (let d = 0; d < 4; d++) l.reveal(l.simulateDay());
+  const g = buildGrid(l);
+  assert.equal(g.teams.length, 10);
+  assert.deepStrictEqual(g.teams, l.standings().map((r) => r.teamId), "teams in table order");
+  assert.equal(g.results.length, 90, "10 teams: 90 home-vs-away matchups, each played once in season 1");
+  assert.equal(new Set(g.results.map((r) => `${r[0]}>${r[1]}`)).size, 90);
+  for (const [h, a, hs, as, season, day] of g.results) { assert.notEqual(h, a); assert.ok(hs >= 0 && as >= 0 && season === 1 && day >= 1 && day <= 4); }
+  // a later result replaces the stored one for that matchup (season 2, same home and away)
+  const dir = buildDirectory(l);
+  const files = siteDataFiles(buildTables(tableSource(l, dir)), l, new Date());
+  const index = JSON.parse(files.find((f) => f.path === "index.json")!.content);
+  assert.ok(!index.tables.some((t: { name: string }) => t.name === "Standings"), "no Standings tab on the stats page");
+  assert.ok(files.some((f) => f.path === "standings.json"), "the data is still published for the standings and schedule pages");
+  // only public things in it
+  assert.ok(!json(g).includes("stats") && !json(g).includes("boons"));
 });
 
 console.log(`\n${passed} daily tests passed`);

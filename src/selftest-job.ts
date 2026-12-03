@@ -266,6 +266,9 @@ test("job: a whole season, hour by hour, with edits, missed runs and nothing rev
     const annText = readFileSync(join(t.dir, "announce.json"), "utf8");
     assert.ok(!annText.includes(seed) && !annText.includes('"stats"') && !annText.includes("boons"));
     assert.equal(new Set(ann.pending.map((a) => a.id)).size, ann.pending.length);
+    const grid = JSON.parse(readFileSync(join(t.site, "grid.json"), "utf8")) as { results: unknown[] };
+    assert.equal(grid.results.length, state.league.book.games.length, "the standings grid holds exactly the revealed games");
+    assert.ok(!existsSync(join(t.dir, "grid.json")), "the grid goes to the website only");
   }
 
   // The commissioner edits attributes and the batting order after the day began: the day's games are not affected.
