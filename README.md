@@ -50,8 +50,9 @@ npm run schedule-check -- --teams 20 --seed league-seed
 Audits the schedules without playing anything and without private data (team ids and a seed only). Season 1 is checked in full:
 structure (5 games a team a day, no double-booking in a slot, every pairing once), then balance (home games, first and last
 slots). Later seasons are random day by day, so they are sampled (`--trials`, `--days`; the length of a later season is not set
-by the rules, so `--days` is an assumption) and the report shows how often teams repeat opponents and how uneven home games
-are. It only reports; it changes no rule. Exit code 1 means a structure check failed.
+by the rules, so `--days` is an assumption). Later seasons are random by design: the only rule is that every team plays the
+same number of games each day, whoever the opponent is and wherever the game is played. The report shows the resulting
+repeat opponents and home/away spread for information only; they are not checked. It changes no rule. Exit code 1 means a structure check failed.
 
 ## Watching games live
 

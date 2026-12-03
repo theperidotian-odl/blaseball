@@ -93,10 +93,11 @@ export function report(ids: string[], seed: string, trials: number, days: number
     out.push(`  average slot (0 = first of the day), per team: ${Math.min(...avg).toFixed(2)} to ${Math.max(...avg).toFixed(2)}; start of slot 0 is ${slotStartSec(0) / 3600}:00 Eastern`);
   }
   const l = checkLater(ids, seed, trials, days);
-  out.push("", `LATER SEASONS (random day by day; sampled: ${l.trials} seasons of ${l.days} match days, an assumed length)`);
+  out.push("", `LATER SEASONS (random by design: only the number of games per team per day is fixed; sampled ${l.trials} seasons of ${l.days} match days, an assumed length)`);
   if (l.structureError) out.push(`  STRUCTURE FAILED: ${l.structureError}`);
   else {
-    out.push("  structure: ok for every sampled day");
+    out.push("  structure: ok for every sampled day (every team plays the same number of games each day)");
+    out.push("  the figures below describe the randomness; they are not rules and cannot fail the check");
     out.push(`  most times one team meets the same opponent in a season: ${l.maxMeetingsMean.toFixed(1)} on average, ${l.maxMeetingsWorst} at worst`);
     out.push(`  pairs of teams that never meet in a season: ${l.neverMetMean.toFixed(0)} of ${(ids.length * (ids.length - 1)) / 2} on average`);
     out.push(`  home share of a team's games in a season: ${pct(l.homeShareMin)} to ${pct(l.homeShareMax)} across all teams and trials`);
