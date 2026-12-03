@@ -21,9 +21,11 @@
       if (un) h += "<td>" + stars(p.stars[0], "Batting") + "</td><td>" + stars(p.stars[1], "Pitching") + "</td><td>" + stars(p.stars[2], "Baserunning") + "</td><td>" + stars(p.stars[3], "Defense") + '</td><td class="line">' + esc(p.line || "") + "</td>";
       return h + "</tr>";
     }
+    // both tables share these column widths, so the names and stars line up between the lineup and the rotation
+    var cols = "<colgroup>" + (un ? '<col class="cn">' : "") + '<col class="cp"><col class="cl">' + (un ? '<col class="cs"><col class="cs"><col class="cs"><col class="cs"><col class="cc">' : "") + "</colgroup>";
     return '<div class="teamhead" style="' + style + '">' + B.label(t.name) + "</div><div class=\"roster\">" +
-      "<h2>Lineup</h2><table><thead>" + head + "</thead><tbody>" + fielders.map(row).join("") + "</tbody></table>" +
-      "<h2>Rotation</h2><table><thead>" + head + "</thead><tbody>" + pitchers.map(row).join("") + "</tbody></table></div>";
+      "<h2>Lineup</h2><table class=\"" + (un ? "full" : "short") + "\">" + cols + "<thead>" + head + "</thead><tbody>" + fielders.map(row).join("") + "</tbody></table>" +
+      "<h2>Rotation</h2><table class=\"" + (un ? "full" : "short") + "\">" + cols + "<thead>" + head + "</thead><tbody>" + pitchers.map(row).join("") + "</tbody></table></div>";
   }
 
   function draw() {

@@ -4,7 +4,14 @@
 .teamhead { border-radius: 12px 12px 0 0; padding: 12px 16px; font-size: 1.3rem; font-weight: 700; }
 .roster { border: 1px solid var(--line); border-top: 0; border-radius: 0 0 12px 12px; background: var(--panel); overflow-x: auto; }
 .roster h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0; padding: 10px 14px 4px; }
-.roster table { width: 100%; min-width: 0; }
+.roster table { width: 100%; min-width: 0; table-layout: fixed; }
+.roster table.full { min-width: 810px; }
+.roster col.cn { width: 44px; }
+.roster col.cp { width: 64px; }
+.roster col.cl { width: 240px; }
+.roster col.cs { width: 112px; }
+.roster col.cc { width: auto; }
+.roster td { overflow: hidden; text-overflow: ellipsis; }
 .roster th, .roster td { text-align: left; padding: 7px 12px; white-space: nowrap; }
 .roster th.c, .roster td.c { text-align: center; }
 .roster thead th { position: static; background: none; color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; padding: 4px 12px; }
