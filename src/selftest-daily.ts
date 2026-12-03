@@ -8,6 +8,8 @@ import { makeSampleLeague } from "./data/sample.js";
 import { buildLiveDay, decodeLive, encodeLive, shiftText } from "./live.js";
 import { readFileSync } from "node:fs";
 import { EXAMPLE_TEAMS } from "./data/sample.js";
+import { buildRosterPage, starsFor, unlockDate } from "./rosterpage.js";
+import { emptyBook } from "./stats.js";
 import { League, type DayBuffer, type PublicLeagueState } from "./league.js";
 
 let passed = 0;
@@ -273,5 +275,27 @@ test("site/branding.json lists every team once, with an emoji and two #rrggbb co
     if (filled) assert.ok(/^#[0-9a-fA-F]{6}$/.test(t.primary) && /^#[0-9a-fA-F]{6}$/.test(t.secondary), `${t.id}: colours look like #1a2b3c`);
   }
 });
+
+test("rosters page: names and positions only until a week after the first game; then stars, orders and lines", () => {
+  const l = fresh("rost");
+  const book = emptyBook();
+  const locked0 = buildRosterPage(l.teams, book, [], "2026-12-20");
+  assert.equal(locked0.unlocked, false, "nothing shown yet");
+  book.games.push({ season: 1, day: 0, date: "2026-12-07", startSec: 21600, phase: "Regular", round: "", away: "T2", home: "T1", awayScore: 1, homeScore: 2, awaySP: "x", homeSP: "y", innings: 9, ticks: 100 });
+  assert.equal(unlockDate(book), "2026-12-14");
+  const before = buildRosterPage(l.teams, book, [], "2026-12-13");
+  const text = json(before);
+  assert.equal(before.unlocked, false);
+  assert.ok(!text.includes('"stars"') && !text.includes('"order"') && !text.includes('"line"'), "ratings and orders are not in the file at all");
+  assert.equal(before.teams[0]!.players.length, 13, "8 fielders and 5 pitchers");
+  const after = buildRosterPage(l.teams, book, [], "2026-12-14");
+  assert.equal(after.unlocked, true);
+  const p = after.teams[0]!.players;
+  assert.deepStrictEqual(p.slice(0, 8).map((x) => x.order), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.ok(p.slice(8).every((x) => x.pos === "P"));
+  assert.ok(p.every((x) => x.stars!.every((v) => v >= 0 && v <= 5 && v * 2 === Math.round(v * 2))), "half-star steps from 0 to 5");
+  assert.deepStrictEqual(starsFor(Object.fromEntries(["buoyancy","divinity","martyrdom","moxie","musclitude","thwackability"].map((k) => [k, 1])) as never)[0], toHalf(((6 + 2) / 8)));
+});
+function toHalf(v: number): number { return Math.round(v * 10) / 2; }
 
 console.log(`\n${passed} daily tests passed`);

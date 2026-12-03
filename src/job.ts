@@ -19,6 +19,7 @@ import { simNow } from "./clock.js";
 import { applySettingsCsv, SETTING_NEXT_START } from "./commandcenter.js";
 import { packDayBuffer, unpackDayBuffer } from "./daybuffer.js";
 import { buildTables } from "./export.js";
+import { buildRosterPage } from "./rosterpage.js";
 import { buildLiveDay, encodeLive } from "./live.js";
 import { League, type DayBuffer, type NextDay } from "./league.js";
 import { buildDirectory, siteDataFiles, tableSource, type PublicData } from "./publicdata.js";
@@ -40,6 +41,8 @@ export interface JobOptions {
 
 /** The live view's file in the site data folder (published to the website only, never committed). */
 export const LIVE_FILE = "live.dat";
+/** The team rosters page's data (published to the website only). */
+export const ROSTER_FILE = "roster.json";
 
 export interface JobReport {
   /** False when something needs the commissioner's attention before the league can go on (the sheet is wrong, or a saved day is missing). */
@@ -206,7 +209,9 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
       report.changed = true;
     }
     if (opts.siteDataDir) {
-      for (const f of siteDataFiles(buildTables(tableSource(league, directory)), league, opts.now)) writeAtomic(join(opts.siteDataDir, f.path), f.content);
+      const tables = buildTables(tableSource(league, directory));
+      for (const f of siteDataFiles(tables, league, opts.now)) writeAtomic(join(opts.siteDataDir, f.path), f.content);
+      writeAtomic(join(opts.siteDataDir, ROSTER_FILE), JSON.stringify(buildRosterPage(teams, league.book, tables, today)));
     }
     if (opts.siteDataDir && liveBuf && (liveBuf.date === today || league.open)) {
       writeAtomic(join(opts.siteDataDir, LIVE_FILE), encodeLive(buildLiveDay(liveBuf, teams)));

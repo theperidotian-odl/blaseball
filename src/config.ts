@@ -37,6 +37,9 @@ export const CONFIG = {
   double: { constant: 0.16 },
   triple: { constant: 0.045 },
 
+  /** The team rosters page shows star ratings and batting orders from this many days after the first game of season 1 was shown. */
+  rosterUnlockDays: 7,
+
   // League and schedule
   /** Hour (Eastern) a game starts when no schedule is given (single games, traces). The league sets its own hours. */
   defaultGameHour: 19,

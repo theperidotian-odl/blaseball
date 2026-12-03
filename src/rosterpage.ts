@@ -1,0 +1,73 @@
+// The team rosters page's data (data/roster.json on the website, never committed). Players and positions are always there.
+// Star ratings, batting orders, rotation spots and the players' season lines are added only once the first week of season 1
+// is over; until then the file holds names and positions only (the ratings are not in it at all, not merely hidden).
+//
+// STARS ARE OUR OWN, NOT BLASEBALL'S: each of the four ratings is a plain average of the attributes it covers (patheticism
+// and tragicness count inverted), scaled to 5 stars and rounded to the nearest half star. Replace `starsFor` with
+// Blaseball's published weights when you have them.
+
+import { addDays } from "./factors.js";
+import type { Table } from "./export.js";
+import type { Book } from "./stats.js";
+import { CONFIG } from "./config.js";
+import type { Player, Team } from "./types.js";
+
+export interface RosterPlayer {
+  name: string;
+  /** "C", "1B" ... for fielders, "P" for the five pitchers. */
+  pos: string;
+  /** Only once unlocked: batting order (1 to 8) or rotation spot (1 to 5), stars (batting, pitching, baserunning, defense) and a short career line. */
+  order?: number;
+  stars?: [number, number, number, number];
+  line?: string;
+}
+export interface RosterTeam { id: string; name: string; players: RosterPlayer[] }
+export interface RosterPage { v: 1; unlocked: boolean; unlocksOn?: string; teams: RosterTeam[] }
+
+type Rated = Record<string, number>;
+const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
+const toStars = (v: number): number => Math.round(Math.min(1, Math.max(0, v)) * 5 * 2) / 2;
+
+/** Batting, pitching, baserunning and defense stars (0 to 5 in half steps) from attributes scaled 0 to 1. */
+export function starsFor(s: Rated): [number, number, number, number] {
+  const g = (k: string): number => s[k] ?? 0;
+  return [
+    toStars(mean([g("buoyancy"), g("divinity"), g("martyrdom"), g("moxie"), g("musclitude"), g("thwackability"), 1 - g("patheticism"), 1 - g("tragicness")])),
+    toStars(mean([g("coldness"), g("overpowerment"), g("ruthlessness"), g("shakespearianism"), g("suppression"), g("unthwackability")])),
+    toStars(mean([g("baseThirst"), g("continuation"), g("groundFriction"), g("indulgence"), g("laserlikeness")])),
+    toStars(mean([g("anticapitalism"), g("chasiness"), g("omniscience"), g("tenaciousness"), g("watchfulness")])),
+  ];
+}
+
+/** The date the page unlocks: a week after the first game of season 1 was shown. Undefined until a game has been shown. */
+export function unlockDate(book: Book): string | undefined {
+  const first = book.games.filter((g) => g.season === 1).map((g) => g.date).sort()[0];
+  return first === undefined ? undefined : addDays(first, CONFIG.rosterUnlockDays);
+}
+
+function lineOf(tables: Table[], name: string, team: string, pitcher: boolean): string {
+  const t = tables.find((x) => x.name === (pitcher ? "Pitching" : "Batting"));
+  if (!t) return "";
+  const at = (h: string) => t.header.indexOf(h);
+  const row = t.rows.find((r) => r[at("Scope")] === "Career" && r[at("Phase")] === "Regular" && r[at("Player")] === name && r[at("Team")] === team);
+  if (!row) return "";
+  const v = (h: string): string => String(row[at(h)] ?? "");
+  const f = (h: string, d: number): string => { const x = row[at(h)]; return typeof x === "number" ? x.toFixed(d) : ""; };
+  return pitcher ? `${v("W")}-${v("L")}, ${f("ERA", 2)} ERA, ${v("K")} K` : `${f("AVG", 3).replace(/^0/, "")} AVG, ${v("HR")} HR, ${v("RBI")} RBI, ${v("SB")} SB`;
+}
+
+export function buildRosterPage(teams: Team[], book: Book, tables: Table[], today: string): RosterPage {
+  const unlocksOn = unlockDate(book);
+  const unlocked = unlocksOn !== undefined && today >= unlocksOn;
+  const out: RosterTeam[] = teams.map((t) => {
+    const byId = new Map<string, Player>(t.players.map((p) => [p.id, p]));
+    const fielders = t.lineup.map((id, i) => ({ p: byId.get(id)!, pos: t.positions?.[id] ?? "", order: i + 1 }));
+    const pitchers = t.rotation.map((id, i) => ({ p: byId.get(id)!, pos: "P", order: i + 1 }));
+    const players: RosterPlayer[] = [...fielders, ...pitchers].map(({ p, pos, order }) => ({
+      name: p.name, pos,
+      ...(unlocked ? { order, stars: starsFor(p.stats), line: lineOf(tables, p.name, t.name, pos === "P") } : {}),
+    }));
+    return { id: t.id, name: t.name, players };
+  });
+  return { v: 1, unlocked, ...(unlocksOn !== undefined ? { unlocksOn } : {}), teams: out };
+}

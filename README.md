@@ -46,6 +46,18 @@ viewer sees the same moment, and a play appears only when its time comes.
 > names and plays, never attributes, picks or batting orders. If you do not want this, delete the live page's data from the job
 > (the `live.dat` step in `src/job.ts`).
 
+## Team rosters page
+
+`rosters.html` lists each team's 8 fielders and 5 pitchers with their positions. **Until a week after the first game of season 1
+was shown it holds names and positions only**; the ratings are not in the page's data at all. After that it adds batting order
+(1 to 8), rotation spot (1 to 5), four **star ratings** (batting, pitching, baserunning, defense, in half-star steps) and a
+short career line (from the public stats). The page reads the Players tab as it is at each run, so an edit shows on the page
+before it is used in games (edits play from the next match day).
+
+> **The stars are not Blaseball's.** Each is a plain average of the attributes it covers (patheticism and tragicness counted
+> inverted), scaled to 5 stars. Blaseball's own weights could not be found, so `starsFor` in `src/rosterpage.ts` is the one
+> place to put them. Publishing stars shows each player's rough strength, which your handoff otherwise keeps private.
+
 ## Setting it up (once)
 
 You need a GitHub account and a Google account. Claude Code can do the command-line parts if you ask.
