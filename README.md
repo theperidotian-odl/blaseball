@@ -32,6 +32,18 @@ fixed when that day's first run happens; changing the sheet later that day does 
 The game clock is **Eastern time with daylight saving**: "6am" games start at 6am on a clock in New York all year. Time-of-day
 boons and banes use that clock.
 
+## Jersey numbers
+
+Every player can have a jersey number (0 to 99) in the Players tab's optional **Number** column. It is a label only and never
+affects a game. A blank cell means no number, and a sheet without the column still works. It is shown as `#13 Ryann Gaines` on the
+team rosters page, the live game page (batter, pitcher and the play-by-play), the game page and in Discord posts, and as a `#`
+column on the Batting, Pitching and splits tables (the Game Log has "Away starter #" and "Home starter #" columns).
+
+In `npm run sheet -- real`, the player list may have a **Jersey Number** column. If two players on the same team have the same
+number, the one listed second moves up to the next free number (and the next, wrapping 99 to 0), and the tool prints every change.
+Free agents are left as they are. Discord template fields: `{numbered}` (hitter lines: "#13 Name"), `{awayStarterNumbered}`,
+`{homeStarterNumbered}`, `{winnerPitcherNumbered}`, `{loserPitcherNumbered}`, plus the bare `{number}` and `{awayStarterNumber}`.
+
 ## Schedule page
 
 `site/schedule.html` shows every match day in three views: by match day, by team and as a season grid. Data is

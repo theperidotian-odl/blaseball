@@ -86,6 +86,8 @@ export type JerseyAdjustment = Partial<Record<StatName, number>>;
 export interface Player {
   id: string;
   name: string;
+  /** Jersey number (0 to 99). A label only: it never affects a game. */
+  number?: number;
   stats: Stats;
   boons: Picks;
   banes: Picks;

@@ -14,6 +14,8 @@ import type { Player, Team } from "./types.js";
 
 export interface RosterPlayer {
   name: string;
+  /** Jersey number, if the player has one (shown on the page even before the star ratings unlock). */
+  num?: number;
   /** "C", "1B" ... for fielders, "P" for the five pitchers. */
   pos: string;
   /** Only once unlocked: batting order (1 to 8) or rotation spot (1 to 5), stars (batting, pitching, baserunning, defense) and a short career line. */
@@ -64,7 +66,7 @@ export function buildRosterPage(teams: Team[], book: Book, tables: Table[], toda
     const fielders = t.lineup.map((id, i) => ({ p: byId.get(id)!, pos: t.positions?.[id] ?? "", order: i + 1 }));
     const pitchers = t.rotation.map((id, i) => ({ p: byId.get(id)!, pos: "P", order: i + 1 }));
     const players: RosterPlayer[] = [...fielders, ...pitchers].map(({ p, pos, order }) => ({
-      name: p.name, pos,
+      name: p.name, ...(p.number !== undefined ? { num: p.number } : {}), pos,
       ...(unlocked ? { order, stars: starsFor(p.stats), line: lineOf(tables, p.name, t.name, pos === "P") } : {}),
     }));
     return { id: t.id, name: t.name, players };

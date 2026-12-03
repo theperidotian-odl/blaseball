@@ -11,7 +11,7 @@ import type { Book } from "./stats.js";
 export interface Directory {
   teams: { id: string; name: string }[];
   /** Players who appear in the stats, with the team they played for last. */
-  players: Record<string, { name: string; team: string }>;
+  players: Record<string, { name: string; team: string; number?: number }>;
 }
 
 export interface PublicData {
@@ -34,7 +34,7 @@ export function buildDirectory(league: League, prev?: Directory): Directory {
   const players: Directory["players"] = { ...(prev?.players ?? {}) };
   const known = knownPlayerIds(league.book);
   for (const t of league.teams) {
-    for (const p of t.players) if (known.has(p.id)) players[p.id] = { name: p.name, team: t.id };
+    for (const p of t.players) if (known.has(p.id)) players[p.id] = { name: p.name, team: t.id, ...(p.number !== undefined ? { number: p.number } : {}) };
   }
   return {
     teams: league.teams.map((t) => ({ id: t.id, name: t.name })),
@@ -48,7 +48,7 @@ export function tableSource(league: League, dir: Directory): TableSource {
     book: league.book,
     teams: dir.teams.map((t) => ({
       id: t.id, name: t.name,
-      players: Object.entries(dir.players).filter(([, p]) => p.team === t.id).map(([id, p]) => ({ id, name: p.name })),
+      players: Object.entries(dir.players).filter(([, p]) => p.team === t.id).map(([id, p]) => ({ id, name: p.name, ...(p.number !== undefined ? { number: p.number } : {}) })),
     })),
     standings: () => league.standings(),
   };

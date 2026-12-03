@@ -246,4 +246,16 @@ await test("an announcement holds only public facts (no attributes) and the temp
   assert.ok(instantOf(day.buf.date, 0) > 0);
 });
 
+await test("jersey numbers show as #13 Name in hitter and starter lines, and are left out when a player has none", () => {
+  const a: Announcement = JSON.parse(JSON.stringify(day.items.find((x) => x.hitters.length > 0)!));
+  a.awayStarter.number = 7;
+  a.hitters[0]!.number = 13;
+  const text = renderGame(a, TEMPLATE).description;
+  assert.ok(text.includes(`#13 ${a.hitters[0]!.name}`) && text.includes("#7 "));
+  delete a.awayStarter.number;
+  delete a.hitters[0]!.number;
+  const plain = renderGame(a, TEMPLATE).description;
+  assert.ok(!plain.includes("#13") && plain.includes(a.hitters[0]!.name) && !plain.includes("#undefined"));
+});
+
 console.log(`\n${passed} announce tests passed`);

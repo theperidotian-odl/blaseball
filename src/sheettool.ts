@@ -18,7 +18,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { toCsv } from "./commandcenter.js";
 import { dealPlayers, parsePlayers } from "./data/load.js";
-import { NEW_COLUMNS, addRosterColumns, parseCsv, playersSheetTable } from "./sheet/template.js";
+import { NEW_COLUMNS, addRosterColumns, parseCsv, playersSheetTable, uniqueJerseyNumbers } from "./sheet/template.js";
 import { playerHeaders } from "./commandcenter.js";
 import { teamsFromPlayersTable } from "./sheet/roster.js";
 import { FIELD_POSITIONS, STAT_NAMES } from "./types.js";
@@ -51,6 +51,18 @@ try {
     if (teamCol < 0 || posCol < 0) throw new Error("The player list needs a TRI column and a position column right after it");
     const pickCols = playerHeaders().slice(4 + STAT_NAMES.length);
     const used = new Map<string, { bat: number; rot: number }>();
+    // Jersey numbers (optional column "Jersey Number"): a team's repeated numbers are moved up to the next free one.
+    const jerseyCol = at("jersey number");
+    const listed = src.slice(1).map((r, i) => {
+      const raw = jerseyCol < 0 ? "" : (r[jerseyCol] ?? "").trim();
+      const n = Number(raw);
+      if (raw !== "" && (!Number.isInteger(n) || n < 0 || n > 99)) throw new Error(`row ${i + 2}: the jersey number must be a whole number from 0 to 99 (got "${raw}")`);
+      return { team: (r[teamCol] ?? "").trim(), name: (r[at("name")] ?? "").trim(), number: raw === "" ? -1 : n };
+    });
+    const withNumber = listed.filter((p) => p.number >= 0);
+    const fixed = uniqueJerseyNumbers(withNumber);
+    const finalNumber = new Map<(typeof listed)[number], number>(withNumber.map((p, k) => [p, fixed.numbers[k]!]));
+    for (const c of fixed.changes) console.log(`jersey number changed: ${c}`);
     const rows = src.slice(1).map((r, i) => {
       const team = (r[teamCol] ?? "").trim(), pos = (r[posCol] ?? "").trim();
       const c = used.get(team) ?? { bat: 0, rot: 0 };
@@ -62,12 +74,13 @@ try {
         ...STAT_NAMES.map((n) => (r[at(n)] ?? "").trim()),
         ...pickCols.map((h) => (r[at(h)] ?? "").trim()),
         team && field ? String(++c.bat) : "", team && pos === "P" ? String(++c.rot) : "", team ? (field ?? "") : "",
+        finalNumber.has(listed[i]!) ? String(finalNumber.get(listed[i]!)) : "",
       ];
     });
     const table = [[...playerHeaders(), ...NEW_COLUMNS], ...rows];
     const teams = teamsFromPlayersTable(table); // every team must have 13 players, 8 fielders and 5 pitchers
     writeFileSync(need("out"), toCsv(table));
-    console.log(`${teams.length} teams of 13, ${rows.filter((r) => r[2] === "").length} players with no team -> ${arg("out")}`);
+    console.log(`${teams.length} teams of 13, ${rows.filter((r) => r[2] === "").length} players with no team -> ${arg("out")}${fixed.changes.length ? ` (${fixed.changes.length} jersey number(s) moved to avoid repeats)` : ""}`);
   } else if (cmd === "upgrade") {
     const table = addRosterColumns(parseCsv(readFileSync(need("in"), "utf8")));
     writeFileSync(need("out"), toCsv(table));

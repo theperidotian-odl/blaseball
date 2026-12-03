@@ -11,7 +11,7 @@ import { fmtClock } from "./calendar.js";
 /** What the tables are built from: the stats book, the teams (with the names of their players) and the current standings. A League fits. */
 export interface TableSource {
   book: Book;
-  teams: { id: string; name: string; players: { id: string; name: string }[] }[];
+  teams: { id: string; name: string; players: { id: string; name: string; number?: number }[] }[];
   standings(): StandingRow[];
 }
 
@@ -69,8 +69,9 @@ export function buildTables(league: TableSource): Table[] {
   const book = league.book;
   const teamName = new Map(league.teams.map((t) => [t.id, t.name]));
   const tn = (id: string) => teamName.get(id) ?? id;
-  const player = new Map(league.teams.flatMap((t) => t.players.map((p) => [p.id, { name: p.name, team: t.name }] as const)));
+  const player = new Map(league.teams.flatMap((t) => t.players.map((p) => [p.id, { name: p.name, team: t.name, number: p.number ?? null }] as const)));
   const pn = (id: string) => player.get(id)?.name ?? id;
+  const jn = (id: string): number | null => player.get(id)?.number ?? null;
   const pt = (id: string) => player.get(id)?.team ?? "";
   const tables: Table[] = [];
 
@@ -78,34 +79,34 @@ export function buildTables(league: TableSource): Table[] {
   const bat = group(book.bat, blankBat);
   tables.push({
     name: "Batting",
-    header: ["Scope", "Phase", "Player", "Team", ...BAT_COLS],
+    header: ["Scope", "Phase", "Player", "#", "Team", ...BAT_COLS],
     rows: [...bat].map(([k, l]) => ({ k: k.split("|") as [string, string, string], l })).filter((x) => x.l.pa > 0)
-      .sort(byScopeThen((x) => x.k)).map(({ k, l }) => [k[0], k[1], pn(k[2]), pt(k[2]), ...batCells(l)]),
+      .sort(byScopeThen((x) => x.k)).map(({ k, l }) => [k[0], k[1], pn(k[2]), jn(k[2]), pt(k[2]), ...batCells(l)]),
   });
   const pit = group(book.pit, blankPit);
   tables.push({
     name: "Pitching",
-    header: ["Scope", "Phase", "Player", "Team", ...PIT_COLS],
+    header: ["Scope", "Phase", "Player", "#", "Team", ...PIT_COLS],
     rows: [...pit].map(([k, l]) => ({ k: k.split("|") as [string, string, string], l })).filter((x) => x.l.bf > 0)
-      .sort(byScopeThen((x) => x.k)).map(({ k, l }) => [k[0], k[1], pn(k[2]), pt(k[2]), ...pitCells(l)]),
+      .sort(byScopeThen((x) => x.k)).map(({ k, l }) => [k[0], k[1], pn(k[2]), jn(k[2]), pt(k[2]), ...pitCells(l)]),
   });
 
   // ---- Splits by game condition ----
   const batSplit = group(book.batSplit, blankBat);
   tables.push({
     name: "Batting Splits",
-    header: ["Scope", "Phase", "Category", "Value", "Player", "Team", ...BAT_COLS],
+    header: ["Scope", "Phase", "Category", "Value", "Player", "#", "Team", ...BAT_COLS],
     rows: [...batSplit].map(([k, l]) => ({ k: k.split("|") as [string, string, string, string, string], l })).filter((x) => x.l.pa > 0)
       .sort((a, b) => scopeOrder(a.k[0]) - scopeOrder(b.k[0]) || phaseOrder(a.k[1]) - phaseOrder(b.k[1]) || catIdx(a.k[3]) - catIdx(b.k[3]) || a.k[4].localeCompare(b.k[4]) || pn(a.k[2]).localeCompare(pn(b.k[2])))
-      .map(({ k, l }) => [k[0], k[1], k[3], k[4], pn(k[2]), pt(k[2]), ...batCells(l)]),
+      .map(({ k, l }) => [k[0], k[1], k[3], k[4], pn(k[2]), jn(k[2]), pt(k[2]), ...batCells(l)]),
   });
   const pitSplit = group(book.pitSplit, blankPit);
   tables.push({
     name: "Pitching Splits",
-    header: ["Scope", "Phase", "Category", "Value", "Player", "Team", ...PIT_COLS],
+    header: ["Scope", "Phase", "Category", "Value", "Player", "#", "Team", ...PIT_COLS],
     rows: [...pitSplit].map(([k, l]) => ({ k: k.split("|") as [string, string, string, string, string], l })).filter((x) => x.l.bf > 0)
       .sort((a, b) => scopeOrder(a.k[0]) - scopeOrder(b.k[0]) || phaseOrder(a.k[1]) - phaseOrder(b.k[1]) || catIdx(a.k[3]) - catIdx(b.k[3]) || a.k[4].localeCompare(b.k[4]) || pn(a.k[2]).localeCompare(pn(b.k[2])))
-      .map(({ k, l }) => [k[0], k[1], k[3], k[4], pn(k[2]), pt(k[2]), ...pitCells(l)]),
+      .map(({ k, l }) => [k[0], k[1], k[3], k[4], pn(k[2]), jn(k[2]), pt(k[2]), ...pitCells(l)]),
   });
 
   // ---- Team records ----
@@ -170,8 +171,8 @@ export function buildTables(league: TableSource): Table[] {
   const log = [...book.games].sort((a, b) => a.season - b.season || a.day - b.day || a.startSec - b.startSec);
   tables.push({
     name: "Game Log",
-    header: ["Season", "Day", "Date", "Start", "Phase", "Round", "Away", "Away score", "Home", "Home score", "Away starter", "Home starter", "Innings"],
-    rows: log.map((g) => [g.season, g.day + 1, g.date, fmtClock(g.startSec), g.phase, g.round || null, tn(g.away), g.awayScore, tn(g.home), g.homeScore, pn(g.awaySP), pn(g.homeSP), g.innings]),
+    header: ["Season", "Day", "Date", "Start", "Phase", "Round", "Away", "Away score", "Home", "Home score", "Away starter", "Home starter", "Innings", "Away starter #", "Home starter #"],
+    rows: log.map((g) => [g.season, g.day + 1, g.date, fmtClock(g.startSec), g.phase, g.round || null, tn(g.away), g.awayScore, tn(g.home), g.homeScore, pn(g.awaySP), pn(g.homeSP), g.innings, jn(g.awaySP), jn(g.homeSP)]),
   });
 
   // ---- Seasons: final tables and playoff series ----

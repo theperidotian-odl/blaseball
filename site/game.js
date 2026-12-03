@@ -7,6 +7,7 @@
   var B = window.Brand;
   function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
   function clock(sec) { var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60); return ((h + 11) % 12 + 1) + ":" + (m < 10 ? "0" : "") + m + (h < 12 ? " AM" : " PM") + " ET"; }
+  function withNo(n, name) { return (n !== null && n !== undefined && n !== "" ? "#" + esc(n) + " " : "") + esc(name); }
   function notFound() { view.innerHTML = '<p class="muted">That game is not in the game log (yet). <a href="index.html#game-log">Open the game log</a>.</p>'; }
 
   var q = new URLSearchParams(location.hash.replace(/^#/, ""));
@@ -29,8 +30,8 @@
         '<h2>' + B.label(A.name) + " " + esc(row[c["Away score"]]) + " at " + B.label(H.name) + " " + esc(row[c["Home score"]]) + "</h2>" +
         '<p class="muted">' + esc(row[c.Date]) + ", " + esc(clock(s)) + " · season " + esc(row[c.Season]) + round + (row[c.Innings] > 9 ? " · " + esc(row[c.Innings]) + " innings" : "") + "</p>" +
         "<table><thead><tr><th>Starting pitchers</th><th></th></tr></thead><tbody>" +
-        "<tr><td>" + B.label(A.name) + "</td><td>" + esc(row[c["Away starter"]]) + "</td></tr>" +
-        "<tr><td>" + B.label(H.name) + "</td><td>" + esc(row[c["Home starter"]]) + "</td></tr></tbody></table>" +
+        "<tr><td>" + B.label(A.name) + "</td><td>" + withNo(row[c["Away starter #"]], row[c["Away starter"]]) + "</td></tr>" +
+        "<tr><td>" + B.label(H.name) + "</td><td>" + withNo(row[c["Home starter #"]], row[c["Home starter"]]) + "</td></tr></tbody></table>" +
         '<p><a href="index.html#game-log">See the whole game log</a></p>';
     });
   }).catch(function () { notFound(); });

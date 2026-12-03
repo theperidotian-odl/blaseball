@@ -17,7 +17,7 @@
     var un = data.unlocked;
     var head = '<tr>' + (un ? '<th class="c">#</th>' : "") + "<th>Pos</th><th>Player</th>" + (un ? '<th>Batting</th><th>Pitching</th><th>Baserunning</th><th>Defense</th><th>Career</th>' : "") + "</tr>";
     function row(p) {
-      var h = "<tr>" + (un ? '<td class="c">' + p.order + "</td>" : "") + "<td>" + esc(p.pos) + "</td><td>" + esc(p.name) + "</td>";
+      var h = "<tr>" + (un ? '<td class="c">' + p.order + "</td>" : "") + "<td>" + esc(p.pos) + "</td><td>" + (p.num !== undefined ? '<span class="jn">#' + p.num + "</span> " : "") + esc(p.name) + "</td>";
       if (un) h += "<td>" + stars(p.stars[0], "Batting") + "</td><td>" + stars(p.stars[1], "Pitching") + "</td><td>" + stars(p.stars[2], "Baserunning") + "</td><td>" + stars(p.stars[3], "Defense") + '</td><td class="line">' + esc(p.line || "") + "</td>";
       return h + "</tr>";
     }

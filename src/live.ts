@@ -34,6 +34,8 @@ export interface LiveGame {
   /** First pitch (milliseconds since 1970) and the length of a tick in milliseconds. */
   s: number; d: number; T: number;
   P: string[];
+  /** Jersey number of each player in `P` (-1 when the player has none). */
+  N: number[];
   e: LiveEvent[];
   /** Runs per half inning, for the box score. */
   ls: { a: number[]; h: number[] };
@@ -44,18 +46,20 @@ export interface LiveDay { v: 1; date: string; season: number; kind: "regular" |
 
 export function buildLiveDay(buf: DayBuffer, teams: Team[]): LiveDay {
   const names = new Map<string, string>();
+  const nums = new Map<string, number>();
   const teamName = new Map<string, string>();
   for (const t of teams) {
     teamName.set(t.id, t.name);
-    for (const p of t.players) names.set(p.id, p.name);
+    for (const p of t.players) { names.set(p.id, p.name); if (p.number !== undefined) nums.set(p.id, p.number); }
   }
   const games: LiveGame[] = buf.games.map((g) => {
     const idx = new Map<string, number>();
     const P: string[] = [];
+    const N: number[] = [];
     const at = (id: string | undefined): number => {
       if (id === undefined) return -1;
       let i = idx.get(id);
-      if (i === undefined) { i = P.length; idx.set(id, i); P.push(names.get(id) ?? id); }
+      if (i === undefined) { i = P.length; idx.set(id, i); P.push(names.get(id) ?? id); N.push(nums.get(id) ?? -1); }
       return i;
     };
     const tickMs = ((g.endSec - g.startSec) / g.ticks) * 1000;
@@ -70,7 +74,7 @@ export function buildLiveDay(buf: DayBuffer, teams: Team[]): LiveDay {
     return {
       k: g.key,
       home: { id: g.homeId, n: teamName.get(g.homeId) ?? g.homeId }, away: { id: g.awayId, n: teamName.get(g.awayId) ?? g.awayId },
-      s: instantOf(buf.date, g.startSec), d: tickMs, T: g.ticks, P, e,
+      s: instantOf(buf.date, g.startSec), d: tickMs, T: g.ticks, P, N, e,
       ls: { a: g.result.lineScore.away, h: g.result.lineScore.home }, w: g.result.winner,
     };
   });

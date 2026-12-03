@@ -51,7 +51,7 @@ function sequence(rows: { who: string; n: number; player: Player }[], what: stri
 export function teamsFromPlayersTable(table: string[][]): Team[] {
   let parsed;
   try {
-    parsed = parsePlayersTable(table, [...ROSTER_COLUMNS]);
+    parsed = parsePlayersTable(table, [...ROSTER_COLUMNS, "Number"]);
   } catch (e) {
     throw new SheetProblems([e instanceof Error ? e.message : String(e)]);
   }
@@ -67,6 +67,12 @@ export function teamsFromPlayersTable(table: string[][]): Team[] {
     if (team === "") continue; // a free agent
     if (!known.has(team)) { problems.push(`row ${r.row} (${r.name}): "${team}" is not a team (teams are ${[...known.keys()].join(", ")})`); continue; }
     const player: Player = { id: r.id, name: r.name, stats: r.stats, boons: r.boons, banes: r.banes };
+    const raw = r.cells["Number"] ?? "";
+    if (raw !== "") {
+      const n = Number(raw);
+      if (!Number.isInteger(n) || n < 0 || n > 99) problems.push(`row ${r.row} (${r.name}): Number must be a whole number from 0 to 99 (got "${raw}")`);
+      else player.number = n;
+    }
     const row: Row = { player, row: r.row, team, bat: r.cells["Batting order"]!, rot: r.cells["Rotation spot"]!, pos: r.cells["Fielding position"]! };
     byTeam.set(team, [...(byTeam.get(team) ?? []), row]);
   }

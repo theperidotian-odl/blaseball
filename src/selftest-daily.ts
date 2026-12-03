@@ -6,6 +6,7 @@ import { instantOf } from "./clock.js";
 import { packDayBuffer, unpackDayBuffer, chunkText } from "./daybuffer.js";
 import { makeSampleLeague } from "./data/sample.js";
 import { buildLiveDay, decodeLive, encodeLive, shiftText } from "./live.js";
+import { FIELD_POSITIONS } from "./types.js";
 import { readFileSync } from "node:fs";
 import { EXAMPLE_TEAMS } from "./data/sample.js";
 import { checkSeason1, coverageProblems, report } from "./schedulecheck.js";
@@ -13,6 +14,10 @@ import { season1Plan } from "./schedule.js";
 import { makeRng } from "./rng.js";
 import { buildRosterPage, starsFor, unlockDate } from "./rosterpage.js";
 import { emptyBook } from "./stats.js";
+import { buildDirectory, tableSource } from "./publicdata.js";
+import { buildTables } from "./export.js";
+import { playersSheetTable, uniqueJerseyNumbers } from "./sheet/template.js";
+import { teamsFromPlayersTable } from "./sheet/roster.js";
 import { League, type DayBuffer, type PublicLeagueState } from "./league.js";
 
 let passed = 0;
@@ -367,6 +372,61 @@ test("season 1 is a full double round robin: every pair meets twice, once at eac
   const plans = season1Plan(ids, makeRng("a|season1"));
   plans[0]!.slots[0]![0] = { ...plans[0]!.slots[0]![1]! };
   assert.ok(coverageProblems(plans, ids).length > 0);
+});
+
+test("jersey numbers: read from the Players tab, repeats moved up within a team, shown on the tables, rosters, live data and Discord", () => {
+  // the rule for repeats
+  const list = [
+    { team: "A", name: "a1", number: 7 }, { team: "A", name: "a2", number: 7 }, { team: "A", name: "a3", number: 8 }, { team: "A", name: "a4", number: 7 },
+    { team: "B", name: "b1", number: 7 }, { team: "", name: "fa1", number: 7 }, { team: "", name: "fa2", number: 7 }, { team: "A", name: "a5", number: 99 }, { team: "A", name: "a6", number: 99 },
+  ];
+  const u = uniqueJerseyNumbers(list);
+  // a2 7->8 is taken by... a3 comes later, so a2 gets 8; a3 (8) then moves to 9; a4 (7) goes 8,9 -> 10
+  assert.deepStrictEqual(u.numbers, [7, 8, 9, 10, 7, 7, 7, 99, 0]);
+  assert.ok(u.changes.length === 4 && u.changes.every((c) => !c.startsWith("B ")), "other teams and free agents are left alone");
+
+  // the sheet
+  const teams = makeSampleLeague(20, "jn");
+  for (const t of teams) { // a team is 13 players with positions, as the sheet holds them
+    t.rotation = t.rotation.slice(0, 5);
+    t.players = t.players.filter((p) => t.lineup.includes(p.id) || t.rotation.includes(p.id));
+    t.bullpen = [];
+    t.positions = Object.fromEntries(t.lineup.map((id, i) => [id, FIELD_POSITIONS[i]!]));
+  }
+  teams[0]!.players.forEach((p, i) => { p.number = i + 1; });
+  const table = playersSheetTable(teams);
+  assert.equal(table[0]!.at(-1), "Number");
+  const back = teamsFromPlayersTable(table);
+  assert.deepStrictEqual(back[0]!.players.map((p) => p.number), teams[0]!.players.map((p) => p.number));
+  assert.equal(back[1]!.players[0]!.number, undefined, "a blank cell means no number");
+  const bad = table.map((r) => [...r]);
+  bad[1]![bad[0]!.length - 1] = "100";
+  assert.throws(() => teamsFromPlayersTable(bad), /Number must be a whole number from 0 to 99/);
+  // an older sheet without the column still works
+  const old = table.map((r) => r.slice(0, -1));
+  assert.equal(teamsFromPlayersTable(old)[0]!.players[0]!.number, undefined);
+
+  // the tables, the rosters page, the live data
+  const l = new League(teams, { seed: "jn", startDate: START });
+  const buf = l.simulateDay();
+  l.reveal(buf);
+  const dir = buildDirectory(l);
+  const numbered = Object.values(dir.players).filter((p) => p.team === teams[0]!.id);
+  assert.ok(numbered.length > 0 && numbered.every((p) => typeof p.number === "number"));
+  const tables = buildTables(tableSource(l, dir));
+  const batting = tables.find((t) => t.name === "Batting")!;
+  assert.equal(batting.header[3], "#");
+  assert.ok(batting.rows.some((r) => typeof r[3] === "number"));
+  const log = tables.find((t) => t.name === "Game Log")!;
+  assert.deepStrictEqual(log.header.slice(-2), ["Away starter #", "Home starter #"]);
+  const page = buildRosterPage(teams, l.book, tables, "2026-12-01");
+  assert.equal(page.teams[0]!.players[0]!.num, teams[0]!.players.find((p) => p.name === page.teams[0]!.players[0]!.name)!.number);
+  const live = buildLiveDay(buf, teams);
+  const g = live.games.find((x) => x.home.id === teams[0]!.id || x.away.id === teams[0]!.id)!;
+  assert.equal(g.N.length, g.P.length);
+  assert.ok(g.N.some((n) => n >= 0) && g.N.every((n) => n >= -1 && n <= 99));
+  // nothing about attributes comes with the numbers
+  assert.ok(!json(page).includes("buoyancy") && !json(dir).includes("stats"));
 });
 
 console.log(`\n${passed} daily tests passed`);

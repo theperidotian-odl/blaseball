@@ -162,7 +162,7 @@ test("old Players tab gains the roster columns from Role and row order", () => {
   const h = old[0]!, role = h.indexOf("Role");
   old.slice(1).forEach((r, i) => { const t = teams.find((x) => x.id === r[2])!; const id = r[0]!; r[role] = t.positions?.[id] ?? (t.rotation.includes(id) ? "starter" : "bench"); void i; });
   const upgraded = addRosterColumns(old);
-  assert.deepStrictEqual(upgraded[0]!.slice(-3), ["Batting order", "Rotation spot", "Fielding position"]);
+  assert.deepStrictEqual(upgraded[0]!.slice(-4), ["Batting order", "Rotation spot", "Fielding position", "Number"]);
   const back = teamsFromPlayersTable(upgraded);
   assert.deepStrictEqual(back.map((t) => t.lineup), teams.map((t) => t.lineup));
   assert.deepStrictEqual(back.map((t) => t.rotation), teams.map((t) => t.rotation));

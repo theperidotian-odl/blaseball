@@ -40,6 +40,8 @@
 
   var LABEL = { "1B": "Single", "2B": "Double", "3B": "Triple", HR: "Home run", BB: "Walk", K: "Strikeout", FO: "Fly out", GO: "Ground out", DP: "Double play", FC: "Fielder's choice" };
   var ORD = ["1st", "2nd", "3rd"];
+  // A player's name with the jersey number in front: "#13 Ryann Gaines".
+  function pn(g, i) { var n = g.N && g.N[i]; return (n !== undefined && n >= 0 ? "#" + n + " " : "") + g.P[i]; }
   function ordinal(n) { return n <= 3 ? ORD[n - 1] : n + "th"; }
   function halfName(i, b) { return (b === 0 ? "Top" : "Bottom") + " of the " + ordinal(i); }
 
@@ -69,9 +71,9 @@
   }
 
   function playText(g, e) {
-    var who = g.P[e.h];
-    if (e.r === "SB") return g.P[e.ru] + " steals a base.";
-    if (e.r === "CS") return g.P[e.ru] + " is caught stealing.";
+    var who = pn(g, e.h);
+    if (e.r === "SB") return pn(g, e.ru) + " steals a base.";
+    if (e.r === "CS") return pn(g, e.ru) + " is caught stealing.";
     if (e.r === "EVENT") return e.n || "Event.";
     return who + ": " + (LABEL[e.r] || e.r) + ".";
   }
@@ -143,7 +145,7 @@
       var c = countAt(cur.pc, cur.pt, st.tick);
       h += '<div class="sit">' + diamond(cur.bs) +
         '<div class="counts"><span>Balls</span>' + lamps(3, c.b) + "<span>Strikes</span>" + lamps(2, c.s) + "<span>Outs</span>" + lamps(2, cur.o, "out") + "</div>" +
-        '<div class="matchup"><span class="lbl">Batting</span><b>' + esc(g.P[cur.h]) + '</b><span class="lbl">Pitching</span><b>' + esc(g.P[cur.p]) + "</b></div></div>";
+        '<div class="matchup"><span class="lbl">Batting</span><b>' + esc(pn(g, cur.h)) + '</b><span class="lbl">Pitching</span><b>' + esc(pn(g, cur.p)) + "</b></div></div>";
     }
     // Box score by inning, for the innings begun.
     var innings = Math.max(0, Math.max.apply(null, [0].concat(st.done.map(function (e) { return e.i; }), cur ? [cur.i] : [])));

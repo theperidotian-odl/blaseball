@@ -17,7 +17,7 @@ import type { Team } from "./types.js";
 
 // ---- What is recorded for each game ------------------------------------------------------------------------------------
 
-export interface HitterLine { team: "away" | "home"; name: string; ab: number; h: number; hr: number; rbi: number }
+export interface HitterLine { team: "away" | "home"; name: string; number?: number; ab: number; h: number; hr: number; rbi: number }
 
 export interface Announcement {
   /** The game's unique key. A game is posted at most once under this id. */
@@ -33,8 +33,8 @@ export interface Announcement {
   away: { id: string; name: string; score: number };
   home: { id: string; name: string; score: number };
   /** Starting pitchers; the decision (W or L) goes to the starter of the winning or losing team. */
-  awayStarter: { name: string; decision: "W" | "L" | "" };
-  homeStarter: { name: string; decision: "W" | "L" | "" };
+  awayStarter: { name: string; number?: number; decision: "W" | "L" | "" };
+  homeStarter: { name: string; number?: number; decision: "W" | "L" | "" };
   /** The best hitters of each team, ranked by home runs, then hits, then RBI (only batters with a hit). */
   hitters: HitterLine[];
   /** Regular season: the table just before and just after this one game. */
@@ -50,13 +50,14 @@ const KEEP_HITTERS = 5;
 const HITS = new Set(["1B", "2B", "3B", "HR"]);
 
 /** The one game's batting lines, best first. */
-function hittersOf(g: GameRecord, names: Map<string, string>, side: Map<string, "away" | "home">): HitterLine[] {
+function hittersOf(g: GameRecord, names: Map<string, string>, nums: Map<string, number>, side: Map<string, "away" | "home">): HitterLine[] {
   const lines = new Map<string, HitterLine>();
   for (const ev of g.result.events) {
     if (ev.outcome === "EVENT" || ev.outcome === "SB" || ev.outcome === "CS") continue;
     const team = side.get(ev.batterId);
     if (!team) continue;
-    const l = lines.get(ev.batterId) ?? { team, name: names.get(ev.batterId) ?? ev.batterId, ab: 0, h: 0, hr: 0, rbi: 0 };
+    const num = nums.get(ev.batterId);
+    const l = lines.get(ev.batterId) ?? { team, name: names.get(ev.batterId) ?? ev.batterId, ...(num !== undefined ? { number: num } : {}), ab: 0, h: 0, hr: 0, rbi: 0 };
     lines.set(ev.batterId, l);
     if (ev.outcome !== "BB") l.ab++;
     if (HITS.has(ev.outcome)) l.h++;
@@ -92,8 +93,9 @@ function seriesAfter(g: GameRecord, buf: DayBuffer): NonNullable<Announcement["s
  * Everything in an announcement is already public at that moment (the game is revealed).
  */
 export function recorder(teams: Team[], buf: DayBuffer, into: Announcement[]): (g: GameRecord, before: StandingRow[], after: StandingRow[]) => void {
-  const name = new Map<string, string>(), teamName = new Map<string, string>();
-  for (const t of teams) { teamName.set(t.id, t.name); for (const p of t.players) name.set(p.id, p.name); }
+  const name = new Map<string, string>(), num = new Map<string, number>(), teamName = new Map<string, string>();
+  for (const t of teams) { teamName.set(t.id, t.name); for (const p of t.players) { name.set(p.id, p.name); if (p.number !== undefined) num.set(p.id, p.number); } }
+  const starter = (id: string, d: "W" | "L" | ""): Announcement["awayStarter"] => ({ name: name.get(id) ?? id, ...(num.has(id) ? { number: num.get(id)! } : {}), decision: d });
   return (g, before, after) => {
     const side = new Map<string, "away" | "home">();
     for (const id of [...g.awayLineup, g.awayStarterId]) side.set(id, "away");
@@ -106,9 +108,9 @@ export function recorder(teams: Team[], buf: DayBuffer, into: Announcement[]): (
       ...(g.round ? { round: g.round } : {}), ...(g.gameNo ? { gameNo: g.gameNo } : {}),
       away: { id: g.awayId, name: teamName.get(g.awayId) ?? g.awayId, score: g.awayScore },
       home: { id: g.homeId, name: teamName.get(g.homeId) ?? g.homeId, score: g.homeScore },
-      awayStarter: { name: name.get(g.awayStarterId) ?? g.awayStarterId, decision: winner === "" ? "" : winner === "away" ? "W" : "L" },
-      homeStarter: { name: name.get(g.homeStarterId) ?? g.homeStarterId, decision: winner === "" ? "" : winner === "home" ? "W" : "L" },
-      hitters: hittersOf(g, name, side),
+      awayStarter: starter(g.awayStarterId, winner === "" ? "" : winner === "away" ? "W" : "L"),
+      homeStarter: starter(g.homeStarterId, winner === "" ? "" : winner === "home" ? "W" : "L"),
+      hitters: hittersOf(g, name, num, side),
     };
     if (g.phase === "regular") {
       const move = (id: string): StandingMove => {
@@ -184,11 +186,14 @@ export const TEMPLATE_FILE = "discord-template.json";
 export const FIELDS = [
   "away", "home", "awayScore", "homeScore", "awayId", "homeId", "date", "time", "season", "round", "gameNo",
   "awayStarter", "homeStarter", "awayDecision", "homeDecision", "winnerPitcher", "loserPitcher", "winner", "loser",
+  "awayStarterNumber", "homeStarterNumber", "awayStarterNumbered", "homeStarterNumbered", "winnerPitcherNumbered", "loserPitcherNumbered",
   "awayHitters", "homeHitters", "hitters",
   "awayRecord", "homeRecord", "awayRecordBefore", "homeRecordBefore", "awayRankBefore", "homeRankBefore", "awayRankAfter", "homeRankAfter", "awayRankChange", "homeRankChange",
   "awaySeriesWins", "homeSeriesWins", "seriesBestOf", "seriesOver", "link",
 ] as const;
-const HITTER_FIELDS = ["name", "team", "ab", "h", "hr", "rbi"];
+const HITTER_FIELDS = ["name", "number", "numbered", "team", "ab", "h", "hr", "rbi"];
+/** A name with the jersey number in front ("#13 Ryann Gaines"), or just the name when there is no number. */
+const numbered = (name: string, n: number | undefined): string => (n === undefined ? name : `#${n} ${name}`);
 
 const PLACEHOLDER = /\{([A-Za-z]+)\}/g;
 
@@ -228,7 +233,7 @@ const sign = (n: number): string => (n > 0 ? `+${n}` : String(n));
 export function fieldsOf(a: Announcement, t: Template): Record<string, string> {
   const hit = (side: "away" | "home"): string[] =>
     a.hitters.filter((h) => h.team === side).slice(0, t.topHittersPerTeam).map((h) =>
-      t.hitterLine.replace(PLACEHOLDER, (_, k: string) => ({ name: h.name, team: h.team === "away" ? a.away.name : a.home.name, ab: String(h.ab), h: String(h.h), hr: String(h.hr), rbi: String(h.rbi) } as Record<string, string>)[k] ?? ""));
+      t.hitterLine.replace(PLACEHOLDER, (_, k: string) => ({ name: h.name, number: h.number === undefined ? "" : String(h.number), numbered: numbered(h.name, h.number), team: h.team === "away" ? a.away.name : a.home.name, ab: String(h.ab), h: String(h.h), hr: String(h.hr), rbi: String(h.rbi) } as Record<string, string>)[k] ?? ""));
   const sp = a.awayStarter.decision === "W" ? a.awayStarter : a.homeStarter.decision === "W" ? a.homeStarter : undefined;
   const lp = a.awayStarter.decision === "L" ? a.awayStarter : a.homeStarter.decision === "L" ? a.homeStarter : undefined;
   const aw = a.away.score > a.home.score ? a.away : a.home.score > a.away.score ? a.home : undefined;
@@ -240,6 +245,9 @@ export function fieldsOf(a: Announcement, t: Template): Record<string, string> {
     date: a.date, time: `${Math.floor(a.startSec / 3600)}:${String(mins).padStart(2, "0")}`, season: String(a.season), round: a.round ?? "", gameNo: a.gameNo ? String(a.gameNo) : "",
     awayStarter: a.awayStarter.name, homeStarter: a.homeStarter.name, awayDecision: a.awayStarter.decision, homeDecision: a.homeStarter.decision,
     winnerPitcher: sp?.name ?? "", loserPitcher: lp?.name ?? "", winner: aw?.name ?? "", loser: lo?.name ?? "",
+    awayStarterNumber: a.awayStarter.number === undefined ? "" : String(a.awayStarter.number), homeStarterNumber: a.homeStarter.number === undefined ? "" : String(a.homeStarter.number),
+    awayStarterNumbered: numbered(a.awayStarter.name, a.awayStarter.number), homeStarterNumbered: numbered(a.homeStarter.name, a.homeStarter.number),
+    winnerPitcherNumbered: sp ? numbered(sp.name, sp.number) : "", loserPitcherNumbered: lp ? numbered(lp.name, lp.number) : "",
     awayHitters: hit("away").join("\n"), homeHitters: hit("home").join("\n"), hitters: [...hit("away"), ...hit("home")].join("\n"),
     awayRecord: s?.away.recordAfter ?? "", homeRecord: s?.home.recordAfter ?? "", awayRecordBefore: s?.away.recordBefore ?? "", homeRecordBefore: s?.home.recordBefore ?? "",
     awayRankBefore: s ? String(s.away.rankBefore) : "", homeRankBefore: s ? String(s.home.rankBefore) : "", awayRankAfter: s ? String(s.away.rankAfter) : "", homeRankAfter: s ? String(s.home.rankAfter) : "",
