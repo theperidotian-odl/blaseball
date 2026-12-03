@@ -8,6 +8,7 @@ import { makeSampleLeague } from "./data/sample.js";
 import { buildLiveDay, decodeLive, encodeLive, shiftText } from "./live.js";
 import { readFileSync } from "node:fs";
 import { EXAMPLE_TEAMS } from "./data/sample.js";
+import { checkSeason1, report } from "./schedulecheck.js";
 import { buildRosterPage, starsFor, unlockDate } from "./rosterpage.js";
 import { emptyBook } from "./stats.js";
 import { League, type DayBuffer, type PublicLeagueState } from "./league.js";
@@ -332,6 +333,17 @@ test("upcoming matches: season 1 in full and the next day of later seasons, exac
   assert.equal(next.length, 1, "a later season shows its next match day only");
   assert.equal(next[0]!.season, 2);
   assert.ok(next[0]!.games.length > 0);
+});
+
+test("schedule check: season 1 passes for 10 and 20 teams, and the report runs", () => {
+  for (const n of [10, 20]) {
+    const ids = EXAMPLE_TEAMS.slice(0, n).map((t) => t.id);
+    const s1 = checkSeason1(ids, "t");
+    assert.equal(s1.structureError, undefined);
+    assert.ok(s1.teams.every((t) => t.home === n - 1 && t.away === n - 1), "each team is home once against every other team");
+    const r = report(ids, "t", 5, 4);
+    assert.ok(r.ok && r.text.includes("SEASON 1") && r.text.includes("LATER SEASONS"));
+  }
 });
 
 console.log(`\n${passed} daily tests passed`);

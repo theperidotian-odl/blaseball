@@ -41,6 +41,18 @@ shows its date only, as its matchups depend on the standings. Start times are co
 zone. Games show who is home and away, a "Played" mark once the day has passed (no scores) and the teams' current records
 from `data/standings.json`. Today's games link to the live page.
 
+## Checking the schedule
+
+```bash
+npm run schedule-check -- --teams 20 --seed league-seed
+```
+
+Audits the schedules without playing anything and without private data (team ids and a seed only). Season 1 is checked in full:
+structure (5 games a team a day, no double-booking in a slot, every pairing once), then balance (home games, first and last
+slots). Later seasons are random day by day, so they are sampled (`--trials`, `--days`; the length of a later season is not set
+by the rules, so `--days` is an assumption) and the report shows how often teams repeat opponents and how uneven home games
+are. It only reports; it changes no rule. Exit code 1 means a structure check failed.
+
 ## Watching games live
 
 The website has a **Live Games** page (`live.html`, linked from the stats page). It lists the day's games and lets a viewer open
