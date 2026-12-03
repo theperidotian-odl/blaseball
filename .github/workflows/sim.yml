@@ -50,8 +50,8 @@ jobs:
       changed: ${{ steps.job.outputs.changed }}
       live: ${{ steps.job.outputs.live }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -106,10 +106,10 @@ jobs:
     timeout-minutes: 10
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ github.ref_name }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -123,6 +123,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [ -f data/announce.json ] || exit 0   # nothing has been recorded yet
           git add data/announce.json
           git diff --cached --quiet && exit 0
           git commit -m "Record Discord posts"
