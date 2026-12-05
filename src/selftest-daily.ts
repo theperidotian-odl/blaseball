@@ -374,6 +374,19 @@ test("season 1 is a full double round robin: every pair meets twice, once at eac
   assert.ok(coverageProblems(plans, ids).length > 0);
 });
 
+test("season 1's first day opens with every team playing exactly once in its first two slots, for several seeds and league sizes", () => {
+  for (const n of [10, 20]) for (const seed of ["a", "b", "c", "d", "e"]) {
+    const ids = EXAMPLE_TEAMS.slice(0, n).map((t) => t.id);
+    const day1 = season1Plan(ids, makeRng(`${seed}|season1`))[0]!;
+    const slots = n / 2 / 5; // slots of 5 games: a round is one slot for 10 teams, two for 20
+    const opening = day1.slots.slice(0, slots).flat().flatMap((f) => [f.homeId, f.awayId]);
+    assert.equal(opening.length, n);
+    assert.equal(new Set(opening).size, n, "every team once");
+    assert.equal(new Set(day1.slots[0]!.flatMap((f) => [f.homeId, f.awayId])).size, 10, "ten different teams in the first slot");
+  }
+  assert.ok(checkSeason1(EXAMPLE_TEAMS.slice(0, 20).map((t) => t.id), "league-seed").structureError === undefined);
+});
+
 test("jersey numbers: read from the Players tab, repeats moved up within a team, shown on the tables, rosters, live data and Discord", () => {
   // the rule for repeats
   const list = [

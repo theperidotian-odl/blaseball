@@ -103,7 +103,7 @@ npm run schedule-check -- --teams 20 --seed league-seed
 ```
 
 Audits the schedules without playing anything and without private data (team ids and a seed only). Season 1 is checked in full:
-structure (5 games a team a day, no double-booking in a slot, every pairing once), then balance (home games, first and last
+structure (5 games a team a day, no double-booking in a slot, every pairing once, and the opening: **season 1's first match day starts with a full round, so every team plays exactly once in the first two slots, half the teams at 6am and the other half at 7am**), then balance (home games, first and last
 slots). Later seasons are random day by day, so they are sampled (`--trials`, `--days`; the length of a later season is not set
 by the rules, so `--days` is an assumption). Later seasons are random by design: the only rule is that every team plays the
 same number of games each day, whoever the opponent is and wherever the game is played. The report shows the resulting

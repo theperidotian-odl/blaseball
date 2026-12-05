@@ -108,7 +108,7 @@ export function report(ids: string[], seed: string, trials: number, days: number
   if (s1.structureError) {
     out.push(`  STRUCTURE FAILED: ${s1.structureError}`);
   } else {
-    out.push(`  structure: ok (${s1.days} match days, ${s1.games} games, ${s1.slotsPerDay} hourly slots a day; every team plays 5 games a day, nobody twice in a slot, full double round robin: every team hosts every other team once, so every pair meets twice)`);
+    out.push(`  structure: ok (${s1.days} match days, ${s1.games} games, ${s1.slotsPerDay} hourly slots a day; every team plays 5 games a day, nobody twice in a slot, the first day opens with every team playing once in its first two slots (half at 6am, half at 7am), full double round robin: every team hosts every other team once, so every pair meets twice)`);
     const homes = s1.teams.map((t) => t.home), first = s1.teams.map((t) => t.firstSlot), last = s1.teams.map((t) => t.lastSlot), avg = s1.teams.map((t) => t.avgSlot);
     const r = (a: number[]): string => `${Math.min(...a)} to ${Math.max(...a)}`;
     out.push(`  home games per team: ${r(homes)} (of ${2 * (ids.length - 1)})`);
