@@ -13,6 +13,7 @@ import { dirname } from "node:path";
 import { CONFIG } from "./config.js";
 import { instantOf } from "./clock.js";
 import type { DayBuffer, GameRecord, StandingRow } from "./league.js";
+import type { Award, SeasonAwards } from "./awards.js";
 import type { Team } from "./types.js";
 
 // ---- What is recorded for each game ------------------------------------------------------------------------------------
@@ -134,14 +135,19 @@ export interface AnnounceFile {
   posted: Record<string, string>;
   /** Revealed games waiting to be posted. */
   pending: Announcement[];
+  /** Awards ceremonies waiting to be posted (one per season, after the Final). Posted after the games. */
+  pendingAwards?: AwardsAnnouncement[];
 }
+
+/** One season's awards ceremony. Its id ("awards|s<season>") sits in `posted` once Discord has accepted it. */
+export interface AwardsAnnouncement { id: string; endMs: number; season: number; awards: SeasonAwards }
 
 export const ANNOUNCE_FILE = "announce.json";
 
 export function loadAnnounce(path: string): AnnounceFile {
   if (!existsSync(path)) return { v: 1, posted: {}, pending: [] };
   const f = JSON.parse(readFileSync(path, "utf8")) as AnnounceFile;
-  return { v: 1, posted: f.posted ?? {}, pending: f.pending ?? [] };
+  return { v: 1, posted: f.posted ?? {}, pending: f.pending ?? [], ...(f.pendingAwards?.length ? { pendingAwards: f.pendingAwards } : {}) };
 }
 
 export function saveAnnounce(path: string, f: AnnounceFile): void {
@@ -156,6 +162,13 @@ export function addPending(f: AnnounceFile, items: Announcement[]): AnnounceFile
   const have = new Set([...Object.keys(f.posted), ...f.pending.map((p) => p.id)]);
   const add = items.filter((a) => !have.has(a.id));
   return { ...f, pending: [...f.pending, ...add].sort(byEnd) };
+}
+
+/** Adds the ceremonies of seasons that now have awards and are neither waiting nor posted. */
+export function addPendingAwards(f: AnnounceFile, seasons: { season: number; awards?: SeasonAwards }[], endMs: number): AnnounceFile {
+  const have = new Set([...Object.keys(f.posted), ...(f.pendingAwards ?? []).map((p) => p.id)]);
+  const add = seasons.filter((s) => s.awards && !have.has(`awards|s${s.season}`)).map((s): AwardsAnnouncement => ({ id: `awards|s${s.season}`, endMs, season: s.season, awards: s.awards! }));
+  return add.length ? { ...f, pendingAwards: [...(f.pendingAwards ?? []), ...add].sort((a, b) => a.season - b.season) } : f;
 }
 
 const byEnd = (a: Announcement, b: Announcement): number => a.endMs - b.endMs || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -179,7 +192,27 @@ export interface Template {
   hitterLine: string;
   regular: GameTemplate;
   playoff: GameTemplate;
+  /** The awards ceremony post. Optional: without it the built-in wording below is used. */
+  awards?: AwardsTemplate;
 }
+
+export interface AwardsTemplate {
+  title: string;
+  /** Opening line (may use {season}). */
+  intro: string;
+  /** One per major award (MVP, Cy Young, Rookie of the Year): fields {award} {name} {numbered} {team} {pos} {line} {finalists}. */
+  majorLine: string;
+  /** One per Silver Slugger and per Gold Glove: fields {award} {pos} {name} {numbered} {team}. */
+  positionLine: string;
+  color?: number;
+}
+
+export const DEFAULT_AWARDS_TEMPLATE: AwardsTemplate = {
+  title: "Season {season} Awards Ceremony",
+  intro: "The Final is over. The league honours its best.",
+  majorLine: "**{award}:** {numbered}, {team} ({line}). Also: {finalists}",
+  positionLine: "{award} {pos}: {numbered}, {team}",
+};
 
 export const TEMPLATE_FILE = "discord-template.json";
 
@@ -212,6 +245,13 @@ export function templateProblems(t: Template): string[] {
   if (!Number.isInteger(t.topHittersPerTeam) || t.topHittersPerTeam < 0 || t.topHittersPerTeam > KEEP_HITTERS) out.push(`topHittersPerTeam must be a whole number from 0 to ${KEEP_HITTERS}`);
   if (typeof t.siteUrl !== "string" || !/^https:\/\//.test(t.siteUrl)) out.push("siteUrl must start with https://");
   check("hitterLine", t.hitterLine ?? "", HITTER_FIELDS);
+  if (t.awards) {
+    const aw = t.awards;
+    check("awards title", aw.title ?? "", ["season"]);
+    check("awards intro", aw.intro ?? "", ["season"]);
+    check("awards majorLine", aw.majorLine ?? "", ["award", "name", "numbered", "team", "pos", "line", "finalists", "season"]);
+    check("awards positionLine", aw.positionLine ?? "", ["award", "pos", "name", "numbered", "team", "season"]);
+  }
   for (const k of ["regular", "playoff"] as const) {
     const g = t[k];
     if (!g || typeof g.title !== "string" || !Array.isArray(g.lines)) { out.push(`${k} needs a title and lines`); continue; }
@@ -284,6 +324,34 @@ export function renderGame(a: Announcement, t: Template): Embed {
   };
 }
 
+/** The link to a season's awards on the site (see site/awards.html). */
+export function awardsLink(siteUrl: string, season: number): string {
+  return `${siteUrl.replace(/\/+$/, "")}/awards.html#s=${season}`;
+}
+
+/** One embed for a season's ceremony. A line whose fields are all empty is left out, and the finalists of the ceremony are the runners-up. */
+export function renderAwards(a: AwardsAnnouncement, t: Template): Embed {
+  const w = t.awards ?? DEFAULT_AWARDS_TEMPLATE;
+  const base = { season: String(a.season) };
+  const fill = (text: string, f: Record<string, string>): string => text.replace(PLACEHOLDER, (_, k: string) => (k in f ? f[k]! : ""));
+  const person = (award: Award): Record<string, string> => {
+    const p = award.winner!;
+    return { ...base, award: award.label, pos: award.pos ?? p.pos, name: p.name, numbered: numbered(p.name, p.number), team: p.team, line: p.line,
+      finalists: (award.finalists ?? []).map((x) => `${numbered(x.name, x.number)} (${x.team})`).join(", ") };
+  };
+  const clean = (s: string): string => s.replace(/\s*Also: *$/, "").replace(/\s+\(\)/, "");
+  const major = a.awards.awards.filter((x) => x.winner && !x.pos);
+  const pos = (prefix: string) => a.awards.awards.filter((x) => x.winner && x.key.startsWith(prefix));
+  const lines = [fill(w.intro, base), "", ...major.map((x) => clean(fill(w.majorLine, person(x)))), "",
+    ...pos("ss-").map((x) => fill(w.positionLine, person(x))), "", ...pos("gg-").map((x) => fill(w.positionLine, person(x)))];
+  return {
+    title: clip(fill(w.title, base), LIMITS.title),
+    description: clip(lines.join("\n").replace(/\n{3,}/g, "\n\n").trim(), LIMITS.description),
+    url: awardsLink(t.siteUrl, a.season),
+    ...(w.color !== undefined ? { color: w.color } : {}),
+  };
+}
+
 /** Groups embeds into messages: at most 10 embeds and 6000 characters each, keeping the order. */
 export function chunkEmbeds(embeds: Embed[]): Embed[][] {
   const out: Embed[][] = [];
@@ -343,7 +411,8 @@ export async function announce(o: AnnounceOptions): Promise<AnnounceReport> {
   if (o.baseline) {
     // Everything revealed so far counts as posted, and nothing is sent.
     for (const a of f.pending) { f.posted[a.id] = new Date(o.now).toISOString(); report.baselined++; }
-    f = { ...f, pending: [] };
+    for (const a of f.pendingAwards ?? []) { f.posted[a.id] = new Date(o.now).toISOString(); report.baselined++; }
+    f = { v: 1, posted: f.posted, pending: [] };
     if (!o.dryRun) saveAnnounce(o.file, f);
     log(`Baseline: ${report.baselined} game(s) marked as posted; nothing was sent.`);
     return report;
@@ -352,7 +421,8 @@ export async function announce(o: AnnounceOptions): Promise<AnnounceReport> {
   // Due: revealed (its end time has passed) and not posted yet. A game that has not ended is never touched.
   const due = f.pending.filter((a) => a.endMs <= o.now && !f.posted[a.id]).sort(byEnd);
   report.skipped = f.pending.length - due.length;
-  if (!due.length) { log("Nothing to announce."); return report; }
+  const dueAwards = (f.pendingAwards ?? []).filter((a) => a.endMs <= o.now && !f.posted[a.id]);
+  if (!due.length && !dueAwards.length) { log("Nothing to announce."); return report; }
 
   const chunks = chunkEmbeds(due.map((a) => renderGame(a, o.template)));
   let at = 0;
@@ -385,6 +455,39 @@ export async function announce(o: AnnounceOptions): Promise<AnnounceReport> {
     } else {
       for (const a of items) report.failed.push(a.id);
       log(`Could not post ${items.length} game(s) (HTTP status ${status}); they stay unposted and the next run tries again.`);
+    }
+    await sleep(o.pauseMs ?? 500);
+  }
+
+  // The awards ceremonies come after the games, so the Final's last game is always posted before the awards.
+  for (const a of dueAwards) {
+    const body = JSON.stringify(payloadOf([renderAwards(a, o.template)]));
+    report.payloads.push(JSON.parse(body));
+    if (o.dryRun) continue;
+    if (stopped) { report.failed.push(a.id); continue; }
+    if (!o.send) throw new Error("No way to send (the webhook is not set)");
+    let ok = false, status = 0;
+    for (let attempt = 0; attempt <= (o.maxRetries ?? 3); attempt++) {
+      const r = await o.send(body);
+      status = r.status;
+      if (r.status >= 200 && r.status < 300) { ok = true; break; }
+      if (r.status === 401 || r.status === 403 || r.status === 404) { stopped = true; break; }
+      if (r.status !== 429) break;
+      let wait = 1;
+      try { const j = JSON.parse(r.text) as { retry_after?: number }; if (typeof j.retry_after === "number") wait = j.retry_after; } catch { /* default wait */ }
+      await sleep(Math.min(30, Math.max(0.1, wait)) * 1000);
+    }
+    if (ok) {
+      f.posted[a.id] = new Date(o.now).toISOString();
+      report.posted.push(a.id);
+      const left = (f.pendingAwards ?? []).filter((p) => !f.posted[p.id]);
+      const { pendingAwards: _drop, ...rest } = f;
+      f = left.length ? { ...rest, pendingAwards: left } : rest;
+      saveAnnounce(o.file, f);
+      log(`Posted the season ${a.season} awards.`);
+    } else {
+      report.failed.push(a.id);
+      log(`Could not post the season ${a.season} awards (HTTP status ${status}); the next run tries again.`);
     }
     await sleep(o.pauseMs ?? 500);
   }

@@ -13,7 +13,7 @@
 // ever receives games that have ended. If a run stops half way, the next one carries on from the same saved day.
 
 import { randomBytes } from "node:crypto";
-import { ANNOUNCE_FILE, addPending, loadAnnounce, recorder, saveAnnounce, type Announcement } from "./announce.js";
+import { ANNOUNCE_FILE, addPending, addPendingAwards, loadAnnounce, recorder, saveAnnounce, type Announcement } from "./announce.js";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { simNow } from "./clock.js";
@@ -214,11 +214,16 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
       writeAtomic(stateFile, text);
       report.changed = true;
     }
-    if (announcements.length) {
+    {
       // The revealed games wait here until `announce` has posted them (see announce.ts). Written with the public state, so both agree.
+      // A season whose Final has just been revealed has its awards ceremony queued the same way.
       const file = join(opts.dataDir, ANNOUNCE_FILE);
-      saveAnnounce(file, addPending(loadAnnounce(file), announcements));
-      report.changed = true;
+      const before = loadAnnounce(file);
+      const after = addPendingAwards(addPending(before, announcements), league.book.seasons, nowMs);
+      if (announcements.length || after !== before && JSON.stringify(after) !== JSON.stringify(before)) {
+        saveAnnounce(file, after);
+        report.changed = true;
+      }
     }
     if (opts.siteDataDir) {
       const tables = buildTables(tableSource(league, directory));

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "play": "tsx src/run.ts",
-    "test": "tsx src/selftest.ts && tsx src/selftest-daily.ts && tsx src/selftest-job.ts && tsx src/selftest-announce.ts",
+    "test": "tsx src/selftest.ts && tsx src/selftest-daily.ts && tsx src/selftest-job.ts && tsx src/selftest-announce.ts && tsx src/selftest-awards.ts",
     "season": "tsx src/season.ts",
     "dump": "tsx src/dump.ts",
     "trace": "tsx src/trace.ts",

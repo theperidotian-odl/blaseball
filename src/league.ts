@@ -26,6 +26,7 @@ import {
   type DayPlan,
 } from "./schedule.js";
 import { buildStandings, type StandingRow } from "./standings.js";
+import { computeAwards } from "./awards.js";
 import { addGame, emptyBook, recordSeason, type Book } from "./stats.js";
 import type { GameResult, Team } from "./types.js";
 
@@ -548,7 +549,9 @@ export class League {
     if (buf.kind === "playoff") {
       const bracket = buf.bracket!;
       this.lastPlayedDate = clockAt(buf.date, bracket.endSec).date;
-      recordSeason(this.book, { season: run.season, startDate: run.startDate, standings: run.standings!, playoffs: { ...bracket, date: buf.date } });
+      // The awards are worked out now, from the regular season, as the Final's last game goes in (they use the players' ratings for the Gold Glove, which is why this runs here and the ratings are never stored).
+      const awards = computeAwards({ season: run.season, book: this.book, teams: this.teams, standings: run.standings!, seeds: bracket.seeds });
+      recordSeason(this.book, { season: run.season, startDate: run.startDate, standings: run.standings!, awards, playoffs: { ...bracket, date: buf.date } });
       this.run = undefined;
       return;
     }

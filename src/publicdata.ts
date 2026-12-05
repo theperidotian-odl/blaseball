@@ -78,7 +78,7 @@ export function siteDataFiles(tables: Table[], league: League, updated: Date): {
   const index: SiteIndex = {
     updated: updated.toISOString(), seasons: league.season, lastPlayed: league.lastPlayed,
     // The current standings have their own page (standings.html); the stats page does not list them as a tab. The data file is still written.
-    tables: tables.filter((t) => t.name !== "Standings").map((t) => ({ name: t.name, file: `${slug(t.name)}.json`, rows: t.rows.length })),
+    tables: tables.filter((t) => t.name !== "Standings" && t.name !== "Awards").map((t) => ({ name: t.name, file: `${slug(t.name)}.json`, rows: t.rows.length })),
   };
   return [{ path: "index.json", content: JSON.stringify(index) }, ...files];
 }

@@ -1,0 +1,19 @@
+h2 { font-size: 1.25rem; margin: 26px 0 10px; }
+h3 { font-size: 1rem; margin: 18px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.seasons { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 6px; }
+.seasons a { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; }
+.seasons a.on { background: var(--panel); font-weight: 700; }
+.major { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.card { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 14px 16px; border-top-width: 5px; }
+.card .award { color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; }
+.card .who { font-size: 1.25rem; font-weight: 700; margin: 4px 0 2px; }
+.card .line { font-variant-numeric: tabular-nums; }
+.card .also { color: var(--muted); font-size: .85rem; margin-top: 8px; }
+.jn { color: var(--muted); font-weight: 600; margin-right: .25em; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+table.aw { border-collapse: collapse; width: 100%; min-width: 520px; }
+table.aw th, table.aw td { padding: 7px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+table.aw thead th { color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
+table.aw tbody tr:nth-child(even) { background: var(--stripe); }
+table.aw td.n, table.aw th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.note { color: var(--muted); font-size: .85rem; margin-top: 8px; }

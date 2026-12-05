@@ -185,6 +185,17 @@ export function buildTables(league: TableSource): Table[] {
   tables.push({ name: "Standings History", header: ["Season", "Rank", "Team", "W", "L", "PCT", "RS", "RA", "Diff", "Made playoffs", "Tiebreak"], rows: seasonRows });
   tables.push({ name: "Playoff History", header: ["Season", "Round", "Higher seed", "Lower seed", "Series (high-low)", "Winner", "Result"], rows: seriesRows });
 
+  // ---- Awards: one row per winner and finalist, newest season first ----
+  const awardRows: Cell[][] = [];
+  for (const sm of [...book.seasons].sort((a, b) => b.season - a.season)) {
+    for (const a of sm.awards?.awards ?? []) {
+      const row = (w: NonNullable<typeof a.winner>, place: string): Cell[] => [sm.season, a.label, a.pos ?? null, place, w.name, w.number ?? null, w.team, w.pos, w.line || null];
+      if (a.winner) awardRows.push(row(a.winner, "Winner"));
+      (a.finalists ?? []).forEach((f, i) => awardRows.push(row(f, i === 0 ? "Runner-up" : "Finalist")));
+    }
+  }
+  tables.push({ name: "Awards", header: ["Season", "Award", "Position", "Place", "Player", "#", "Team", "Plays", "Line"], rows: awardRows });
+
   // ---- Current standings (the carried-over table) ----
   const current = league.standings();
   tables.unshift({

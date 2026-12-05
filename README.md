@@ -135,6 +135,18 @@ before it is used in games (edits play from the next match day).
 > inverted), scaled to 5 stars. Blaseball's own weights could not be found, so `starsFor` in `src/rosterpage.ts` is the one
 > place to put them. Publishing stars shows each player's rough strength, which your handoff otherwise keeps private.
 
+## Awards
+
+When the last game of a season's Final is revealed, the league hands out its awards, modelled on MLB's, all league-wide: **Most Valuable Player**, **Cy Young**, **Rookie of the Year**, a **Silver Slugger** at each of the eight fielding positions and a **Gold Glove** at each position including pitcher. Winners (and, for the three major awards, a runner-up and a finalist) are worked out by a fixed formula from the **regular season only**, so there is no vote and nothing to edit. The rules, in words, are on the Awards page (`awards.html`) and in `src/awards.ts`.
+
+- **Qualifying:** hitters need 3.1 plate appearances per team game, pitchers one inning per team game.
+- **MVP and Rookie of the Year:** runs above an average player (hitters by runs created, pitchers by runs saved); the MVP adds 3 for a player on a playoff team. Season 1 counts every player as a rookie; later seasons only players with no earlier games.
+- **Cy Young:** a pitcher's runs saved plus 0.3 for each win over his losses.
+- **Silver Slugger:** best OPS at each position, then home runs, then RBI.
+- **Gold Glove:** the sim keeps no fielding record (no errors, putouts or assists), so it goes to the best defender at each position by his **hidden defensive ratings**. Only the winner's name is ever published, never the ratings and never runners-up.
+
+The result is stored in the public state (`data/state.json`), shown on the **Awards** page (winners, finalists, stat lines, and a "most decorated" table) and published as the `awards.json` table. The Discord post for the ceremony uses the optional `awards` block of `data/discord-template.json` (built-in wording if the block is missing); it goes out once, after the Final's game post, and is tracked in `data/announce.json` like the games. The **Players tab needs a Fielding position** for each fielder (it already does) for the position awards to find them.
+
 ## Setting it up (once)
 
 You need a GitHub account and a Google account. Claude Code can do the command-line parts if you ask.

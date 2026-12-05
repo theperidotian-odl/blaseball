@@ -19,5 +19,11 @@
       "Starters: {awayStarterNumbered} {awayDecision}, {homeStarterNumbered} {homeDecision}",
       "{hitters}"
     ]
+  },
+  "awards": {
+    "title": "Season {season} Awards Ceremony",
+    "intro": "The Final is over. The league honours its best.",
+    "majorLine": "**{award}:** {numbered}, {team} ({line}). Also: {finalists}",
+    "positionLine": "{award} {pos}: {numbered}, {team}"
   }
 }

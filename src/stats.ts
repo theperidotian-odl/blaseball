@@ -5,6 +5,7 @@
 //   AB = PA - BB.   OBP = (H + BB) / PA.   SLG = total bases / AB.   RBI = runs that scored on the play (not on a double play).
 //   Every run a pitcher allows is earned.  IP = outs recorded / 3.  W/L go to the two starters.  Pitchers bat 9th, so they have batting lines too.
 
+import type { SeasonAwards } from "./awards.js";
 import type { GameResult, GameFactors, Orientation, Team } from "./types.js";
 import { DIRECTION_NAMES } from "./types.js";
 
@@ -89,6 +90,8 @@ export interface SeasonSummary {
   seeds: string[];
   series: SeriesSummary[];
   champion: string;
+  /** The end-of-season awards (see awards.ts). Absent for seasons that finished before awards existed. */
+  awards?: SeasonAwards;
 }
 
 export interface Book {
@@ -216,7 +219,7 @@ export function addGame(book: Book, g: GameInput, teams: Map<string, Team>): voi
 
 /** Adds a finished season's table and bracket to the book. */
 export function recordSeason(book: Book, rep: {
-  season: number; startDate: string;
+  season: number; startDate: string; awards?: SeasonAwards;
   standings: { teamId: string; seed: number; w: number; l: number; t: number; rs: number; ra: number; diff: number; tiebreak?: string }[];
   playoffs: { date: string; seeds: string[]; champion: string; rounds: { series: { round: string; highSeed: string; lowSeed: string; winner: string; wins: { high: number; low: number } }[] }[] };
 }): void {
@@ -229,5 +232,6 @@ export function recordSeason(book: Book, rep: {
     seeds: rep.playoffs.seeds,
     series: rep.playoffs.rounds.flatMap((r) => r.series.map((s) => ({ round: s.round, high: s.highSeed, low: s.lowSeed, winner: s.winner, highWins: s.wins.high, lowWins: s.wins.low }))),
     champion: rep.playoffs.champion,
+    ...(rep.awards ? { awards: rep.awards } : {}),
   });
 }
