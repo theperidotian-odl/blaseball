@@ -26,6 +26,7 @@
   function majorCards(rows) {
     var h = '<div class="major">';
     MAJOR.forEach(function (a) {
+      if (!rows.some(function (r) { return r.award === a; }) && a === MAJOR[2]) return; // no Rookie of the Year in season 1
       var w = rows.filter(function (r) { return r.award === a && r.place === "Winner"; })[0];
       var others = rows.filter(function (r) { return r.award === a && r.place !== "Winner"; });
       if (!w) { h += '<div class="card"><div class="award">' + esc(a) + '</div><div class="who">No qualified player</div></div>'; return; }
@@ -77,7 +78,7 @@
     h += "<h2>Season " + pick + " awards</h2>" + majorCards(rows);
     h += "<h3>Silver Sluggers</h3>" + byPosition(rows, "Silver Slugger", true);
     h += "<h3>Gold Gloves</h3>" + byPosition(rows, "Gold Glove", false);
-    h += '<p class="note">Awards use the regular season only. Hitters need 3.1 plate appearances per team game and pitchers one inning per team game. MVP and Rookie of the Year count runs above an average player (plus 3 for a playoff team in the MVP vote); the Cy Young adds 0.3 per win over losses; Silver Sluggers go to the best OPS at each position. The sim keeps no fielding record, so Gold Gloves are decided by hidden defensive ratings, and neither those nor any runners-up are shown. In season 1 every player is a rookie.</p>';
+    h += '<p class="note">Awards use the regular season only. Hitters need 3.1 plate appearances per team game and pitchers one inning per team game. MVP and Rookie of the Year count runs above an average player (plus 3 for a playoff team in the MVP vote); the Cy Young adds 0.3 per win over losses; Silver Sluggers go to the best OPS at each position. The sim keeps no fielding record, so Gold Gloves are decided by hidden defensive ratings, and neither those nor any runners-up are shown. There is no Rookie of the Year in season 1; after that only players with no earlier games are rookies.</p>';
     h += decorated(bySeason);
     view.innerHTML = h;
   }

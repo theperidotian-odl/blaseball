@@ -40,10 +40,11 @@ let n = 0;
 const newFile = (): string => join(dir, `a${n++}.json`);
 const noSleep = async (): Promise<void> => {};
 
-await test("a season's awards are stored when the Final ends: three majors, eight Silver Sluggers, nine Gold Gloves", () => {
+await test("a season's awards are stored when the Final ends: MVP and Cy Young (no Rookie of the Year in season 1), eight Silver Sluggers, nine Gold Gloves", () => {
   assert.equal(awards.season, 1);
   const keys = awards.awards.map((a) => a.key);
-  assert.deepStrictEqual(keys.slice(0, 3), ["mvp", "cy", "roy"]);
+  assert.deepStrictEqual(keys.slice(0, 2), ["mvp", "cy"]);
+  assert.ok(!keys.includes("roy"), "no Rookie of the Year in season 1");
   assert.equal(keys.filter((k) => k.startsWith("ss-")).length, 8);
   assert.equal(keys.filter((k) => k.startsWith("gg-")).length, 9);
   for (const a of awards.awards) assert.ok(a.winner, `${a.key} has a winner`);
@@ -58,7 +59,7 @@ await test("winners are qualified, finalists follow the winner, and the same lea
     const w = a.winner!;
     if (w.pos !== "P") assert.ok(league.book.bat[`1|Regular|${w.id}`]!.pa >= 3.1 * games(w.teamId), `${w.name} qualifies`);
   }
-  for (const k of ["mvp", "cy", "roy"]) assert.equal(awards.awards.find((a) => a.key === k)!.finalists!.length, 2);
+  for (const k of ["mvp", "cy"]) assert.equal(awards.awards.find((a) => a.key === k)!.finalists!.length, 2);
   const again = season1("awards").league.book.seasons[0]!.awards!;
   assert.deepStrictEqual(again, awards);
 });
@@ -72,7 +73,7 @@ await test("the Gold Glove has no stat line and no runners-up, and the public st
   for (const k of ["anticapitalism", "chasiness", "omniscience", "tenaciousness", "watchfulness", "buoyancy"]) assert.ok(!dump.includes(k), k);
 });
 
-await test("rookies after season 1 are only players with no earlier games", () => {
+await test("from season 2, rookies are only players with no earlier games; season 1 has none", () => {
   const team = teams[0]!;
   const [vet, rookie] = [team.rotation[0]!, team.rotation[1]!];
   const book: Book = JSON.parse(JSON.stringify(league.book));
@@ -84,11 +85,10 @@ await test("rookies after season 1 are only players with no earlier games", () =
   const standings = league.book.seasons[0]!.standings.map((r) => ({ teamId: r.teamId, w: r.w, l: r.l, t: r.t }));
   const roy = computeAwards({ season: 2, book, teams, standings, seeds: [] }).awards.find((a) => a.key === "roy")!;
   assert.equal(roy.winner!.id, rookie);
-  const roy1 = computeAwards({ season: 1, book: league.book, teams, standings, seeds: [] }).awards.find((a) => a.key === "roy")!;
-  assert.ok(roy1.winner, "everyone is a rookie in season 1");
+  assert.equal(computeAwards({ season: 1, book: league.book, teams, standings, seeds: [] }).awards.find((a) => a.key === "roy"), undefined);
 });
 
-await test("the Awards table lists the winner, runner-up and finalist,", () => {
+await test("the Awards table lists the winner, runner-up and finalist", () => {
   const tables = buildTables(tableSource(league, buildDirectory(league)));
   const t = tables.find((x) => x.name === "Awards")!;
   const mvp = t.rows.filter((r) => r[1] === "Most Valuable Player").map((r) => r[3]);

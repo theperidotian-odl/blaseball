@@ -39,7 +39,7 @@ export const AWARD_RULES = {
   qualify: "A hitter needs 3.1 plate appearances per team game, a pitcher one inning per team game (a fielder needs to have played half his team's games for the Gold Glove).",
   mvp: "Runs above an average player (a hitter's runs created over the league rate, or a pitcher's runs saved against the league rate), plus 3 for a player on a playoff team.",
   cy: "A pitcher's runs saved against the league rate, plus 0.3 for each win over his losses.",
-  roy: "The same value as the MVP without the playoff bonus, among rookies. In season 1 every player is a rookie; later, only players with no earlier games.",
+  roy: "The same value as the MVP without the playoff bonus, among rookies: players with no games in an earlier season. There is no Rookie of the Year in season 1.",
   ss: "The best OPS at each fielding position, then home runs, then RBI.",
   gg: "The sim keeps no fielding record, so the Gold Glove goes to the best defender by his defensive ratings. The ratings are never shown.",
 } as const;
@@ -99,7 +99,7 @@ export function computeAwards(input: AwardsInput): SeasonAwards {
 
   // Players who had games in an earlier season are not rookies.
   const veteran = new Set<string>();
-  if (season > 1) for (const k of [...Object.keys(book.bat), ...Object.keys(book.pit)]) { const [s, , id] = k.split("|"); if (Number(s) < season) veteran.add(id!); }
+  for (const k of [...Object.keys(book.bat), ...Object.keys(book.pit)]) { const [s, , id] = k.split("|"); if (Number(s) < season) veteran.add(id!); }
 
   const cands: Cand[] = [];
   for (const team of teams) {
@@ -129,7 +129,8 @@ export function computeAwards(input: AwardsInput): SeasonAwards {
   const awards: Award[] = [];
   awards.push({ key: "mvp", label: "Most Valuable Player", ...top3(q, (c) => value(c) + (playoff.has(c.team.id) ? PLAYOFF_BONUS : 0)) });
   awards.push({ key: "cy", label: "Cy Young Award", ...top3(q.filter((c) => c.pos === "P"), (c) => pitValue(c.pit!) + WIN_LOSS_WEIGHT * (c.pit!.w - c.pit!.l)) });
-  awards.push({ key: "roy", label: "Rookie of the Year", ...top3(season === 1 ? q : q.filter((c) => !veteran.has(c.player.id)), value) });
+  // No Rookie of the Year in season 1: everyone is new, so there is nobody to single out. From season 2 on, only players with no earlier games.
+  if (season > 1) awards.push({ key: "roy", label: "Rookie of the Year", ...top3(q.filter((c) => !veteran.has(c.player.id)), value) });
 
   for (const pos of FIELD_POSITIONS) {
     const r = rank(q.filter((c) => c.pos === pos), (c) => batRates(c.bat!).ops ?? 0, (c) => c.bat!.hr, (c) => c.bat!.rbi);
