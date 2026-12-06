@@ -125,10 +125,12 @@ viewer sees the same moment, and a play appears only when its time comes.
 
 ## Team rosters page
 
-`rosters.html` lists each team's 8 fielders and 5 pitchers with their positions. **Until a week after the first game of season 1
-was shown it holds names and positions only**; the ratings are not in the page's data at all. After that it adds batting order
-(1 to 8), rotation spot (1 to 5), four **star ratings** (batting, pitching, baserunning, defense, in half-star steps) and a
-short career line (from the public stats). The page reads the Players tab as it is at each run, so an edit shows on the page
+`rosters.html` lists each team's 8 fielders (in batting order) and 5 pitchers with their positions and a short career line
+(from the public stats). Pitchers have no order: each game's starter is drawn at random. The four **star ratings** (batting,
+pitching, baserunning, defense, in half-star steps) appear **once every game of season 1's fourth match day (the first Thursday)
+has been shown** (`rosterUnlockMatchDays` in `src/config.ts`); until then they are not in the page's data at all, and the page
+counts down, by the second, to the first hourly run after that day's last slot. The page reads the Players tab as it is at each
+run, so an edit shows on the page
 before it is used in games (edits play from the next match day).
 
 > **The stars are not Blaseball's.** Each is a plain average of the attributes it covers (patheticism and tragicness counted
