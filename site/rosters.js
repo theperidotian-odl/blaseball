@@ -33,7 +33,7 @@
 
   function draw() {
     var teams = data.teams;
-    if (!picked) picked = teams.length ? teams[0].id : "";
+    if (!picked) picked = teams.some(function (t) { return t.id === B.followed(); }) ? B.followed() : teams.length ? teams[0].id : "";
     var h = "";
     if (!data.unlocked && data.unlocksAt) {
       h += '<div class="note countdown"><span class="cdlabel">Ratings unlock in</span> <span class="cdbig" role="timer" data-cd>' + left() + "</span>" +
@@ -41,7 +41,7 @@
     } else if (!data.unlocked) h += '<p class="note">Star ratings are shown after season 1\'s first Thursday of games.</p>';
     h += '<div class="picker" role="group" aria-label="Teams">' + teams.map(function (t) {
       var b = B.byId(t.id);
-      return '<button type="button" data-id="' + esc(t.id) + '" aria-pressed="' + (t.id === picked) + '">' + esc((b && b.emoji ? b.emoji + " " : "") + t.id) + "</button>";
+      return '<button type="button" data-id="' + esc(t.id) + '" aria-pressed="' + (t.id === picked) + '"' + (B.isFollowed(t.id) ? ' class="star-follow" title="The team you follow"' : "") + ">" + esc((b && b.emoji ? b.emoji + " " : "") + t.id) + "</button>";
     }).join("") + "</div>";
     var t = teams.filter(function (x) { return x.id === picked; })[0];
     h += t ? team(t) : "";
@@ -71,6 +71,7 @@
     if (Date.now() >= Date.parse(data.unlocksAt) && Date.now() - lastCheck > 60000) { lastCheck = Date.now(); load(); }
   }
   setInterval(tick, 1000);
+  window.addEventListener("prefs", function () { if (data) draw(); });
 
   view.addEventListener("click", function (ev) {
     var b = ev.target.closest && ev.target.closest("button[data-id]");

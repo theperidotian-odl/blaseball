@@ -173,7 +173,7 @@
         return '<th scope="col" class="' + cls + '" aria-sort="' + sort + '"><button type="button" data-i="' + i + '">' + esc(h) + "</button></th>";
       }).join("") + "</tr></thead>";
       var body = "<tbody>" + shownRows.map(function (r) {
-        return "<tr>" + r.map(function (v, i) {
+        return "<tr" + (window.Brand && window.Brand.isFollowed.apply(null, r.filter(function (v) { return typeof v === "string"; })) ? ' class="followed"' : "") + ">" + r.map(function (v, i) {
           var h = header[i];
           var cls = (h in TEXT_COLS || typeof v === "string" ? "l" : "") + (i === sticky ? " first" : "");
           return '<td class="' + cls + '">' + fmt(h, v) + "</td>";
@@ -199,8 +199,11 @@
       state.shown = PAGE;
       redraw();
     });
+    currentRedraw = redraw;
     redraw();
   }
+  var currentRedraw = null;
+  window.addEventListener("prefs", function () { if (currentRedraw && document.body.contains(view.querySelector("table"))) currentRedraw(); });
 
   // ---- About ------------------------------------------------------------------------------------------
 
