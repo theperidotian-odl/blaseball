@@ -20,3 +20,9 @@
 .note { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 0 0 12px; }
 .line { color: var(--muted); font-size: .85rem; }
 .jn { color: var(--muted); font-variant-numeric: tabular-nums; }
+.countdown { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.countdown .cdlabel { font-weight: 600; }
+.countdown .cdbig { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.countdown .cdwhen { flex-basis: 100%; color: var(--muted); font-size: .9rem; }
+.roster td.locked { color: var(--muted); font-variant-numeric: tabular-nums; }
+.roster td.locked .lock { font-size: .85em; }

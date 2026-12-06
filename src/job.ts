@@ -228,7 +228,7 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
     if (opts.siteDataDir) {
       const tables = buildTables(tableSource(league, directory));
       for (const f of siteDataFiles(tables, league, opts.now)) writeAtomic(join(opts.siteDataDir, f.path), f.content);
-      writeAtomic(join(opts.siteDataDir, ROSTER_FILE), JSON.stringify(buildRosterPage(teams, league.book, tables, today)));
+      writeAtomic(join(opts.siteDataDir, ROSTER_FILE), JSON.stringify(buildRosterPage(teams, league.book, tables, league.schedule())));
       writeAtomic(join(opts.siteDataDir, GRID_FILE), JSON.stringify(buildGrid(league)));
     }
     if (opts.siteDataDir) {

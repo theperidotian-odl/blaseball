@@ -1,13 +1,15 @@
 // The team rosters page's data (data/roster.json on the website, never committed). Players and positions are always there.
-// Star ratings, batting orders, rotation spots and the players' season lines are added only once the first week of season 1
-// is over; until then the file holds names and positions only (the ratings are not in it at all, not merely hidden).
+// Star ratings, batting orders, rotation spots and the players' season lines are added only once every game of season 1's
+// fourth match day (the first Thursday) has been shown; until then the file holds names and positions only (the ratings are
+// not in it at all, not merely hidden), plus the moment the page expects them, for the countdown.
 //
 // STARS ARE OUR OWN, NOT BLASEBALL'S: each of the four ratings is a plain average of the attributes it covers (patheticism
 // and tragicness count inverted), scaled to 5 stars and rounded to the nearest half star. Replace `starsFor` with
 // Blaseball's published weights when you have them.
 
-import { addDays } from "./factors.js";
+import { instantOf } from "./clock.js";
 import type { Table } from "./export.js";
+import type { UpcomingDay } from "./league.js";
 import type { Book } from "./stats.js";
 import { CONFIG } from "./config.js";
 import type { Player, Team } from "./types.js";
@@ -24,7 +26,15 @@ export interface RosterPlayer {
   line?: string;
 }
 export interface RosterTeam { id: string; name: string; players: RosterPlayer[] }
-export interface RosterPage { v: 1; unlocked: boolean; unlocksOn?: string; teams: RosterTeam[] }
+export interface RosterPage {
+  v: 1;
+  unlocked: boolean;
+  /** The match day (YYYY-MM-DD, Eastern) whose last game unlocks the page. */
+  unlocksOn?: string;
+  /** When the page expects them (ISO time): the first hourly run after that day's last slot has had its full hour. */
+  unlocksAt?: string;
+  teams: RosterTeam[];
+}
 
 type Rated = Record<string, number>;
 const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -41,10 +51,29 @@ export function starsFor(s: Rated): [number, number, number, number] {
   ];
 }
 
-/** The date the page unlocks: a week after the first game of season 1 was shown. Undefined until a game has been shown. */
-export function unlockDate(book: Book): string | undefined {
-  const first = book.games.filter((g) => g.season === 1).map((g) => g.date).sort()[0];
-  return first === undefined ? undefined : addDays(first, CONFIG.rosterUnlockDays);
+/** Minutes past the hour the hourly job runs (the cron in .github/workflows/sim.yml). */
+const JOB_MINUTE = 7;
+
+export interface Unlock { unlocked: boolean; date?: string; at?: string }
+
+/**
+ * When the ratings come out: once every game of season 1's match day number CONFIG.rosterUnlockMatchDays has been shown.
+ * The schedule (season 1 in full) gives that day's date and game count. Once season 1's schedule is no longer on the
+ * calendar, the page is unlocked if any later game has been shown.
+ */
+export function unlockOf(book: Book, schedule: UpcomingDay[]): Unlock {
+  const n = CONFIG.rosterUnlockMatchDays;
+  const s1 = book.games.filter((g) => g.season === 1 && g.phase === "Regular");
+  const later = book.games.some((g) => g.season > 1 || (g.season === 1 && g.phase !== "Regular"));
+  const day = schedule.find((d) => d.season === 1 && d.kind === "regular" && d.seasonDay === n);
+  if (!day) return { unlocked: later || new Set(s1.map((g) => g.date)).size > n };
+  const lastStart = Math.max(...day.games.map((g) => g.sec));
+  const slot = CONFIG.schedule.slotMinutes * 60;
+  // the hour the last slot's games are sure to be over, then the job's minute past it
+  const ready = Math.ceil((lastStart + slot) / 3600) * 3600 + JOB_MINUTE * 60;
+  const shown = s1.filter((g) => g.date === day.date).length;
+  const unlocked = later || s1.some((g) => g.date > day.date) || (day.games.length > 0 && shown >= day.games.length);
+  return { unlocked, date: day.date, at: new Date(instantOf(day.date, ready)).toISOString() };
 }
 
 function lineOf(tables: Table[], name: string, team: string, pitcher: boolean): string {
@@ -58,9 +87,8 @@ function lineOf(tables: Table[], name: string, team: string, pitcher: boolean): 
   return pitcher ? `${v("W")}-${v("L")}, ${f("ERA", 2)} ERA, ${v("K")} K` : `${f("AVG", 3).replace(/^0/, "")} AVG, ${v("HR")} HR, ${v("RBI")} RBI, ${v("SB")} SB`;
 }
 
-export function buildRosterPage(teams: Team[], book: Book, tables: Table[], today: string): RosterPage {
-  const unlocksOn = unlockDate(book);
-  const unlocked = unlocksOn !== undefined && today >= unlocksOn;
+export function buildRosterPage(teams: Team[], book: Book, tables: Table[], schedule: UpcomingDay[]): RosterPage {
+  const { unlocked, date: unlocksOn, at: unlocksAt } = unlockOf(book, schedule);
   const out: RosterTeam[] = teams.map((t) => {
     const byId = new Map<string, Player>(t.players.map((p) => [p.id, p]));
     const fielders = t.lineup.map((id, i) => ({ p: byId.get(id)!, pos: t.positions?.[id] ?? "", order: i + 1 }));
@@ -71,5 +99,5 @@ export function buildRosterPage(teams: Team[], book: Book, tables: Table[], toda
     }));
     return { id: t.id, name: t.name, players };
   });
-  return { v: 1, unlocked, ...(unlocksOn !== undefined ? { unlocksOn } : {}), teams: out };
+  return { v: 1, unlocked, ...(unlocksOn !== undefined ? { unlocksOn } : {}), ...(!unlocked && unlocksAt !== undefined ? { unlocksAt } : {}), teams: out };
 }

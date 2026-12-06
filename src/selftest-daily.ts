@@ -12,7 +12,7 @@ import { EXAMPLE_TEAMS } from "./data/sample.js";
 import { checkSeason1, coverageProblems, report } from "./schedulecheck.js";
 import { season1Plan } from "./schedule.js";
 import { makeRng } from "./rng.js";
-import { buildRosterPage, starsFor, unlockDate } from "./rosterpage.js";
+import { buildRosterPage, starsFor, unlockOf } from "./rosterpage.js";
 import { emptyBook } from "./stats.js";
 import { buildDirectory, buildGrid, siteDataFiles, tableSource } from "./publicdata.js";
 import { buildTables } from "./export.js";
@@ -284,25 +284,37 @@ test("site/branding.json lists every team once, with an emoji and two #rrggbb co
   }
 });
 
-test("rosters page: names and positions only until a week after the first game; then stars, orders and lines", () => {
+test("rosters page: names and positions only until season 1's fourth match day has been shown in full; then stars, orders and lines", () => {
   const l = fresh("rost");
+  const sched = l.schedule();
+  const day4 = sched.find((d) => d.season === 1 && d.kind === "regular" && d.seasonDay === 4)!;
+  assert.equal(day4.date, "2026-12-10", "the first Thursday");
   const book = emptyBook();
-  const locked0 = buildRosterPage(l.teams, book, [], "2026-12-20");
+  const locked0 = buildRosterPage(l.teams, book, [], sched);
   assert.equal(locked0.unlocked, false, "nothing shown yet");
-  book.games.push({ season: 1, day: 0, date: "2026-12-07", startSec: 21600, phase: "Regular", round: "", away: "T2", home: "T1", awayScore: 1, homeScore: 2, awaySP: "x", homeSP: "y", innings: 9, ticks: 100 });
-  assert.equal(unlockDate(book), "2026-12-14");
-  const before = buildRosterPage(l.teams, book, [], "2026-12-13");
+  assert.equal(locked0.unlocksOn, "2026-12-10", "the countdown is there before the first game");
+  // the last slot starts at 3pm Eastern, so the first run after its hour is 4:07pm Eastern (21:07 UTC in December)
+  const lastStart = Math.max(...day4.games.map((g) => g.sec));
+  assert.equal(locked0.unlocksAt, new Date(Date.UTC(2026, 11, 10, 5 + Math.ceil((lastStart + 3600) / 3600), 7)).toISOString());
+  const game = (date: string, i: number) => ({ season: 1, day: 0, date, startSec: 21600 + i, phase: "Regular" as const, round: "", away: "T2", home: "T1", awayScore: 1, homeScore: 2, awaySP: "x", homeSP: "y", innings: 9, ticks: 100 });
+  for (let i = 0; i < day4.games.length - 1; i++) book.games.push(game(day4.date, i));
+  const before = buildRosterPage(l.teams, book, [], sched);
   const text = json(before);
-  assert.equal(before.unlocked, false);
+  assert.equal(before.unlocked, false, "one game of the day still to show");
   assert.ok(!text.includes('"stars"') && !text.includes('"order"') && !text.includes('"line"'), "ratings and orders are not in the file at all");
   assert.equal(before.teams[0]!.players.length, 13, "8 fielders and 5 pitchers");
-  const after = buildRosterPage(l.teams, book, [], "2026-12-14");
+  book.games.push(game(day4.date, 999));
+  const after = buildRosterPage(l.teams, book, [], sched);
   assert.equal(after.unlocked, true);
+  assert.equal(after.unlocksAt, undefined, "no countdown once unlocked");
   const p = after.teams[0]!.players;
   assert.deepStrictEqual(p.slice(0, 8).map((x) => x.order), [1, 2, 3, 4, 5, 6, 7, 8]);
   assert.ok(p.slice(8).every((x) => x.pos === "P"));
   assert.ok(p.every((x) => x.stars!.every((v) => v >= 0 && v <= 5 && v * 2 === Math.round(v * 2))), "half-star steps from 0 to 5");
   assert.deepStrictEqual(starsFor(Object.fromEntries(["buoyancy","divinity","martyrdom","moxie","musclitude","thwackability"].map((k) => [k, 1])) as never)[0], toHalf(((6 + 2) / 8)));
+  assert.equal(unlockOf(book, []).unlocked, false, "without the schedule, four days shown is not enough");
+  book.games.push({ ...game("2026-12-14", 0), season: 2 });
+  assert.equal(unlockOf(book, []).unlocked, true, "a later season stays unlocked");
 });
 function toHalf(v: number): number { return Math.round(v * 10) / 2; }
 
@@ -432,7 +444,7 @@ test("jersey numbers: read from the Players tab, repeats moved up within a team,
   assert.ok(batting.rows.some((r) => typeof r[3] === "number"));
   const log = tables.find((t) => t.name === "Game Log")!;
   assert.deepStrictEqual(log.header.slice(-2), ["Away starter #", "Home starter #"]);
-  const page = buildRosterPage(teams, l.book, tables, "2026-12-01");
+  const page = buildRosterPage(teams, l.book, tables, l.schedule());
   assert.equal(page.teams[0]!.players[0]!.num, teams[0]!.players.find((p) => p.name === page.teams[0]!.players[0]!.name)!.number);
   const live = buildLiveDay(buf, teams);
   const g = live.games.find((x) => x.home.id === teams[0]!.id || x.away.id === teams[0]!.id)!;
