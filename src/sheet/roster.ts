@@ -65,10 +65,13 @@ export function teamsFromPlayersTable(table: string[][]): Team[] {
   }
 
   const known = new Map(EXAMPLE_TEAMS.map((t, i) => [t.id, { ...t, index: i }]));
+  const byCode = new Map(EXAMPLE_TEAMS.flatMap((t) => [[t.id.toLowerCase(), t.id], [t.name.toLowerCase(), t.id]] as [string, string][]));
   const byTeam = new Map<string, Row[]>();
   for (const r of parsed) {
-    const team = r.cells["Team"]!;
-    if (team === "") continue; // a free agent
+    // the Team cell may hold the team's code (ATL) or its full name (Atlanta Reign), in any case
+    const cell = r.cells["Team"]!;
+    if (cell === "") continue; // a free agent
+    const team = byCode.get(cell.toLowerCase()) ?? cell;
     if (!known.has(team)) { problems.push(`row ${r.row} (${r.name}): "${team}" is not a team (teams are ${[...known.keys()].join(", ")})`); continue; }
     const player: Player = { id: r.id, name: r.name, stats: r.stats, boons: r.boons, banes: r.banes };
     const raw = r.cells["Number"] ?? "";

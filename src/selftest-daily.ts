@@ -415,6 +415,13 @@ test("jersey numbers: read from the Players tab, repeats moved up within a team,
   const bad = table.map((r) => [...r]);
   bad[1]![bad[0]!.length - 1] = "100";
   assert.throws(() => teamsFromPlayersTable(bad), /Number must be a whole number from 0 to 99/);
+  // the Team column may hold full team names (any case) instead of codes
+  const ti = table[0]!.indexOf("Team");
+  const named = table.map((r, i) => i === 0 || r[ti] === "" ? [...r] : r.map((c, j) => j === ti ? (i % 2 ? EXAMPLE_TEAMS.find((t) => t.id === c)!.name : EXAMPLE_TEAMS.find((t) => t.id === c)!.name.toUpperCase()) : c));
+  assert.deepStrictEqual(teamsFromPlayersTable(named).map((t) => [t.id, t.players.length]), back.map((t) => [t.id, t.players.length]));
+  const typo = named.map((r) => [...r]);
+  typo[1]![ti] = "Atlanta Reigns";
+  assert.throws(() => teamsFromPlayersTable(typo), /"Atlanta Reigns" is not a team/);
   // an older sheet without the column still works
   const old = table.map((r) => r.slice(0, -1));
   assert.equal(teamsFromPlayersTable(old)[0]!.players[0]!.number, undefined);
