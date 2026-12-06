@@ -1,7 +1,8 @@
 // The team rosters page's data (data/roster.json on the website, never committed). Players and positions are always there.
-// Star ratings, batting orders, rotation spots and the players' season lines are added only once every game of season 1's
-// fourth match day (the first Thursday) has been shown; until then the file holds names and positions only (the ratings are
-// not in it at all, not merely hidden), plus the moment the page expects them, for the countdown.
+// Names, positions, jersey numbers, the batting order and career lines are always there. Star ratings are added only once
+// every game of season 1's fourth match day (the first Thursday) has been shown; until then they are not in the file at all
+// (not merely hidden), and the file says when the page expects them, for the countdown. Pitchers have no order: each game's
+// starter is drawn at random from those who did not pitch the team's last game.
 //
 // STARS ARE OUR OWN, NOT BLASEBALL'S: each of the four ratings is a plain average of the attributes it covers (patheticism
 // and tragicness count inverted), scaled to 5 stars and rounded to the nearest half star. Replace `starsFor` with
@@ -20,9 +21,11 @@ export interface RosterPlayer {
   num?: number;
   /** "C", "1B" ... for fielders, "P" for the five pitchers. */
   pos: string;
-  /** Only once unlocked: batting order (1 to 8) or rotation spot (1 to 5), stars (batting, pitching, baserunning, defense) and a short career line. */
+  /** Batting order (1 to 8), fielders only. */
   order?: number;
+  /** Only once unlocked: stars (batting, pitching, baserunning, defense). */
   stars?: [number, number, number, number];
+  /** A short career line, once the player has one. */
   line?: string;
 }
 export interface RosterTeam { id: string; name: string; players: RosterPlayer[] }
@@ -92,11 +95,16 @@ export function buildRosterPage(teams: Team[], book: Book, tables: Table[], sche
   const out: RosterTeam[] = teams.map((t) => {
     const byId = new Map<string, Player>(t.players.map((p) => [p.id, p]));
     const fielders = t.lineup.map((id, i) => ({ p: byId.get(id)!, pos: t.positions?.[id] ?? "", order: i + 1 }));
-    const pitchers = t.rotation.map((id, i) => ({ p: byId.get(id)!, pos: "P", order: i + 1 }));
-    const players: RosterPlayer[] = [...fielders, ...pitchers].map(({ p, pos, order }) => ({
-      name: p.name, ...(p.number !== undefined ? { num: p.number } : {}), pos,
-      ...(unlocked ? { order, stars: starsFor(p.stats), line: lineOf(tables, p.name, t.name, pos === "P") } : {}),
-    }));
+    const pitchers = t.rotation.map((id) => ({ p: byId.get(id)!, pos: "P", order: undefined }));
+    const players: RosterPlayer[] = [...fielders, ...pitchers].map(({ p, pos, order }) => {
+      const line = lineOf(tables, p.name, t.name, pos === "P");
+      return {
+        name: p.name, ...(p.number !== undefined ? { num: p.number } : {}), pos,
+        ...(order !== undefined ? { order } : {}),
+        ...(unlocked ? { stars: starsFor(p.stats) } : {}),
+        ...(line ? { line } : {}),
+      };
+    });
     return { id: t.id, name: t.name, players };
   });
   return { v: 1, unlocked, ...(unlocksOn !== undefined ? { unlocksOn } : {}), ...(!unlocked && unlocksAt !== undefined ? { unlocksAt } : {}), teams: out };

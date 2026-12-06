@@ -284,7 +284,7 @@ test("site/branding.json lists every team once, with an emoji and two #rrggbb co
   }
 });
 
-test("rosters page: names and positions only until season 1's fourth match day has been shown in full; then stars, orders and lines", () => {
+test("rosters page: batting order from the start, star ratings only once season 1's fourth match day has been shown in full", () => {
   const l = fresh("rost");
   const sched = l.schedule();
   const day4 = sched.find((d) => d.season === 1 && d.kind === "regular" && d.seasonDay === 4)!;
@@ -301,7 +301,9 @@ test("rosters page: names and positions only until season 1's fourth match day h
   const before = buildRosterPage(l.teams, book, [], sched);
   const text = json(before);
   assert.equal(before.unlocked, false, "one game of the day still to show");
-  assert.ok(!text.includes('"stars"') && !text.includes('"order"') && !text.includes('"line"'), "ratings and orders are not in the file at all");
+  assert.ok(!text.includes('"stars"'), "ratings are not in the file at all");
+  assert.deepStrictEqual(before.teams[0]!.players.slice(0, 8).map((x) => x.order), [1, 2, 3, 4, 5, 6, 7, 8], "batting order shown from the start");
+  assert.ok(before.teams[0]!.players.slice(8).every((x) => x.order === undefined), "pitchers have no order");
   assert.equal(before.teams[0]!.players.length, 13, "8 fielders and 5 pitchers");
   book.games.push(game(day4.date, 999));
   const after = buildRosterPage(l.teams, book, [], sched);

@@ -1,6 +1,6 @@
-// Team rosters: every team's eight fielders and five pitchers. Star ratings, batting order, rotation and career lines come from
-// data/roster.json, which holds them only once season 1's first Thursday is over (before that, names and positions only, and
-// `unlocksAt`, the time the page counts down to in the rating columns).
+// Team rosters: every team's eight fielders (in batting order) and five pitchers, with career lines, from data/roster.json.
+// Star ratings are in it only once season 1's first Thursday is over; before that it has `unlocksAt`, the time the page counts
+// down to in the rating columns. Pitchers have no order: each game's starter is drawn at random.
 
 (function () {
   "use strict";
@@ -15,19 +15,20 @@
     var style = B.cardStyle(t.id);
     var fielders = t.players.filter(function (p) { return p.pos !== "P"; });
     var pitchers = t.players.filter(function (p) { return p.pos === "P"; });
-    var un = data.unlocked, wait = !un && !!data.unlocksAt, cols4 = un || wait;
-    var head = '<tr>' + (cols4 ? '<th class="c">#</th>' : "") + "<th>Pos</th><th>Player</th>" + (cols4 ? '<th>Batting</th><th>Pitching</th><th>Baserunning</th><th>Defense</th><th>Career</th>' : "") + "</tr>";
+    var un = data.unlocked, wait = !un && !!data.unlocksAt;
+    function head(order) { return '<tr><th class="c">' + (order ? "#" : "") + "</th><th>Pos</th><th>Player</th><th>Batting</th><th>Pitching</th><th>Baserunning</th><th>Defense</th><th>Career</th></tr>"; }
     function row(p) {
-      var h = "<tr>" + (un ? '<td class="c">' + p.order + "</td>" : wait ? '<td class="c locked">·</td>' : "") + "<td>" + esc(p.pos) + "</td><td>" + (p.num !== undefined ? '<span class="jn">#' + p.num + "</span> " : "") + esc(p.name) + "</td>";
-      if (un) h += "<td>" + stars(p.stars[0], "Batting") + "</td><td>" + stars(p.stars[1], "Pitching") + "</td><td>" + stars(p.stars[2], "Baserunning") + "</td><td>" + stars(p.stars[3], "Defense") + '</td><td class="line">' + esc(p.line || "") + "</td>";
-      else if (wait) h += '<td colspan="4" class="locked"><span class="lock" aria-hidden="true">🔒</span> <span data-cd>' + left() + '</span></td><td class="locked">·</td>';
-      return h + "</tr>";
+      var h = '<tr><td class="c">' + (p.order !== undefined ? p.order : "") + "</td><td>" + esc(p.pos) + "</td><td>" + (p.num !== undefined ? '<span class="jn">#' + p.num + "</span> " : "") + esc(p.name) + "</td>";
+      if (un) h += "<td>" + stars(p.stars[0], "Batting") + "</td><td>" + stars(p.stars[1], "Pitching") + "</td><td>" + stars(p.stars[2], "Baserunning") + "</td><td>" + stars(p.stars[3], "Defense") + "</td>";
+      else if (wait) h += '<td colspan="4" class="locked"><span class="lock" aria-hidden="true">🔒</span> <span data-cd>' + left() + "</span></td>";
+      else h += '<td colspan="4" class="locked">Not yet</td>';
+      return h + '<td class="line">' + esc(p.line || "") + "</td></tr>";
     }
     // both tables share these column widths, so the names and stars line up between the lineup and the rotation
-    var cols = "<colgroup>" + (cols4 ? '<col class="cn">' : "") + '<col class="cp"><col class="cl">' + (cols4 ? '<col class="cs"><col class="cs"><col class="cs"><col class="cs"><col class="cc">' : "") + "</colgroup>";
+    var cols = '<colgroup><col class="cn"><col class="cp"><col class="cl"><col class="cs"><col class="cs"><col class="cs"><col class="cs"><col class="cc"></colgroup>';
     return '<div class="teamhead" style="' + style + '">' + B.label(t.name) + "</div><div class=\"roster\">" +
-      "<h2>Lineup</h2><table class=\"" + (cols4 ? "full" : "short") + "\">" + cols + "<thead>" + head + "</thead><tbody>" + fielders.map(row).join("") + "</tbody></table>" +
-      "<h2>Rotation</h2><table class=\"" + (cols4 ? "full" : "short") + "\">" + cols + "<thead>" + head + "</thead><tbody>" + pitchers.map(row).join("") + "</tbody></table></div>";
+      '<h2>Lineup</h2><table class="full">' + cols + "<thead>" + head(true) + "</thead><tbody>" + fielders.map(row).join("") + "</tbody></table>" +
+      '<h2>Pitchers</h2><table class="full">' + cols + "<thead>" + head(false) + "</thead><tbody>" + pitchers.map(row).join("") + "</tbody></table></div>";
   }
 
   function draw() {
@@ -36,8 +37,8 @@
     var h = "";
     if (!data.unlocked && data.unlocksAt) {
       h += '<div class="note countdown"><span class="cdlabel">Ratings unlock in</span> <span class="cdbig" role="timer" data-cd>' + left() + "</span>" +
-        '<span class="cdwhen">' + esc(when()) + ". Star ratings, batting orders, rotations and career lines all appear then.</span></div>";
-    } else if (!data.unlocked) h += '<p class="note">Star ratings, batting orders and rotations are shown after season 1\'s first Thursday of games. Until then this page lists players and positions only.</p>';
+        '<span class="cdwhen">' + esc(when()) + ".</span></div>";
+    } else if (!data.unlocked) h += '<p class="note">Star ratings are shown after season 1\'s first Thursday of games.</p>';
     h += '<div class="picker" role="group" aria-label="Teams">' + teams.map(function (t) {
       var b = B.byId(t.id);
       return '<button type="button" data-id="' + esc(t.id) + '" aria-pressed="' + (t.id === picked) + '">' + esc((b && b.emoji ? b.emoji + " " : "") + t.id) + "</button>";
