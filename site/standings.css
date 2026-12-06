@@ -2,7 +2,7 @@
 .stand { border-collapse: collapse; width: 100%; min-width: 640px; }
 .stand th, .stand td { padding: 7px 12px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
 .stand th.l, .stand td.l { text-align: left; }
-.stand thead th { color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
+.stand thead th { color: var(--accent-ink); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
 .stand tbody tr:nth-child(even) { background: var(--stripe); }
 h2 { font-size: 1.15rem; margin: 22px 0 8px; }
 .grid { border-collapse: separate; border-spacing: 0; }

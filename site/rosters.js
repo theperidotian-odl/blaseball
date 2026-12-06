@@ -30,17 +30,19 @@
 
   function draw() {
     var teams = data.teams;
-    if (!picked) picked = teams.length ? teams[0].id : "";
+    if (!picked) picked = teams.some(function (t) { return t.id === B.followed(); }) ? B.followed() : teams.length ? teams[0].id : "";
     var h = "";
     if (!data.unlocked) h += '<p class="note">Star ratings, batting orders and rotations are shown after the first week of season 1' + (data.unlocksOn ? " (from " + esc(data.unlocksOn) + ")" : "") + ". Until then this page lists players and positions only.</p>";
     h += '<div class="picker" role="group" aria-label="Teams">' + teams.map(function (t) {
       var b = B.byId(t.id);
-      return '<button type="button" data-id="' + esc(t.id) + '" aria-pressed="' + (t.id === picked) + '">' + esc((b && b.emoji ? b.emoji + " " : "") + t.id) + "</button>";
+      return '<button type="button" data-id="' + esc(t.id) + '" aria-pressed="' + (t.id === picked) + '"' + (B.isFollowed(t.id) ? ' class="star-follow" title="The team you follow"' : "") + ">" + esc((b && b.emoji ? b.emoji + " " : "") + t.id) + "</button>";
     }).join("") + "</div>";
     var t = teams.filter(function (x) { return x.id === picked; })[0];
     h += t ? team(t) : "";
     view.innerHTML = h;
   }
+
+  window.addEventListener("prefs", function () { if (data) draw(); });
 
   view.addEventListener("click", function (ev) {
     var b = ev.target.closest && ev.target.closest("button[data-id]");

@@ -20,7 +20,7 @@
     var h = '<div class="tablewrap"><table class="stand"><thead><tr><th>Rank</th><th class="l">Team</th><th>W</th><th>L</th><th>PCT</th><th>RS</th><th>RA</th><th>Diff</th><th>Streak</th><th>Last 10</th></tr></thead><tbody>';
     st.rows.forEach(function (row) {
       var t = row[c.Team], f = form[t] || {}, d = row[c.Diff];
-      h += "<tr><td>" + esc(row[c.Rank]) + '</td><td class="l">' + B.label(t) + "</td><td>" + esc(row[c.W]) + "</td><td>" + esc(row[c.L]) + "</td><td>" +
+      h += "<tr" + (B.isFollowed(t) ? ' class="followed"' : "") + "><td>" + esc(row[c.Rank]) + '</td><td class="l">' + B.label(t) + "</td><td>" + esc(row[c.W]) + "</td><td>" + esc(row[c.L]) + "</td><td>" +
         esc(pct(row[c.W], row[c.L])) + "</td><td>" + esc(row[c.RS]) + "</td><td>" + esc(row[c.RA]) + "</td><td>" + (d > 0 ? "+" + d : esc(d)) + "</td><td>" +
         esc(f.streak || "") + "</td><td>" + esc(f.last10 || "") + "</td></tr>";
     });
@@ -35,8 +35,8 @@
     if (!e) return '<span class="half none" title="' + esc(name(rowId) + (rowHosts ? " hosts " : " visits ") + name(colId) + ": not played yet") + '">' + tag + " ·</span>";
     var mine = rowHosts ? e[2] : e[3], theirs = rowHosts ? e[3] : e[2];
     var winner = (e[2] > e[3]) ? e[0] : e[1];
-    var w = B.byId(winner), fill = w && w.primary ? w.primary : "", ink = fill ? B.textOn(fill) : "inherit";
-    var txt = tag + " " + (mine > theirs ? "<b>" + mine + "</b>–" + theirs : mine + "–<b>" + theirs + "</b>");
+    var w = B.byId(winner), fill = w && w.primary && !B.colorblind() ? w.primary : "", ink = fill ? B.textOn(fill) : "inherit";
+    var txt = (B.colorblind() ? (mine > theirs ? "W " : "L ") : "") + tag + " " + (mine > theirs ? "<b>" + mine + "</b>–" + theirs : mine + "–<b>" + theirs + "</b>");
     var tip = name(e[0]) + " " + e[2] + ", " + name(e[1]) + " " + e[3] + " (season " + e[4] + ", day " + e[5] + "). " + name(winner) + " won.";
     return '<span class="half" style="' + (fill ? "background:" + fill + ";color:" + ink : "") + '" title="' + esc(tip) + '">' + txt + "</span>";
   }
@@ -47,7 +47,7 @@
     var h = '<div class="gridwrap"><table class="grid"><thead><tr><th class="corner"></th>' +
       g.teams.map(function (id) { return '<th scope="col" title="' + esc(name(id)) + '">' + esc(emoji(id)) + "</th>"; }).join("") + "</tr></thead><tbody>";
     g.teams.forEach(function (row) {
-      h += '<tr><th class="rowh" scope="row">' + B.label(name(row)) + "</th>";
+      h += "<tr" + (B.isFollowed(row) ? ' class="followed"' : "") + '><th class="rowh" scope="row">' + B.label(name(row)) + "</th>";
       g.teams.forEach(function (col) {
         h += row === col ? '<td class="self"></td>' : '<td class="cell">' + half(g, row, col, true) + half(g, row, col, false) + "</td>";
       });
@@ -56,12 +56,21 @@
     return h + "</tbody></table></div>";
   }
 
-  B.ready.then(function () {
-    return Promise.all([get("standings.json"), get("team-records.json").catch(function () { return null; }), get("grid.json")]);
-  }).then(function (r) {
+  var loaded = null;
+  function show(r) {
     view.innerHTML = "<h2>Standings</h2>" + table(r[0], r[1]) +
       '<p class="note">Standings carry over between seasons: each home-versus-away matchup keeps its most recent result. Streak and last 10 count every regular-season game played.</p>' +
       "<h2>Last result of every matchup</h2>" + grid(r[2]) +
-      '<p class="note">Each row is a team; each cell holds its two games with the team in that column, "vs" at home and "@" away, with that team’s score first. The winner’s team colours fill the result and the winning score is bold. A dot means that game has not been played yet. Hover or tap a result for the full score and when it was played.</p>';
+      '<p class="note">Each row is a team; each cell holds its two games with the team in that column, "vs" at home and "@" away, with that team’s score first. ' +
+      (B.colorblind() ? "W or L says how the row team did" : "The winner’s team colours fill the result") +
+      ' and the winning score is bold. A dot means that game has not been played yet. Hover or tap a result for the full score and when it was played.</p>';
+  }
+  window.addEventListener("prefs", function () { if (loaded) show(loaded); });
+
+  B.ready.then(function () {
+    return Promise.all([get("standings.json"), get("team-records.json").catch(function () { return null; }), get("grid.json")]);
+  }).then(function (r) {
+    loaded = r;
+    show(r);
   }).catch(function () { view.innerHTML = '<p class="muted">The standings are not available yet. They appear once the league has started.</p>'; });
 })();

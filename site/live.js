@@ -125,9 +125,12 @@
   function list(now) {
     var h = '<p class="count">' + (day.kind === "playoff" ? "Playoffs, " : "") + "season " + day.season + ", " + esc(day.date) + "</p>";
     h += '<div class="glist">';
-    day.games.forEach(function (g) {
-      var st = stateAt(g, now), sx = statusOf(g, st, now);
-      h += '<button class="gcard" data-k="' + esc(g.k) + '"><div class="row" style="' + B.cardStyle(g.away.id) + '"><span>' + B.label(g.away.n) + "</span><span>" + (st.started ? st.away : "") + "</span></div>" +
+    // the followed team's games first, the rest in their usual order
+    var games = day.games.map(function (g, i) { return { g: g, i: i, f: B.isFollowed(g.away.id, g.home.id) }; })
+      .sort(function (a, b) { return (b.f - a.f) || (a.i - b.i); });
+    games.forEach(function (x) {
+      var g = x.g, st = stateAt(g, now), sx = statusOf(g, st, now);
+      h += '<button class="gcard' + (x.f ? " followed-card" : "") + '" data-k="' + esc(g.k) + '">' + (x.f ? '<div class="status star-follow">Your team</div>' : "") + '<div class="row" style="' + B.cardStyle(g.away.id) + '"><span>' + B.label(g.away.n) + "</span><span>" + (st.started ? st.away : "") + "</span></div>" +
         '<div class="row" style="' + B.cardStyle(g.home.id) + '"><span>' + B.label(g.home.n) + "</span><span>" + (st.started ? st.home : "") + "</span></div>" +
         '<div class="status' + (sx.live ? " tag-live" : "") + '">' + esc(sx.text) + "</div></button>";
     });
@@ -216,6 +219,7 @@
     if (t.closest && t.closest("[data-back]")) { picked = null; lastHtml = ""; draw(); }
   });
 
+  window.addEventListener("prefs", function () { lastHtml = ""; draw(); });
   B.ready.then(load).then(function () { draw(); });
   setInterval(function () {
     if (Date.now() - loadedAt > 5 * 60 * 1000) load().then(draw); else draw();
