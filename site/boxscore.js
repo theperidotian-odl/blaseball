@@ -144,11 +144,18 @@
   var pop = null, cur = null; // cur: { g, now(), playoff, tab }
   function tabBtn(id, label) { return '<button type="button" role="tab" data-bxtab="' + id + '" aria-selected="' + (cur.tab === id) + '">' + label + "</button>"; }
   function emo(id) { var t = B.byId(id); return t && t.emoji ? esc(t.emoji) + " " : ""; }
+  // A team's score tag: primary colour, with the emoji logo on a block of the secondary colour at the left end.
+  function tag(id, code, runs) {
+    var t = B.byId(id);
+    if (!t || !t.primary || B.colorblind()) return '<span class="bxtag" style="' + B.cardStyle(id) + '">' + emo(id) + esc(code) + " <b>" + runs + "</b></span>";
+    return '<span class="bxtag" style="background:' + esc(t.primary) + ";color:" + B.textOn(t.primary) + '">' + (t.emoji ? '<span class="bxlogo" style="background:' + esc(t.secondary || t.primary) + '">' + esc(t.emoji) + "</span>" : "") +
+      '<span class="bxcode">' + esc(code) + " <b>" + runs + "</b></span></span>";
+  }
   function render() {
     if (!pop || !cur) return;
     var g = cur.g, tick = cur.now(), box = compute(g, tick);
     var status = box.final ? "Final" : g.e.length && g.e[0].t > tick ? "Not started" : "In progress";
-    var head = '<div class="bxhead"><div class="bxscore"><span style="' + B.cardStyle(g.away.id) + '">' + emo(g.away.id) + esc(tri(g, "away")) + " <b>" + box.away + '</b></span><span class="bxat">@</span><span style="' + B.cardStyle(g.home.id) + '">' + emo(g.home.id) + esc(tri(g, "home")) + " <b>" + box.home + '</b></span><span class="bxstatus">' + status + '</span></div><button type="button" class="bxclose" aria-label="Close the box score">✕</button></div>';
+    var head = '<div class="bxhead"><div class="bxscore">' + tag(g.away.id, tri(g, "away"), box.away) + '<span class="bxat">@</span>' + tag(g.home.id, tri(g, "home"), box.home) + '<span class="bxstatus">' + status + '</span></div><button type="button" class="bxclose" aria-label="Close the box score">✕</button></div>';
     var tabs = '<div class="bxtabs" role="tablist">' + tabBtn("away", emo(g.away.id) + '<span class="full">' + esc(teamOf(g, "away").n) + '</span><span class="short">' + esc(tri(g, "away")) + "</span>") + tabBtn("home", emo(g.home.id) + '<span class="full">' + esc(teamOf(g, "home").n) + '</span><span class="short">' + esc(tri(g, "home")) + "</span>") + tabBtn("both", '<span class="full">Both teams</span><span class="short">Both</span>') + "</div>";
     var body = cur.tab === "both" ? '<div class="bxboth">' + teamBlock(g, box, "away", cur.playoff) + teamBlock(g, box, "home", cur.playoff) + "</div>" : teamBlock(g, box, cur.tab, cur.playoff);
     var html = head + tabs + '<div class="bxbody">' + body + '</div><p class="bxfoot muted">IP: innings pitched (5.2 = five and two thirds). PC: pitches thrown. ER equals R, since the league has no errors. AVG, OPS and ERA are season figures. A W or L marks the pitchers of record.</p>';

@@ -14,7 +14,10 @@ html.bxopen { overflow: hidden; }
   box-shadow: 0 20px 60px rgba(0, 0, 0, .5); overflow: hidden; outline: none; }
 .bxhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .bxscore { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 1.05rem; }
-.bxscore > span[style] { padding: 4px 10px; border-radius: 8px; font-weight: 600; }
+.bxtag { display: inline-flex; align-items: stretch; border-radius: 8px; overflow: hidden; font-weight: 600; }
+.bxtag:not(:has(.bxlogo)) { padding: 4px 10px; }
+.bxlogo { display: inline-flex; align-items: center; padding: 4px 8px; }
+.bxcode { display: inline-flex; align-items: center; padding: 4px 10px 4px 8px; }
 .bxscore b { font-size: 1.15em; margin-left: 4px; }
 .bxat { color: var(--muted); }
 .bxstatus { color: var(--muted); font-size: .85rem; margin-left: 4px; }
@@ -23,7 +26,7 @@ html.bxopen { overflow: hidden; }
 .bxtabs { display: flex; gap: 6px; padding: 10px 14px 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
 .bxtabs button { font: inherit; font-size: .95rem; padding: 8px 12px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .bxtabs button[aria-selected="true"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--accent); }
-.bxbody { overflow: auto; padding: 6px 14px 10px; }
+.bxbody { overflow: auto; padding: 0 14px 10px; }
 .bxboth { display: grid; grid-template-columns: 1fr; gap: 10px; }
 .bxteam + .bxteam { border-top: 2px solid var(--line); padding-top: 6px; }
 table.bx { width: 100%; border-collapse: collapse; margin: 10px 0 4px; font-variant-numeric: tabular-nums; font-size: .92rem; }
@@ -54,3 +57,6 @@ p.bxnotes { padding-left: 0; }
 table.bx thead th { color: var(--accent-ink); }
 .bxtabs .short { display: none; }
 @media (max-width: 600px) { .bxtabs .full { display: none; } .bxtabs .short { display: inline; } }
+/* header, tabs and footnote keep their size; only the tables scroll */
+.bxhead, .bxtabs, .bxfoot { flex: none; }
+.bxbody { flex: 1 1 auto; min-height: 0; }
