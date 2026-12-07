@@ -42,7 +42,7 @@
       '<p class="note">Standings carry over between seasons: each home-versus-away matchup keeps its most recent result. Streak and last 10 count every regular-season game played.' +
       (r[3] ? " Elo is a lifetime rating that never resets: every team started at 1500, and every game, playoffs included, moves the winner up and the loser down by up to 20 points, more for beating a stronger team. The arrow is the change over the team’s last 7 games." : "") + "</p>" +
       "<h2>Results by match day</h2>" + DayCards.render(r[2], r[4]) +
-      '<p class="note">Away team on the left, home team on the right. The winner is in bold on a tint of its own colour; – means the game has not finished yet. Press 📹 to watch a game again: final score, line score and every play. Hide tucks a day away on this device.</p>';
+      '<p class="note">Away team on the left, home team on the right. The winner is in bold on a tint of its own colour; – means the game has not finished yet. Press 🎥 to watch a game again: final score, line score and every play. Hide tucks a day away on this device.</p>';
   }
   window.addEventListener("prefs", function () { if (loaded) show(loaded); });
 

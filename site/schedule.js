@@ -117,7 +117,7 @@
       logAsked = true;
       get("game-log.json").then(function (l) { log = l; }).catch(function () { log = null; }).then(function () { if (mode === "grid") draw(); });
     }
-    return DayCards.render(data, log) + '<p class="note">Away team on the left, home team on the right. The winner is in bold on a tint of its own colour; – means the game has not finished yet. Press 📹 to watch a game again. Hide tucks a day away on this device.</p>';
+    return DayCards.render(data, log) + '<p class="note">Away team on the left, home team on the right. The winner is in bold on a tint of its own colour; – means the game has not finished yet. Press 🎥 to watch a game again. Hide tucks a day away on this device.</p>';
   }
 
   function draw() {
