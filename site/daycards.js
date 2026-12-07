@@ -1,4 +1,4 @@
-// Results by match day, Liquipedia style: one card per match day, a band per start time, a row per game with the 📹 replay
+// Results by match day, Liquipedia style: one card per match day, a band per start time, a row per game with the 🎥 replay
 // button. Used on Standings and on the Schedule page's Season grid tab. Needs branding.js (window.Brand).
 (function () {
   "use strict";
@@ -44,7 +44,7 @@
       (home ? sc + em + tri : tri + em + sc) + "</span>";
   }
 
-  // One card per match day: a subheader for each start time, then a row per game with the 📹 button to replay it.
+  // One card per match day: a subheader for each start time, then a row per game with the 🎥 button to replay it.
   function cards(sched, log) {
     var res = {}, byDate = {};
     if (log) {
@@ -73,7 +73,7 @@
         var played = r && r.as !== "" && r.as !== undefined && r.as !== null;
         var as = played ? +r.as : null, hs = played ? +r.hs : null;
         var mid = played
-          ? '<a class="cam" href="game.html#d=' + encodeURIComponent(d.date) + "&s=" + g.sec + "&a=" + encodeURIComponent(g.away) + "&h=" + encodeURIComponent(g.home) + '" title="' + esc("Watch " + name(g.away) + " at " + name(g.home) + ": " + as + "–" + hs) + '" aria-label="' + esc("Replay " + name(g.away) + " at " + name(g.home)) + '">📹</a>'
+          ? '<a class="cam" href="game.html#d=' + encodeURIComponent(d.date) + "&s=" + g.sec + "&a=" + encodeURIComponent(g.away) + "&h=" + encodeURIComponent(g.home) + '" title="' + esc("Watch " + name(g.away) + " at " + name(g.home) + ": " + as + "–" + hs) + '" aria-label="' + esc("Replay " + name(g.away) + " at " + name(g.home)) + '">🎥</a>'
           : '<span class="cam none" title="Not played yet">·</span>';
         body += '<div class="match">' + side(g.away, as, played && as > hs, false) + mid + side(g.home, hs, played && hs > as, true) + "</div>";
       });
