@@ -39,6 +39,8 @@ export const CONFIG = {
 
   /** The team rosters page shows star ratings and batting orders once every game of this match day of season 1 has been shown (4 = the first Thursday). */
   rosterUnlockMatchDays: 4,
+  /** Seconds after midnight (Eastern) of a regular-season match day when the end-of-day standings go to Discord: 4:20 PM. Games still going then are left out. */
+  dayStandingsSec: 16 * 3600 + 20 * 60,
 
   // League and schedule
   /** Hour (Eastern) a game starts when no schedule is given (single games, traces). The league sets its own hours. */

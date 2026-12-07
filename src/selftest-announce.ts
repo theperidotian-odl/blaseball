@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   FIELDS, LIMITS, addPending, emojiLineScore, fieldsOf, announce, chunkEmbeds, gameLink, loadAnnounce, loadTemplate, payloadOf, recorder, renderGame,
-  saveAnnounce, templateProblems, webhookSender, type Announcement, type Embed, type Send, type Template,
+  saveAnnounce, templateProblems, renderDay, addPendingDays, type DayAnnouncement, webhookSender, type Announcement, type Embed, type Send, type Template,
 } from "./announce.js";
 import { instantOf } from "./clock.js";
 import { makeSampleLeague } from "./data/sample.js";
@@ -275,6 +275,36 @@ await test("jersey numbers show as #13 Name in hitter and starter lines, and are
   delete a.hitters[0]!.number;
   const plain = renderGame(a, TEMPLATE).description;
   assert.ok(!plain.includes("#13") && plain.includes(a.hitters[0]!.name) && !plain.includes("#undefined"));
+});
+
+await test("end-of-day standings: every team, movement, record, the day, Elo, the playoff line; posted after the games", async () => {
+  const names = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliet"];
+  const teams = names.map((n, i) => ({ id: n.slice(0, 3).toUpperCase(), name: n, rankBefore: [3, 1, 2, 4, 5, 6, 7, 10, 8, 9][i]!, rankAfter: i + 1, w: 10 - i, l: i, dayW: 3, dayL: 2, eloBefore: 1500, eloAfter: 1500 + 10 - 2 * i }));
+  const d: DayAnnouncement = { id: "day|2026-12-08", endMs: 1000, season: 1, seasonDay: 2, date: "2026-12-08", cut: 8, teams };
+  const e = renderDay(d, { ...TEMPLATE, emoji: { ALP: "🅰️" } });
+  const lines = e.description.split("\n");
+  assert.equal(e.title, "📊 Standings after Day 2 (Season 1)");
+  assert.equal(lines[0], "⬆️2 **1.** 🅰️ Alpha **10-0** (3-2 today) · Elo 1510 (+10)");
+  assert.equal(lines[1], "⬇️1 **2.** Bravo **9-1** (3-2 today) · Elo 1508 (+8)");
+  assert.equal(lines[3], "➖ **4.** Delta **7-3** (3-2 today) · Elo 1504 (+4)");
+  assert.equal(lines[8], "━━━━━ 🎟️ Playoff line ━━━━━");
+  assert.ok(lines[5]!.includes("Elo 1500 (±0)") && lines[6]!.includes("(−2)"));
+  assert.ok(e.description.includes("🎟️ Into the top 8: Hotel") && e.description.includes("🚪 Out of the top 8: India"));
+  assert.ok(e.url.endsWith("/standings.html"));
+  const first = renderDay({ ...d, teams: teams.map(({ rankBefore: _r, ...x }) => x) }, TEMPLATE);
+  assert.ok(first.description.startsWith("**1.** Alpha") && !first.description.includes("top 8:"), "no movement on day 1");
+
+  // Posted after the games that are due, once.
+  const file = newFile();
+  saveAnnounce(file, addPendingDays(addPending(loadAnnounce(file), day.items.slice(0, 2)), [d]));
+  const sent: string[] = [];
+  const now = Math.max(...day.items.slice(0, 2).map((a) => a.endMs), 1000);
+  let r = await announce(base(file, now, { send: okSend(sent) }));
+  assert.deepStrictEqual(r.posted, [...day.items.slice(0, 2).map((a) => a.id), "day|2026-12-08"]);
+  assert.ok(sent[2]!.includes("Standings after Day 2"));
+  r = await announce(base(file, now, { send: okSend(sent) }));
+  assert.equal(r.posted.length, 0);
+  assert.equal(loadAnnounce(file).pendingDays, undefined);
 });
 
 console.log(`\n${passed} announce tests passed`);

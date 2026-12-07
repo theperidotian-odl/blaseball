@@ -183,7 +183,20 @@ export interface AnnounceFile {
   pending: Announcement[];
   /** Awards ceremonies waiting to be posted (one per season, after the Final). Posted after the games. */
   pendingAwards?: AwardsAnnouncement[];
+  /** End-of-match-day standings posts waiting to be posted. Posted after the day's games. */
+  pendingDays?: DayAnnouncement[];
+  /** The standings when the match day in progress began (one day at a time). */
+  dayStart?: DayStart;
 }
+
+/** A team's place in the standings, kept at the start of a match day so the day's movement can be told once it is over. */
+export interface DayStartRow { id: string; seed: number; w: number; l: number }
+export interface DayStart { date: string; rows: DayStartRow[] }
+
+/** One team's line in the end-of-match-day standings post. `rankBefore` is absent on a season's first day (no table yet). */
+export interface DayTeamLine { id: string; name: string; rankBefore?: number; rankAfter: number; w: number; l: number; dayW: number; dayL: number; eloBefore: number; eloAfter: number }
+/** The standings at the day's standings time (4:20 PM Eastern, the commissioner's choice), posted then. Games still going are left out. Id "day|<date>". */
+export interface DayAnnouncement { id: string; endMs: number; season: number; seasonDay: number; date: string; cut: number; teams: DayTeamLine[] }
 
 /** One season's awards ceremony. Its id ("awards|s<season>") sits in `posted` once Discord has accepted it. */
 export interface AwardsAnnouncement { id: string; endMs: number; season: number; awards: SeasonAwards }
@@ -193,7 +206,8 @@ export const ANNOUNCE_FILE = "announce.json";
 export function loadAnnounce(path: string): AnnounceFile {
   if (!existsSync(path)) return { v: 1, posted: {}, pending: [] };
   const f = JSON.parse(readFileSync(path, "utf8")) as AnnounceFile;
-  return { v: 1, posted: f.posted ?? {}, pending: f.pending ?? [], ...(f.pendingAwards?.length ? { pendingAwards: f.pendingAwards } : {}) };
+  return { v: 1, posted: f.posted ?? {}, pending: f.pending ?? [], ...(f.pendingAwards?.length ? { pendingAwards: f.pendingAwards } : {}),
+    ...(f.pendingDays?.length ? { pendingDays: f.pendingDays } : {}), ...(f.dayStart ? { dayStart: f.dayStart } : {}) };
 }
 
 export function saveAnnounce(path: string, f: AnnounceFile): void {
@@ -215,6 +229,81 @@ export function addPendingAwards(f: AnnounceFile, seasons: { season: number; awa
   const have = new Set([...Object.keys(f.posted), ...(f.pendingAwards ?? []).map((p) => p.id)]);
   const add = seasons.filter((s) => s.awards && !have.has(`awards|s${s.season}`)).map((s): AwardsAnnouncement => ({ id: `awards|s${s.season}`, endMs, season: s.season, awards: s.awards! }));
   return add.length ? { ...f, pendingAwards: [...(f.pendingAwards ?? []), ...add].sort((a, b) => a.season - b.season) } : f;
+}
+
+/** Adds end-of-day standings posts that are neither waiting nor posted. */
+export function addPendingDays(f: AnnounceFile, days: DayAnnouncement[]): AnnounceFile {
+  const have = new Set([...Object.keys(f.posted), ...(f.pendingDays ?? []).map((p) => p.id)]);
+  const add = days.filter((d) => !have.has(d.id));
+  return add.length ? { ...f, pendingDays: [...(f.pendingDays ?? []), ...add].sort((a, b) => a.endMs - b.endMs) } : f;
+}
+
+/** Elo before and after a team's games of one day, from the ratings' game list (keys start with "<date>/"). */
+export interface EloGame { key: string; away: string; home: string; awayPre: number; homePre: number; awayPost: number; homePost: number }
+
+/**
+ * The end-of-day post for a finished regular-season day. `start` is the table when the day began (absent on a season's first
+ * day, when there is no table yet), `end` the table after its last game, `elo` every rated game (only this day's are used).
+ */
+export function dayAnnouncement(buf: DayBuffer, teams: Team[], start: DayStartRow[] | undefined, end: StandingRow[], elo: EloGame[], cutoffMs: number, cut = CONFIG.playoffs.teams): DayAnnouncement {
+  const name = new Map(teams.map((t) => [t.id, t.name]));
+  const day = new Map<string, { w: number; l: number }>();
+  const ended = buf.games.filter((g) => instantOf(g.date, g.endSec) <= cutoffMs); // a game still going at the cutoff is left out
+  const keys = new Set(ended.map((g) => `${buf.date}/${g.startSec}-${g.awayId}-${g.homeId}`));
+  for (const g of ended) {
+    if (g.homeScore === g.awayScore) continue;
+    const win = g.homeScore > g.awayScore ? g.homeId : g.awayId, lose = win === g.homeId ? g.awayId : g.homeId;
+    day.set(win, { w: (day.get(win)?.w ?? 0) + 1, l: day.get(win)?.l ?? 0 });
+    day.set(lose, { w: day.get(lose)?.w ?? 0, l: (day.get(lose)?.l ?? 0) + 1 });
+  }
+  const first = new Map<string, number>(), last = new Map<string, number>();
+  for (const e of elo) {
+    if (!keys.has(e.key)) continue;
+    if (!first.has(e.away)) first.set(e.away, e.awayPre);
+    if (!first.has(e.home)) first.set(e.home, e.homePre);
+    last.set(e.away, e.awayPost); last.set(e.home, e.homePost);
+  }
+  const before = new Map((start ?? []).map((r) => [r.id, r]));
+  const lines = [...end].sort((a, b) => a.seed - b.seed).map((r): DayTeamLine => ({
+    id: r.teamId, name: name.get(r.teamId) ?? r.teamId,
+    ...(start && before.has(r.teamId) ? { rankBefore: before.get(r.teamId)!.seed } : {}),
+    rankAfter: r.seed, w: r.w, l: r.l, dayW: day.get(r.teamId)?.w ?? 0, dayL: day.get(r.teamId)?.l ?? 0,
+    eloBefore: Math.round(first.get(r.teamId) ?? last.get(r.teamId) ?? 1500), eloAfter: Math.round(last.get(r.teamId) ?? first.get(r.teamId) ?? 1500),
+  }));
+  return { id: `day|${buf.date}`, endMs: cutoffMs, season: buf.season, seasonDay: buf.seasonDay, date: buf.date, cut, teams: lines };
+}
+
+/** The standings page on the site. */
+export function standingsLink(siteUrl: string): string {
+  return `${siteUrl.replace(/\/+$/, "")}/standings.html`;
+}
+
+/** One embed: every team in standings order, how far it moved over the day, its record, the day's games and its Elo. */
+export function renderDay(d: DayAnnouncement, t: Template): Embed {
+  const emoji = t.emoji ?? {};
+  const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");
+  const move = (x: DayTeamLine): string => {
+    if (x.rankBefore === undefined) return "";
+    const n = x.rankBefore - x.rankAfter;
+    return n > 0 ? `⬆️${n} ` : n < 0 ? `⬇️${-n} ` : "➖ ";
+  };
+  const lines: string[] = [];
+  for (const x of d.teams) {
+    const e = emoji[x.id] ? `${emoji[x.id]} ` : "";
+    lines.push(`${move(x)}**${x.rankAfter}.** ${e}${x.name} **${x.w}-${x.l}** (${x.dayW}-${x.dayL} today) · Elo ${x.eloAfter} (${signed(x.eloAfter - x.eloBefore)})`);
+    if (x.rankAfter === d.cut && d.teams.length > d.cut) lines.push("━━━━━ 🎟️ Playoff line ━━━━━");
+  }
+  const named = (x: DayTeamLine): string => `${emoji[x.id] ? `${emoji[x.id]} ` : ""}${x.name}`;
+  const into = d.teams.filter((x) => x.rankBefore !== undefined && x.rankBefore > d.cut && x.rankAfter <= d.cut);
+  const out = d.teams.filter((x) => x.rankBefore !== undefined && x.rankBefore <= d.cut && x.rankAfter > d.cut);
+  if (into.length || out.length) lines.push("");
+  if (into.length) lines.push(`🎟️ Into the top ${d.cut}: ${into.map(named).join(", ")}`);
+  if (out.length) lines.push(`🚪 Out of the top ${d.cut}: ${out.map(named).join(", ")}`);
+  return {
+    title: clip(`📊 Standings after Day ${d.seasonDay} (Season ${d.season})`, LIMITS.title),
+    description: clip(lines.join("\n"), LIMITS.description),
+    url: standingsLink(t.siteUrl),
+  };
 }
 
 const byEnd = (a: Announcement, b: Announcement): number => a.endMs - b.endMs || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -510,7 +599,8 @@ export async function announce(o: AnnounceOptions): Promise<AnnounceReport> {
     // Everything revealed so far counts as posted, and nothing is sent.
     for (const a of f.pending) { f.posted[a.id] = new Date(o.now).toISOString(); report.baselined++; }
     for (const a of f.pendingAwards ?? []) { f.posted[a.id] = new Date(o.now).toISOString(); report.baselined++; }
-    f = { v: 1, posted: f.posted, pending: [] };
+    for (const a of f.pendingDays ?? []) { f.posted[a.id] = new Date(o.now).toISOString(); report.baselined++; }
+    f = { v: 1, posted: f.posted, pending: [], ...(f.dayStart ? { dayStart: f.dayStart } : {}) };
     if (!o.dryRun) saveAnnounce(o.file, f);
     log(`Baseline: ${report.baselined} game(s) marked as posted; nothing was sent.`);
     return report;
@@ -520,7 +610,8 @@ export async function announce(o: AnnounceOptions): Promise<AnnounceReport> {
   const due = f.pending.filter((a) => a.endMs <= o.now && !f.posted[a.id]).sort(byEnd);
   report.skipped = f.pending.length - due.length;
   const dueAwards = (f.pendingAwards ?? []).filter((a) => a.endMs <= o.now && !f.posted[a.id]);
-  if (!due.length && !dueAwards.length) { log("Nothing to announce."); return report; }
+  const dueDays = (f.pendingDays ?? []).filter((a) => a.endMs <= o.now && !f.posted[a.id]);
+  if (!due.length && !dueAwards.length && !dueDays.length) { log("Nothing to announce."); return report; }
 
   // One message per game, so each result is its own Discord post (the commissioner's choice), oldest first.
   const chunks = due.map((a) => [renderGame(a, o.template)]);
@@ -554,6 +645,39 @@ export async function announce(o: AnnounceOptions): Promise<AnnounceReport> {
     } else {
       for (const a of items) report.failed.push(a.id);
       log(`Could not post ${items.length} game(s) (HTTP status ${status}); they stay unposted and the next run tries again.`);
+    }
+    await sleep(o.pauseMs ?? 500);
+  }
+
+  // The end-of-day standings come after the day's games (each day's last game ends before its standings are due).
+  for (const a of dueDays) {
+    const body = JSON.stringify(payloadOf([renderDay(a, o.template)]));
+    report.payloads.push(JSON.parse(body));
+    if (o.dryRun) continue;
+    if (stopped) { report.failed.push(a.id); continue; }
+    if (!o.send) throw new Error("No way to send (the webhook is not set)");
+    let ok = false, status = 0;
+    for (let attempt = 0; attempt <= (o.maxRetries ?? 3); attempt++) {
+      const r = await o.send(body);
+      status = r.status;
+      if (r.status >= 200 && r.status < 300) { ok = true; break; }
+      if (r.status === 401 || r.status === 403 || r.status === 404) { stopped = true; break; }
+      if (r.status !== 429) break;
+      let wait = 1;
+      try { const j = JSON.parse(r.text) as { retry_after?: number }; if (typeof j.retry_after === "number") wait = j.retry_after; } catch { /* default wait */ }
+      await sleep(Math.min(30, Math.max(0.1, wait)) * 1000);
+    }
+    if (ok) {
+      f.posted[a.id] = new Date(o.now).toISOString();
+      report.posted.push(a.id);
+      const left = (f.pendingDays ?? []).filter((p) => !f.posted[p.id]);
+      const { pendingDays: _drop, ...rest } = f;
+      f = left.length ? { ...rest, pendingDays: left } : rest;
+      saveAnnounce(o.file, f);
+      log(`Posted the standings after ${a.date}.`);
+    } else {
+      report.failed.push(a.id);
+      log(`Could not post the standings after ${a.date} (HTTP status ${status}); the next run tries again.`);
     }
     await sleep(o.pauseMs ?? 500);
   }

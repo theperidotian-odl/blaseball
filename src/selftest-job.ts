@@ -436,6 +436,47 @@ test("job: a team renamed mid-match-day (MIA to FLA) carries on exactly as if it
   a.cleanup(); b.cleanup();
 });
 
+test("job: the end-of-day standings post is made at 4:20 PM from the games over by then, against the table the day began with", async () => {
+  const t = tmp();
+  const sheets = makeSheets(sampleTeams("ds"), "2026-12-07");
+  const run = (d: string, h: string) => runJob({ sheets, dataDir: t.dir, siteDataDir: t.site, now: at(d, h) });
+  const ann = () => JSON.parse(readFileSync(join(t.dir, "announce.json"), "utf8")) as { pendingDays?: { id: string; seasonDay: number; endMs: number; teams: { id: string; rankBefore?: number; rankAfter: number; w: number; l: number; dayW: number; dayL: number; eloBefore: number; eloAfter: number }[] }[]; dayStart?: { date: string }; posted: Record<string, string> };
+  await run("2026-12-07", "06:05");
+  assert.equal(ann().dayStart?.date, "2026-12-07", "the table at the start of the day is kept");
+  await run("2026-12-07", "12:00");
+  assert.equal(ann().pendingDays, undefined, "nothing before 4:20");
+  await run("2026-12-07", "18:00"); // first run after 4:20 (any later game would be left out)
+  let days = ann().pendingDays!;
+  assert.equal(days.length, 1);
+  const d1 = days[0]!;
+  assert.equal(d1.id, "day|2026-12-07");
+  assert.equal(d1.endMs, at("2026-12-07", "16:20").getTime());
+  assert.equal(d1.teams.length, 20);
+  assert.ok(d1.teams.every((x) => x.rankBefore === undefined), "no movement on the season's first day");
+  assert.deepStrictEqual(d1.teams.map((x) => x.rankAfter), Array.from({ length: 20 }, (_, i) => i + 1));
+  const games = d1.teams.reduce((n, x) => n + x.dayW + x.dayL, 0) / 2;
+  assert.ok(games >= 40 && games <= 50, `${games} games by 4:20`);
+  assert.ok(d1.teams.every((x) => x.dayW + x.dayL <= 5));
+  assert.ok(d1.teams.every((x) => x.w === x.dayW && x.l === x.dayL));
+  assert.ok(d1.teams.some((x) => x.eloAfter !== 1500) && d1.teams.every((x) => x.eloBefore === 1500));
+  assert.equal(ann().dayStart, undefined, "cleared once the day's post is made");
+  await run("2026-12-07", "20:00");
+  assert.equal(ann().pendingDays!.length, 1, "made once");
+
+  // Day 2 is missed entirely; the next morning's run makes its post too, with movement against the end of day 1.
+  await run("2026-12-09", "06:05");
+  days = ann().pendingDays!;
+  assert.equal(days.length, 2);
+  const d2 = days[1]!;
+  assert.equal(d2.seasonDay, 2);
+  assert.ok(d2.teams.every((x) => typeof x.rankBefore === "number"));
+  for (const x of d2.teams) {
+    assert.equal(x.w + x.l, d1.teams.find((y) => y.id === x.id)!.w + d1.teams.find((y) => y.id === x.id)!.l + x.dayW + x.dayL, x.id);
+    assert.equal(x.eloBefore, d1.teams.find((y) => y.id === x.id)!.eloAfter, "Elo carries on from the last day " + x.id);
+  }
+  t.cleanup();
+});
+
 test("job: a mistake in the sheet stops the run, says where, and the next good run catches up", async () => {
   const t = tmp();
   const sheets = makeSheets(sampleTeams("j3"), "2026-12-07");

@@ -13,7 +13,7 @@
 // ever receives games that have ended. If a run stops half way, the next one carries on from the same saved day.
 
 import { randomBytes } from "node:crypto";
-import { ANNOUNCE_FILE, addPending, addPendingAwards, loadAnnounce, recorder, saveAnnounce, type Announcement } from "./announce.js";
+import { ANNOUNCE_FILE, addPending, addPendingAwards, addPendingDays, dayAnnouncement, loadAnnounce, recorder, saveAnnounce, type Announcement, type DayAnnouncement, type DayStartRow } from "./announce.js";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { instantOf, simNow } from "./clock.js";
@@ -24,7 +24,8 @@ import { buildTables } from "./export.js";
 import { buildRosterPage } from "./rosterpage.js";
 import { computeElo, eloSite, gameKey, idsOf, type PlaysInput } from "./elo.js";
 import { buildLiveDay, encodeLive, PLAYS_DIR, playsPath, type LiveGame } from "./live.js";
-import { League, type DayBuffer, type NextDay } from "./league.js";
+import { League, type DayBuffer, type NextDay, type StandingRow } from "./league.js";
+import { CONFIG } from "./config.js";
 import { buildDirectory, buildGrid, siteDataFiles, tableSource, type PublicData } from "./publicdata.js";
 import type { SheetsApi } from "./sheet/api.js";
 import { dayKey, PrivateStore } from "./sheet/private.js";
@@ -93,7 +94,7 @@ function writeAtomic(path: string, text: string): void {
 }
 
 /** The ratings from the game log and every saved play-by-play file, with the live page's games' pre-game ratings. */
-function buildElo(league: League, directory: ReturnType<typeof buildDirectory>, dataDir: string, liveBuf?: DayBuffer) {
+function buildElo(league: League, directory: ReturnType<typeof buildDirectory>, dataDir: string) {
   const plays: PlaysInput[] = [];
   const root = join(dataDir, PLAYS_DIR);
   if (existsSync(root)) {
@@ -107,7 +108,10 @@ function buildElo(league: League, directory: ReturnType<typeof buildDirectory>, 
       }
     }
   }
-  const res = computeElo(directory.teams.map((t) => t.id), league.book.games, plays);
+  return computeElo(directory.teams.map((t) => t.id), league.book.games, plays);
+}
+
+function eloSiteOf(res: ReturnType<typeof computeElo>, liveBuf?: DayBuffer) {
   const live = (liveBuf?.games ?? []).map((g) => ({ k: g.key, away: g.awayId, home: g.homeId, key: gameKey(liveBuf!.date, g.startSec, g.awayId, g.homeId) }));
   return eloSite(res, live);
 }
@@ -193,6 +197,11 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
     };
 
     const announcements: Announcement[] = []; // games revealed this run, for the Discord posts
+    const annFileEarly = loadAnnounce(join(opts.dataDir, ANNOUNCE_FILE));
+    const dayStarts = new Map<string, DayStartRow[]>(); // regular days begun this run: the table before their first game
+    const dayEnds = new Map<string, StandingRow[]>(); // regular days that reached their standings time this run: the table then
+    const standingsAt = (date: string): number => instantOf(date, CONFIG.dayStandingsSec);
+    const startRows = (rows: StandingRow[]): DayStartRow[] => rows.map((r) => ({ id: r.teamId, seed: r.seed, w: r.w, l: r.l }));
     let liveBuf: DayBuffer | undefined; // the match day the live view shows
     const seen: DayBuffer[] = []; // every match day handled this run, for the saved play-by-play
     for (let i = 0; i < MAX_DAYS_PER_RUN; i++) {
@@ -238,15 +247,27 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
         }
       }
       lastDay = `${buf.date}, season ${buf.season} ${buf.kind === "playoff" ? "playoffs" : `day ${buf.seasonDay}`}`;
-      report.revealed += league.reveal(buf, nowMs, recorder(teams, buf, announcements)).length;
+      const onGame = recorder(teams, buf, announcements);
+      if (buf.kind === "regular") {
+        if (!league.open) dayStarts.set(buf.date, startRows(league.standings())); // nothing of this day is revealed yet
+        // The end-of-day standings: the table at the standings time, before any later game goes in.
+        const cutoff = standingsAt(buf.date), id = `day|${buf.date}`;
+        if (nowMs >= cutoff && !annFileEarly.posted[id] && !(annFileEarly.pendingDays ?? []).some((d) => d.id === id)) {
+          report.revealed += league.reveal(buf, cutoff, onGame).length;
+          dayEnds.set(buf.date, league.standings());
+        }
+      }
+      report.revealed += league.reveal(buf, nowMs, onGame).length;
       liveBuf = buf;
       seen.push(buf);
       if (league.open) break; // some of the day's games have not ended yet
     }
 
     // 4. Publish.
+    let eloCache: ReturnType<typeof computeElo> | undefined;
     const directory = buildDirectory(league, prior?.directory);
     const data: PublicData = { version: 1, league: league.toPublicState(), directory };
+    const eloRes = (): ReturnType<typeof computeElo> => (eloCache ??= buildElo(league!, directory, opts.dataDir));
     const text = JSON.stringify(data);
     if (text !== priorText) {
       writeAtomic(stateFile, text);
@@ -271,8 +292,22 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
       // A season whose Final has just been revealed has its awards ceremony queued the same way.
       const file = join(opts.dataDir, ANNOUNCE_FILE);
       const before = loadAnnounce(file);
-      const after = addPendingAwards(addPending(before, announcements), league.book.seasons, nowMs);
-      if (announcements.length || after !== before && JSON.stringify(after) !== JSON.stringify(before)) {
+      let after = addPendingAwards(addPending(before, announcements), league.book.seasons, nowMs);
+      // The standings post of each regular day that reached its standings time this run, against the table when the day began.
+      const days: DayAnnouncement[] = [];
+      for (const buf of seen) {
+        const end = dayEnds.get(buf.date);
+        if (!end) continue;
+        const start = dayStarts.get(buf.date) ?? (before.dayStart?.date === buf.date ? before.dayStart.rows : undefined)
+          ?? (buf.seasonDay > 1 ? startRows(league.standingsBeforeDay(buf.day)) : undefined);
+        days.push(dayAnnouncement(buf, teams, buf.seasonDay > 1 ? start : undefined, end, eloRes().games, standingsAt(buf.date)));
+      }
+      after = addPendingDays(after, days);
+      // The table when the day in progress began, kept until its standings post is made.
+      const open = [...seen].reverse().find((b) => b.kind === "regular" && !dayEnds.has(b.date) && dayStarts.has(b.date));
+      if (open) after = { ...after, dayStart: { date: open.date, rows: dayStarts.get(open.date)! } };
+      else if (after.dayStart && (days.some((d) => d.date === after.dayStart!.date))) { const { dayStart: _d, ...rest } = after; after = rest; }
+      if (announcements.length || JSON.stringify(after) !== JSON.stringify(before)) {
         saveAnnounce(file, after);
         report.changed = true;
       }
@@ -282,7 +317,7 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
       for (const f of siteDataFiles(tables, league, opts.now)) writeAtomic(join(opts.siteDataDir, f.path), f.content);
       writeAtomic(join(opts.siteDataDir, ROSTER_FILE), JSON.stringify(buildRosterPage(teams, league.book, tables, league.schedule())));
       writeAtomic(join(opts.siteDataDir, GRID_FILE), JSON.stringify(buildGrid(league)));
-      writeAtomic(join(opts.siteDataDir, ELO_FILE), JSON.stringify(buildElo(league, directory, opts.dataDir, liveBuf && (liveBuf.date === today || league.open) ? liveBuf : undefined)));
+      writeAtomic(join(opts.siteDataDir, ELO_FILE), JSON.stringify(eloSiteOf(eloRes(), liveBuf && (liveBuf.date === today || league.open) ? liveBuf : undefined)));
     }
     if (opts.siteDataDir) {
       const days = league.schedule();

@@ -377,6 +377,13 @@ export class League {
     return buildStandings(this.ids, [...this.ledger.values()], this.lastMeetingWinner, rng);
   }
 
+  /** The table as it stood before match day `day` (league day number): only stored results from earlier days. A stand-in for
+   *  the table kept at the start of a day, when that was not kept. */
+  standingsBeforeDay(day: number): StandingRow[] {
+    const rng = makeRng(`${this.seed}|season${this.season}|tiebreak|${this.gameSeq}`);
+    return buildStandings(this.ids, [...this.ledger.values()].filter((e) => e.day < day), this.lastMeetingWinner, rng);
+  }
+
   // ---- The calendar: simulate a day, then reveal it ----
 
   /** The day that follows the last one finished, or throws if its start date is not allowed. */
