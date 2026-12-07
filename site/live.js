@@ -177,18 +177,21 @@
       html('<p class="muted">No games are scheduled to watch right now. Games appear here on match days, starting at the first pitch.</p>');
       return;
     }
-    var live = [], next = Infinity;
+    // The latest round to start stays up, finished games marked Final, until the next round starts. A game from an
+    // earlier round that is still being played stays too.
+    var live = [], next = Infinity, round = -Infinity;
+    day.games.forEach(function (g) { if (g.s <= now) round = Math.max(round, g.s); else next = Math.min(next, g.s); });
     day.games.forEach(function (g, i) {
       var st = stateAt(g, now);
-      if (st.started && !st.final) live.push({ g: g, i: i, f: B.isFollowed(g.away.id, g.home.id) });
-      else if (!st.started) next = Math.min(next, g.s);
+      if (st.started && (g.s === round || !st.final)) live.push({ g: g, i: i, f: B.isFollowed(g.away.id, g.home.id), done: st.final });
     });
-    live.sort(function (a, b) { return (b.f - a.f) || (a.i - b.i); });
+    live.sort(function (a, b) { return (a.done - b.done) || (b.f - a.f) || (a.i - b.i); });
+    var playing = live.filter(function (x) { return !x.done; }).length;
     var h;
     if (!live.length) {
       h = '<p class="muted">No games are being played right now. ' + (next < Infinity ? "The next game starts at " + esc(etTime(next)) + "." : "Today's games are over.") + "</p>";
     } else {
-      h = '<p class="count">' + (day.kind === "playoff" ? "Playoffs, " : "") + "season " + day.season + ", " + esc(day.date) + " · " + live.length + (live.length === 1 ? " game" : " games") + " live</p>" +
+      h = '<p class="count">' + (day.kind === "playoff" ? "Playoffs, " : "") + "season " + day.season + ", " + esc(day.date) + " · " + playing + (playing === 1 ? " game" : " games") + " live" + (live.length > playing ? ", " + (live.length - playing) + " final" : "") + (next < Infinity ? " · next round " + esc(etTime(next)) : "") + "</p>" +
         live.map(function (x) { return watch(x.g, now); }).join("");
     }
     html(h);
