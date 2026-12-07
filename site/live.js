@@ -174,7 +174,7 @@
     }
     if (st.final) lines.push({ k: "final", t: "Game over. " + g.away.n + " " + st.away + ", " + g.home.n + " " + st.home + "." });
     if (!st.started) lines.push({ k: "final", t: "The game starts at " + etTime(g.s) + "." });
-    h += '<div class="plays"><ul class="feed">' + lines.reverse().map(function (l) { return '<li class="' + l.k + '"' + (l.c ? ' style="--rc:' + esc(l.c) + '"' : "") + ">" + esc(l.t) + "</li>"; }).join("") + "</ul></div></section>";
+    h += '<div class="plays"><ul class="feed">' + lines.reverse().map(function (l) { return '<li class="' + l.k + '"' + (l.c ? ' style="--rc:' + esc(l.c) + ";--rci:" + esc(B.textOn(l.c)) + '"' : "") + ">" + esc(l.t) + "</li>"; }).join("") + "</ul></div></section>";
     return h;
   }
 
