@@ -113,10 +113,12 @@
     return '<span class="lamps">' + h + "</span>";
   }
 
-  function diamond(bs) {
+  // Occupied bases take the batting team's primary colour (`color`). The view box leaves room around the outer bases so their
+  // corners and outlines are never cut off.
+  function diamond(bs, color) {
     function base(x, y, on) { return '<rect class="base' + (on ? " on" : "") + '" x="' + (x - 9) + '" y="' + (y - 9) + '" width="18" height="18" transform="rotate(45 ' + x + " " + y + ')"/>'; }
     var n = bs.filter(function (v) { return v >= 0; }).length;
-    return '<svg class="diamond" viewBox="0 0 110 100" role="img" aria-label="Runners on base: ' + (n || "none") + '">' +
+    return '<svg class="diamond" viewBox="-4 -2 118 106"' + (color ? ' style="--runner:' + esc(color) + '"' : "") + ' role="img" aria-label="Runners on base: ' + (n || "none") + '">' +
       '<polygon class="field" points="55,8 102,52 55,92 8,52"/>' +
       base(98, 52, bs[0] >= 0) + base(55, 14, bs[1] >= 0) + base(12, 52, bs[2] >= 0) + base(55, 88, false) + "</svg>";
   }
@@ -135,7 +137,7 @@
       '<div class="inning' + (sx.live ? " tag-live" : "") + '">' + esc(sx.text) + "</div></div></div>";
     if (cur) {
       var c = countAt(cur.pc, cur.pt, st.tick);
-      h += '<div class="sit">' + diamond(cur.bs) +
+      h += '<div class="sit">' + diamond(cur.bs, batT && batT.primary) +
         '<div class="counts"><span>Balls</span>' + lamps(3, c.b) + "<span>Strikes</span>" + lamps(2, c.s) + "<span>Outs</span>" + lamps(2, cur.o, "out") + "</div>" +
         '<div class="matchup"><span class="lbl">🏏 Batting</span><b>' + emo(batId) + esc(pn(g, cur.h)) + '</b><span class="lbl">⚾ Pitching</span><b>' + emo(cur.b === 0 ? g.home.id : g.away.id) + esc(pn(g, cur.p)) + "</b></div></div>";
     }
@@ -162,7 +164,8 @@
       var half = halfName(e.i, e.b);
       if (half !== lastHalf) { lines.push({ k: "head", t: half }); lastHalf = half; }
       lines = lines.concat(pitchLines(e.pc, e.pt, st.tick, true));
-      lines.push({ k: e.sc > 0 ? "run" : "play", t: playText(g, e) + (e.sc > 0 ? " " + e.sc + (e.sc === 1 ? " run scores." : " runs score.") + " " + g.away.n + " " + e.sa + ", " + g.home.n + " " + e.sh + "." : "") });
+      var scorer = e.sc > 0 && B.byId(e.b === 0 ? g.away.id : g.home.id);
+      lines.push({ k: e.sc > 0 ? "run" : "play", c: scorer && scorer.primary, t: playText(g, e) + (e.sc > 0 ? " " + e.sc + (e.sc === 1 ? " run scores." : " runs score.") + " " + g.away.n + " " + e.sa + ", " + g.home.n + " " + e.sh + "." : "") });
     });
     if (cur) {
       var half2 = halfName(cur.i, cur.b);
@@ -171,7 +174,7 @@
     }
     if (st.final) lines.push({ k: "final", t: "Game over. " + g.away.n + " " + st.away + ", " + g.home.n + " " + st.home + "." });
     if (!st.started) lines.push({ k: "final", t: "The game starts at " + etTime(g.s) + "." });
-    h += '<div class="plays"><ul class="feed">' + lines.reverse().map(function (l) { return '<li class="' + l.k + '">' + esc(l.t) + "</li>"; }).join("") + "</ul></div></section>";
+    h += '<div class="plays"><ul class="feed">' + lines.reverse().map(function (l) { return '<li class="' + l.k + '"' + (l.c ? ' style="--rc:' + esc(l.c) + '"' : "") + ">" + esc(l.t) + "</li>"; }).join("") + "</ul></div></section>";
     return h;
   }
 

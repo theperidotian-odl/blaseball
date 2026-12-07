@@ -16,9 +16,9 @@
 .teamrow.bat { color: var(--accent); }
 .inning { font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
 .sit { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
-.diamond { width: 110px; height: 100px; flex: none; }
+.diamond { width: 118px; height: 106px; flex: none; overflow: visible; }
 .diamond .base { fill: var(--lamp-off); stroke: var(--ink); stroke-width: 1; }
-.diamond .base.on { fill: var(--lamp-on); }
+.diamond .base.on { fill: var(--runner, var(--lamp-on)); stroke-width: 2; }
 .diamond .field { fill: var(--field); }
 .counts { display: grid; grid-template-columns: auto auto; gap: 6px 10px; align-items: center; font-size: .85rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .lamps { display: inline-flex; gap: 6px; }
@@ -35,7 +35,7 @@
 .feed { list-style: none; margin: 0; padding: 0; max-height: 55vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .feed li { padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .feed li.head { background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; }
-.feed li.run { font-weight: 700; border-left: 4px solid var(--lamp-on); }
+.feed li.run { font-weight: 700; border-left: 6px solid var(--rc, var(--lamp-on)); background: color-mix(in srgb, var(--rc, var(--lamp-on)) 16%, var(--panel)); }
 .feed li.pitch { color: var(--muted); font-size: .9rem; padding: 5px 12px 5px 22px; }
 .feed li.final { font-weight: 700; text-align: center; }
 .gcard .row { padding: 4px 8px; border-radius: 8px; margin-bottom: 3px; }
@@ -50,7 +50,7 @@ html.cb .diamond .base { fill: transparent; stroke: var(--muted); stroke-width: 
 html.cb .diamond .base.on { fill: var(--ink); stroke: var(--ink); stroke-dasharray: none; }
 html.cb .teamrow.bat { outline-color: var(--ink); }
 html.cb .teamrow.bat > span:first-child::after { content: " ◀ batting"; font-size: .7em; font-weight: 600; }
-html.cb .feed li.run { border-left-color: var(--ink); }
+html.cb .feed li.run { border-left-color: var(--ink); background: var(--panel); }
 
 /* Every live game: the scoreboard, and the plays beside it on tablets and computers (below it on phones) */
 .game { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0 0 18px; padding: 12px; border-radius: 16px; background: var(--stripe); border: 1px solid var(--line); }
