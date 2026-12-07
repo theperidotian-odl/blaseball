@@ -195,9 +195,11 @@
   function watch(g, now) {
     var st = stateAt(g, now), sx = statusOf(g, st, now), cur = st.current, pre = preElo(g), up = upset(g, st);
     function tElo(k) { return pre ? '<span class="telo" title="Lifetime Elo before this game">' + pre[k] + "</span>" : ""; }
-    // While a game is on, the batting team's colour tints the card slightly, and 🏏 and ⚾ sit beside the team names.
+    // While a game is on, 🏏 and ⚾ sit beside the team names.
     var batId = cur ? (cur.b === 0 ? g.away.id : g.home.id) : "", batT = batId && B.byId(batId);
-    var tint = batT && batT.primary ? ' style="--tint:' + esc(batT.primary) + '"' : "";
+    // The card is tinted with the home team's colour (its ballpark), for the whole game.
+    var homeT = B.byId(g.home.id);
+    var tint = homeT && homeT.primary ? ' style="--tint:' + esc(homeT.primary) + '"' : "";
     // The team's emoji sits in a small box of its secondary colour, so it stands out on the primary-coloured bar.
     function named(id, n) {
       var t = B.byId(id), html = B.label(n);
