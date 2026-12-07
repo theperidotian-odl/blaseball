@@ -280,6 +280,7 @@
     var playing = live.filter(function (x) { return !x.done; }).length;
     if (focusK !== null && !live.some(function (x) { return x.g.k === focusK; })) focusK = null; // the next round has started
     view.classList.toggle("focusing", focusK !== null);
+    document.documentElement.classList.toggle("focusmode", focusK !== null);
     if (focusK !== null) live = live.filter(function (x) { return x.g.k === focusK; });
     var h;
     if (!live.length) {

@@ -101,11 +101,17 @@ html.cb .game.upset-card { box-shadow: 0 0 0 3px #000; }
 .focusbtn:hover { background: var(--hover); }
 .focusbtn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .focusbtn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-@media (min-width: 800px) {
-  #view.focusing .game { font-size: 1.18rem; padding: 18px; }
-  #view.focusing .game .diamond { width: 150px; height: 135px; }
-  #view.focusing .feed { max-height: 60vh; }
-}
+/* Focus view fills the screen like a second display: the whole page's type scales with the window, the card covers it. */
+html.focusmode { font-size: clamp(16px, 1.3vw, 30px); overflow: hidden; }
+#view.focusing::before { content: ""; position: fixed; inset: 0; z-index: 49; background: rgba(0, 0, 0, .6); }
+#view.focusing .game { position: fixed; inset: 2vh 2vw; z-index: 50; margin: 0; overflow: auto; padding: 1.2rem; font-size: 1.05rem;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .5); background-color: var(--stripe); }
+#view.focusing .game.tinted { background: color-mix(in srgb, var(--tint) 14%, var(--stripe)); }
+#view.focusing .focusbtn { position: fixed; top: calc(2vh + 10px); right: calc(2vw + 10px); width: 2.4rem; height: 2.4rem; font-size: 1.2rem; z-index: 51; }
+#view.focusing .diamond { width: clamp(118px, 17vw, 360px); height: auto; }
+#view.focusing .board { padding: 1.2rem; }
+@media (min-width: 800px) { #view.focusing .game { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } #view.focusing .teamrow { font-size: 2.1rem; } #view.focusing .linescore { font-size: 1.15rem; } }
+@media (max-width: 799px) { #view.focusing .game { inset: 0; border-radius: 0; } #view.focusing .focusbtn { top: 10px; right: 10px; } }
 
 /* Head to head beside the batter and pitcher */
 .h2h { flex: 1 1 220px; font-size: .95rem; padding: 8px 12px; border-left: 3px solid var(--line); }
