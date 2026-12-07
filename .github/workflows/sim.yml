@@ -1,15 +1,16 @@
 name: Daily sim
 
-# Every hour during the hours the games run, on match days (Monday to Thursday, Eastern time). GitHub's cron is in UTC and
+# Every 5 minutes during the hours the games run (the shortest interval GitHub allows), so finished games reach the site and
+# Discord soon after they end. Before: every hour, on match days (Monday to Thursday, Eastern time). GitHub's cron is in UTC and
 # the league clock is Eastern time with daylight saving, so the schedule covers both. The first run of a match day should be
 # at 5am Eastern, before the 6am games: that is 09:00 UTC in summer and 10:00 UTC in winter. So the schedule starts at 09:00
-# UTC, and the "gate" job below skips any scheduled run that comes before 5am on the New York clock (the 09:07 UTC run in
+# UTC, and the "gate" job below skips any scheduled run that comes before 5am on the New York clock (the 09:xx UTC runs in
 # winter). The last playoff game ends about 7pm Eastern (23:00 UTC in summer, 00:00 UTC in winter).
 # Runs on hours with nothing to do change nothing and finish in under a minute. The job itself decides what is due.
 on:
   schedule:
-    - cron: "7 9-23 * * 1-4"
-    - cron: "7 0-1 * * 2-5"
+    - cron: "2-57/5 9-23 * * 1-4"
+    - cron: "2-57/5 0-1 * * 2-5"
   workflow_dispatch:
     inputs:
       announce_baseline:
