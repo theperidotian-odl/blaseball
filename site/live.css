@@ -92,3 +92,17 @@ html.cb .game.upset-card { box-shadow: 0 0 0 3px #000; }
 /* The team's emoji in a small box of its secondary colour (score bar) */
 .teamrow .logo { display: inline-flex; align-items: center; justify-content: center; width: 1.6em; height: 1.6em; border-radius: 6px;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, .35), 0 1px 3px rgba(0, 0, 0, .3); line-height: 1; vertical-align: middle; }
+
+/* Focus view: one game, larger */
+.game { position: relative; }
+.focusbtn { position: absolute; top: -10px; right: -10px; z-index: 2; width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
+  font: 700 1.05rem/1 system-ui, sans-serif; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  box-shadow: 0 2px 0 var(--line), 0 3px 8px rgba(0, 0, 0, .18); display: inline-flex; align-items: center; justify-content: center; }
+.focusbtn:hover { background: var(--hover); }
+.focusbtn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.focusbtn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (min-width: 800px) {
+  #view.focusing .game { font-size: 1.18rem; padding: 18px; }
+  #view.focusing .game .diamond { width: 150px; height: 135px; }
+  #view.focusing .feed { max-height: 60vh; }
+}

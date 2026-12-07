@@ -176,7 +176,9 @@
     }
     function role(b) { return cur ? '<span class="role" aria-label="' + (cur.b === b ? "batting" : "pitching") + '">' + (cur.b === b ? "🏏" : "⚾") + "</span>" : ""; }
     function emo(id) { var t = B.byId(id); return t && t.emoji ? esc(t.emoji) + " " : ""; }
-    var h = '<section class="game' + (B.isFollowed(g.away.id, g.home.id) ? " followed-card" : "") + (tint ? " tinted" : "") + (up ? " upset-card" : "") + '"' + tint + ' data-k="' + esc(g.k) + '" aria-label="' + esc(g.away.n + " at " + g.home.n) + '"><div class="board">' + upsetBanner(up, st);
+    var h = '<section class="game' + (B.isFollowed(g.away.id, g.home.id) ? " followed-card" : "") + (tint ? " tinted" : "") + (up ? " upset-card" : "") + '"' + tint + ' data-k="' + esc(g.k) + '" aria-label="' + esc(g.away.n + " at " + g.home.n) + '">' +
+      (focusable ? '<button type="button" class="focusbtn" data-focus="' + esc(g.k) + '" aria-pressed="' + String(focusK === g.k) + '" title="' + (focusK === g.k ? "Show all games" : "Show only this game") + '">' + (focusK === g.k ? "✕" : "⛶") + "</button>" : "") +
+      '<div class="board">' + upsetBanner(up, st);
     h += '<div class="scorehead"><div class="teams">' +
       '<div class="teamrow' + (cur && cur.b === 0 ? " bat" : "") + '" style="' + B.cardStyle(g.away.id) + '"><span>' + named(g.away.id, g.away.n) + tElo(0) + role(0) + "</span><span>" + (st.started ? st.away : "–") + "</span></div>" +
       '<div class="teamrow' + (cur && cur.b === 1 ? " bat" : "") + '" style="' + B.cardStyle(g.home.id) + '"><span>' + named(g.home.id, g.home.n) + tElo(1) + role(1) + "</span><span>" + (st.started ? st.home : "–") + "</span></div>" +
@@ -224,6 +226,10 @@
     return h;
   }
 
+  // Focus view: the ⛶ button on a card shows only that game, larger, until it is pressed again (or Esc), or until the game
+  // leaves the page when the next round starts. Not on the game page, which shows one game anyway.
+  var focusK = null, focusable = !document.body.classList.contains("replaypage");
+
   // Only the games being played right now, one under the other, the followed team's first.
   function draw() {
     var now = Date.now();
@@ -241,11 +247,14 @@
     });
     live.sort(function (a, b) { return (a.done - b.done) || (b.f - a.f) || (a.i - b.i); });
     var playing = live.filter(function (x) { return !x.done; }).length;
+    if (focusK !== null && !live.some(function (x) { return x.g.k === focusK; })) focusK = null; // the next round has started
+    view.classList.toggle("focusing", focusK !== null);
+    if (focusK !== null) live = live.filter(function (x) { return x.g.k === focusK; });
     var h;
     if (!live.length) {
       h = '<p class="muted">No games are being played right now. ' + (next < Infinity ? "The next game starts at " + esc(etTime(next)) + "." : "Today's games are over.") + "</p>";
     } else {
-      h = '<p class="count">' + (day.kind === "playoff" ? "Playoffs, " : "") + "season " + day.season + ", " + esc(day.date) + " · " + playing + (playing === 1 ? " game" : " games") + " live" + (live.length > playing ? ", " + (live.length - playing) + " final" : "") + (next < Infinity ? " · next round " + esc(etTime(next)) : "") + "</p>" +
+      h = '<p class="count">' + (day.kind === "playoff" ? "Playoffs, " : "") + "season " + day.season + ", " + esc(day.date) + " · " + playing + (playing === 1 ? " game" : " games") + " live" + (live.length > playing ? ", " + (live.length - playing) + " final" : "") + (next < Infinity ? " · next round " + esc(etTime(next)) : "") + (focusK !== null ? " · showing one game (✕ or Esc shows all)" : "") + "</p>" +
         live.map(function (x) { return watch(x.g, now); }).join("");
     }
     html(h);
@@ -267,6 +276,12 @@
   if (document.body.classList.contains("replaypage")) return;
 
   window.addEventListener("prefs", function () { lastHtml = ""; draw(); });
+  function setFocus(k) { focusK = k; lastHtml = ""; draw(); window.scrollTo(0, 0); var b = view.querySelector(".focusbtn"); if (b) b.focus(); }
+  view.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".focusbtn");
+    if (b) setFocus(focusK === b.getAttribute("data-focus") ? null : b.getAttribute("data-focus"));
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && focusK !== null) setFocus(null); });
   B.ready.then(load).then(function () { draw(); });
   setInterval(function () {
     if (Date.now() - loadedAt > 5 * 60 * 1000) load().then(draw); else draw();
