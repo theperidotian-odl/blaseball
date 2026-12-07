@@ -322,6 +322,8 @@
   window.addEventListener("prefs", function () { lastHtml = ""; draw(); });
   function setFocus(k) { focusK = k; lastHtml = ""; draw(); window.scrollTo(0, 0); var b = view.querySelector(".focusbtn"); if (b) b.focus(); }
   view.addEventListener("click", function (e) {
+    // A click on the dimmed area around the focused game (the page itself, not the card) closes the focus view.
+    if (focusK !== null && e.target === view) { setFocus(null); return; }
     var bx = e.target.closest && e.target.closest(".boxbtn");
     if (bx && day && window.BoxScore) {
       var bg = (day.games || []).filter(function (x) { return x.k === bx.getAttribute("data-box"); })[0];
