@@ -15,6 +15,12 @@
 import type { GameLogRow } from "./stats.js";
 import type { LiveGame } from "./live.js";
 
+/**
+ * Teams that changed id. History recorded under an old id counts for the new one, but only once the new id is a team of the
+ * league (so the map is harmless before a rename reaches the sheet, and after the saved history has been rewritten too).
+ */
+export const TEAM_RENAMES: Record<string, string> = { MIA: "FLA" };
+
 export const ELO = { start: 1500, teamK: 20, playerK: 4, scale: 400 };
 
 /** Plate-appearance results the batter wins. Every other plate appearance is an out the pitcher wins. */
@@ -46,6 +52,10 @@ export interface PlaysInput { date: string; startSec: number; away: string; home
 export function computeElo(teamIds: string[], games: GameLogRow[], plays: PlaysInput[]): EloResult {
   const teams: Record<string, number> = {};
   for (const id of teamIds) teams[id] = ELO.start;
+  const current = new Set(teamIds);
+  const ren = (id: string): string => { const to = TEAM_RENAMES[id]; return to && current.has(to) && !current.has(id) ? to : id; };
+  games = games.map((g) => ({ ...g, away: ren(g.away), home: ren(g.home) }));
+  plays = plays.map((p) => ({ ...p, away: ren(p.away), home: ren(p.home) }));
   const out: TeamGameElo[] = [];
   for (const g of [...games].sort(byTime)) {
     const a = teams[g.away] ?? ELO.start, h = teams[g.home] ?? ELO.start;
