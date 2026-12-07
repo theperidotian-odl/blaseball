@@ -6,7 +6,8 @@
 .roster h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0; padding: 10px 14px 4px; }
 .roster table { width: 100%; min-width: 0; table-layout: fixed; }
 .roster table.full { min-width: 810px; }
-.roster col.cn { width: 44px; }
+.roster col.cn { width: 60px; }
+.roster col.cj { width: 44px; }
 .roster col.cp { width: 64px; }
 .roster col.cl { width: 240px; }
 .roster col.cs { width: 112px; }
