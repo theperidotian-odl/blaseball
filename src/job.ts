@@ -14,14 +14,15 @@
 
 import { randomBytes } from "node:crypto";
 import { ANNOUNCE_FILE, addPending, addPendingAwards, loadAnnounce, recorder, saveAnnounce, type Announcement } from "./announce.js";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { instantOf, simNow } from "./clock.js";
 import { applySettingsCsv, SETTING_NEXT_START } from "./commandcenter.js";
 import { packDayBuffer, unpackDayBuffer } from "./daybuffer.js";
 import { buildTables } from "./export.js";
 import { buildRosterPage } from "./rosterpage.js";
-import { buildLiveDay, encodeLive, PLAYS_DIR, playsPath } from "./live.js";
+import { computeElo, eloSite, gameKey, idsOf, type PlaysInput } from "./elo.js";
+import { buildLiveDay, encodeLive, PLAYS_DIR, playsPath, type LiveGame } from "./live.js";
 import { League, type DayBuffer, type NextDay } from "./league.js";
 import { buildDirectory, buildGrid, siteDataFiles, tableSource, type PublicData } from "./publicdata.js";
 import type { SheetsApi } from "./sheet/api.js";
@@ -48,6 +49,8 @@ export const SCHEDULE_FILE = "schedule.json";
 export const ROSTER_FILE = "roster.json";
 /** The standings page's grid of last results (published to the website only). */
 export const GRID_FILE = "grid.json";
+/** Lifetime Elo of every team and player (published to the website only; worked out again on every run, see elo.ts). */
+export const ELO_FILE = "elo.json";
 
 export interface JobReport {
   /** False when something needs the commissioner's attention before the league can go on (the sheet is wrong, or a saved day is missing). */
@@ -86,6 +89,26 @@ function writeAtomic(path: string, text: string): void {
   const tmp = `${path}.tmp`;
   writeFileSync(tmp, text);
   renameSync(tmp, path);
+}
+
+/** The ratings from the game log and every saved play-by-play file, with the live page's games' pre-game ratings. */
+function buildElo(league: League, directory: ReturnType<typeof buildDirectory>, dataDir: string, liveBuf?: DayBuffer) {
+  const plays: PlaysInput[] = [];
+  const root = join(dataDir, PLAYS_DIR);
+  if (existsSync(root)) {
+    for (const date of readdirSync(root).sort()) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+      for (const f of readdirSync(join(root, date))) {
+        const m = /^(\d+)-([^-]+)-([^-]+)\.json$/.exec(f);
+        if (!m) continue;
+        const game = JSON.parse(readFileSync(join(root, date, f), "utf8")) as LiveGame;
+        plays.push({ date, startSec: Number(m[1]), away: m[2]!, home: m[3]!, game, ids: idsOf(game, directory.players) });
+      }
+    }
+  }
+  const res = computeElo(directory.teams.map((t) => t.id), league.book.games, plays);
+  const live = (liveBuf?.games ?? []).map((g) => ({ k: g.key, away: g.awayId, home: g.homeId, key: gameKey(liveBuf!.date, g.startSec, g.awayId, g.homeId) }));
+  return eloSite(res, live);
 }
 
 export async function runJob(opts: JobOptions): Promise<JobReport> {
@@ -246,6 +269,7 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
       for (const f of siteDataFiles(tables, league, opts.now)) writeAtomic(join(opts.siteDataDir, f.path), f.content);
       writeAtomic(join(opts.siteDataDir, ROSTER_FILE), JSON.stringify(buildRosterPage(teams, league.book, tables, league.schedule())));
       writeAtomic(join(opts.siteDataDir, GRID_FILE), JSON.stringify(buildGrid(league)));
+      writeAtomic(join(opts.siteDataDir, ELO_FILE), JSON.stringify(buildElo(league, directory, opts.dataDir, liveBuf && (liveBuf.date === today || league.open) ? liveBuf : undefined)));
     }
     if (opts.siteDataDir) {
       const days = league.schedule();
