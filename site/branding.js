@@ -27,21 +27,49 @@
     var top = document.querySelector("header.top");
     if (!top || !window.Prefs || document.getElementById("prefs")) return;
     var teams = Object.keys(byId).map(function (k) { return byId[k]; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
-    var f = window.Prefs.followed();
     var bar = document.createElement("div");
     bar.id = "prefs";
     bar.className = "prefs";
-    bar.innerHTML = '<label>Follow <select id="follow"><option value="">No team</option>' + teams.map(function (t) {
-      return '<option value="' + esc(t.id) + '"' + (t.id === f ? " selected" : "") + ">" + esc((t.emoji ? t.emoji + " " : "") + t.name) + "</option>";
-    }).join("") + "</select></label>" +
-      '<label class="check"><input type="checkbox" id="cbmode"' + (cb() ? " checked" : "") + "> Colorblind mode</label>" +
-      '<span class="tod" title="The league\'s time of day (Eastern). The site\'s colours follow it.">League time: <b id="todbadge">' + esc(window.Prefs.label[window.Prefs.block()]) + "</b></span>";
-    // beside the page title, so the links and tabs below stay where they were
+    bar.innerHTML = '<div class="prefrow">' +
+      '<div class="follow"><button type="button" class="pill" id="followbtn" aria-haspopup="true" aria-expanded="false" aria-controls="followmenu"></button>' +
+      '<ul class="menu" id="followmenu" role="menu" hidden>' +
+      '<li role="none"><button type="button" role="menuitemradio" data-id="">No team</button></li>' +
+      teams.map(function (t) { return '<li role="none"><button type="button" role="menuitemradio" data-id="' + esc(t.id) + '">' + esc(t.name) + (t.emoji ? " " + esc(t.emoji) : "") + "</button></li>"; }).join("") +
+      "</ul></div>" +
+      '<button type="button" class="pill" id="cbbtn" aria-pressed="false">Colorblind</button></div>' +
+      '<div class="tod" id="todclock" title="The league\'s time of day and the time in New York. The site\'s colours follow it."></div>';
+    // beside the page title, so the page bar below stays where it was
     var h1 = top.querySelector("h1");
     if (h1) h1.insertAdjacentElement("afterend", bar); else top.appendChild(bar);
-    bar.querySelector("#follow").addEventListener("change", function (e) { window.Prefs.setFollowed(e.target.value); });
-    bar.querySelector("#cbmode").addEventListener("change", function (e) { window.Prefs.setColorblind(e.target.checked); });
+    var btn = bar.querySelector("#followbtn"), menu = bar.querySelector("#followmenu"), cbb = bar.querySelector("#cbbtn");
+    function sync() {
+      var t = byId[window.Prefs.followed()];
+      btn.innerHTML = "Your team" + (t && t.emoji ? " " + esc(t.emoji) : "") + ' <span aria-hidden="true">▾</span>';
+      btn.title = t ? "Following " + t.name : "Follow a team";
+      Array.prototype.forEach.call(menu.querySelectorAll("button"), function (b) { b.setAttribute("aria-checked", String(b.getAttribute("data-id") === (t ? t.id : ""))); });
+      cbb.setAttribute("aria-pressed", String(cb()));
+    }
+    function open(on) { menu.hidden = !on; btn.setAttribute("aria-expanded", String(on)); if (on) { var c = menu.querySelector('[aria-checked="true"]') || menu.querySelector("button"); c.focus(); } }
+    btn.addEventListener("click", function () { open(menu.hidden); });
+    menu.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-id]");
+      if (!b) return;
+      window.Prefs.setFollowed(b.getAttribute("data-id"));
+      open(false); btn.focus();
+    });
+    menu.addEventListener("keydown", function (e) {
+      var items = Array.prototype.slice.call(menu.querySelectorAll("button")), i = items.indexOf(document.activeElement);
+      if (e.key === "ArrowDown") { e.preventDefault(); items[Math.min(items.length - 1, i + 1)].focus(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); items[Math.max(0, i - 1)].focus(); }
+      else if (e.key === "Escape") { open(false); btn.focus(); }
+    });
+    document.addEventListener("click", function (e) { if (!menu.hidden && !e.target.closest(".follow")) open(false); });
+    cbb.addEventListener("click", function () { window.Prefs.setColorblind(!cb()); });
+    window.addEventListener("prefs", sync);
+    sync();
+    if (window.Prefs.tick) window.Prefs.tick();
   }
+
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
 

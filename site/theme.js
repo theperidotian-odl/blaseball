@@ -87,12 +87,21 @@
     var vars = { "--ink": INK[s] };
     Object.keys(a).forEach(function (k) { vars["--" + k.replace(/[A-Z]/g, function (c) { return "-" + c.toLowerCase(); })] = mix(a[k], b[k], ph.t); });
     var key = JSON.stringify(vars) + ph.block;
+    clock();
     if (key === current) return;
     current = key;
     Object.keys(vars).forEach(function (k) { root.style.setProperty(k, vars[k]); });
     root.setAttribute("data-tod", ph.block);
-    var badge = document.getElementById("todbadge");
-    if (badge) badge.textContent = LABEL[ph.block];
+    clock();
+  }
+
+  // The header's clock: the league's time-of-day block and the time in New York, to the minute.
+  function clock() {
+    var el = document.getElementById("todclock");
+    if (!el) return;
+    var t = new Date().toLocaleTimeString("en-US", { timeZone: ET, hour: "numeric", minute: "2-digit" });
+    var text = LABEL[phaseAt(Date.now()).block] + " · " + t + " ET";
+    if (el.textContent !== text) el.textContent = text;
   }
 
   // ---- Saved choices (this device only) -----------------------------------------------------------
@@ -108,6 +117,7 @@
     colorblind: function () { return prefs.cb; },
     setColorblind: function (on) { prefs.cb = !!on; write("odl.colorblind", on ? "1" : ""); applyCb(); changed(); },
     block: function () { return phaseAt(Date.now()).block; },
+    tick: function () { clock(); },
     label: LABEL,
     order: ORDER,
     palettes: PALETTES,
