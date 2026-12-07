@@ -35,6 +35,10 @@
   }).catch(function () { notFound(); });
 
   var shown = null;
+  view.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".boxopen");
+    if (b && shown && shown[4]) window.BoxScore.open(shown[4], function () { return Infinity; }, { playoff: shown[0][shown[1].Phase] !== "Regular" });
+  });
   window.addEventListener("prefs", function () { if (shown) show.apply(null, shown); });
   function show(row, c, A, H, g) {
     shown = [row, c, A, H, g];
@@ -42,6 +46,7 @@
       view.innerHTML =
         '<h2>' + B.label(A.name) + " " + esc(row[c["Away score"]]) + " at " + B.label(H.name) + " " + esc(row[c["Home score"]]) + "</h2>" +
         '<p class="muted">' + esc(row[c.Date]) + ", " + esc(clock(s)) + " · season " + esc(row[c.Season]) + round + (row[c.Innings] > 9 ? " · " + esc(row[c.Innings]) + " innings" : "") + "</p>" +
+        (g && window.BoxScore ? '<p><button type="button" class="boxopen">📋 Box score</button></p>' : "") +
         (g && window.LiveView ? window.LiveView.watch(g, Infinity) : '<p class="note">The play-by-play was not saved for this game (only games from December 7, 2026 on have it).</p>') +
         "<table><thead><tr><th>Starting pitchers</th><th></th></tr></thead><tbody>" +
         "<tr><td>" + B.label(A.name) + "</td><td>" + withNo(row[c["Away starter #"]], row[c["Away starter"]]) + "</td></tr>" +
