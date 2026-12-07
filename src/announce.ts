@@ -330,9 +330,9 @@ const sign = (n: number): string => (n > 0 ? `+${n}` : String(n));
 
 // ---- The emoji line score ------------------------------------------------------------------------------------------------
 //
-//   🏟|1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣9️⃣|➕🇼
-//   🍁|⬜⬜⬜⬜2️⃣⬜⬜⬜⬜|2️⃣✅
-//   🌉|⬜⬜⬜⬜⬜⬜1️⃣⬜💤|1️⃣❌
+//   🏟|1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣9️⃣|➕➕🇼
+//   🍁|⬜⬜⬜⬜2️⃣⬜⬜⬜⬜|0️⃣2️⃣✅
+//   🌉|⬜⬜⬜⬜⬜⬜1️⃣⬜💤|0️⃣1️⃣❌
 //
 // A scoreless half is ⬜ and a half that was not played (the home team leading after the top of the last inning) is 💤.
 // Inning headers run 1 to 9, then 🔟 for the 10th, then start again at 1️⃣ for the 11th (the commissioner's choice).
@@ -341,18 +341,20 @@ const sign = (n: number): string => (n > 0 ? `+${n}` : String(n));
 const KEYCAP = ["0️⃣", "1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣"];
 const keycaps = (n: number): string => (n === 10 ? "🔟" : [...String(n)].map((d) => KEYCAP[Number(d)]).join(""));
 const inningHead = (i: number): string => (i % 10 === 0 ? "🔟" : KEYCAP[i % 10]!);
+/** A run total, always at least two keycaps (2 runs = 0️⃣2️⃣), so totals line up whatever the score. */
+const total = (n: number): string => [...String(n).padStart(2, "0")].map((d) => KEYCAP[Number(d)]).join("");
 
 export function emojiLineScore(a: Announcement, emoji: Record<string, string> = {}): string {
   const aw = a.away.score > a.home.score, hw = a.home.score > a.away.score;
   const mark = (won: boolean, lost: boolean): string => (won ? "✅" : lost ? "❌" : "➖");
   const ea = emoji[a.away.id] ?? a.away.id, eh = emoji[a.home.id] ?? a.home.id;
-  if (!a.lineScore) return `${ea}|${keycaps(a.away.score)}${mark(aw, hw)}\n${eh}|${keycaps(a.home.score)}${mark(hw, aw)}`;
+  if (!a.lineScore) return `${ea}|${total(a.away.score)}${mark(aw, hw)}\n${eh}|${total(a.home.score)}${mark(hw, aw)}`;
   const n = Math.max(a.lineScore.away.length, a.lineScore.home.length, 9);
   const cells = (runs: number[]): string => Array.from({ length: n }, (_, i) => (i >= runs.length ? "💤" : runs[i]! === 0 ? "⬜" : keycaps(runs[i]!))).join("");
   return [
-    `🏟|${Array.from({ length: n }, (_, i) => inningHead(i + 1)).join("")}|➕🇼`,
-    `${ea}|${cells(a.lineScore.away)}|${keycaps(a.away.score)}${mark(aw, hw)}`,
-    `${eh}|${cells(a.lineScore.home)}|${keycaps(a.home.score)}${mark(hw, aw)}`,
+    `🏟|${Array.from({ length: n }, (_, i) => inningHead(i + 1)).join("")}|➕➕🇼`,
+    `${ea}|${cells(a.lineScore.away)}|${total(a.away.score)}${mark(aw, hw)}`,
+    `${eh}|${cells(a.lineScore.home)}|${total(a.home.score)}${mark(hw, aw)}`,
   ].join("\n");
 }
 
