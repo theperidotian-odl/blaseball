@@ -101,8 +101,46 @@
     var el = document.getElementById("todclock");
     if (!el) return;
     var t = new Date().toLocaleTimeString("en-US", { timeZone: ET, hour: "numeric", minute: "2-digit" });
+    if (preview && /^\d{1,2}:\d\d$/.test(preview)) { var hm = preview.split(":"); t = ((+hm[0] + 11) % 12 + 1) + ":" + hm[1] + (+hm[0] < 12 ? " AM" : " PM"); }
     var text = LABEL[phaseAt(Date.now()).block] + " · " + t + " ET";
     if (el.textContent !== text) el.textContent = text;
+  }
+
+  // The tracker bar (built in branding.js): how far through this block the Eastern clock is, with the next block's emoji at the end.
+  var EMOJI = { dawn: "🐓", morning: "🍳", noon: "🌞", afternoon: "🫖", night: "🌛" };
+  var SPAN = { dawn: [5, 8], morning: [8, 11], noon: [11, 14], afternoon: [14, 17], night: [17, 29] }; // night runs to 5am
+  var NEXT = { dawn: "morning", morning: "noon", noon: "afternoon", afternoon: "night", night: "dawn" };
+  function trackerAt(ms) {
+    var sec = easternSec(ms);
+    if (preview && /^\d{1,2}:\d\d$/.test(preview)) { var hm = preview.split(":"); sec = +hm[0] * 3600 + +hm[1] * 60; }
+    var b = blockAt(Math.floor(sec / 3600));
+    if (preview && LABEL[preview]) { b = preview; sec = (SPAN[b][0] + (SPAN[b][1] - SPAN[b][0]) * 0.4) * 3600 % 86400; }
+    var start = SPAN[b][0] * 3600, len = (SPAN[b][1] - SPAN[b][0]) * 3600;
+    var into = (sec - start + 86400) % 86400;
+    return { block: b, next: NEXT[b], frac: Math.min(1, into / len), left: Math.max(0, len - into) };
+  }
+  function inWords(s) {
+    var m = Math.ceil(s / 60);
+    if (m < 60) return m + " min";
+    var h = Math.floor(m / 60), r = m % 60;
+    return h + " hr" + (r ? " " + r + " min" : "");
+  }
+  function tracker() {
+    var el = document.getElementById("todbar");
+    if (!el) return;
+    var t = trackerAt(Date.now()), pct = (t.frac * 100).toFixed(3) + "%";
+    el.querySelector(".todfill").style.width = pct;
+    var now = el.querySelector(".todnow");
+    now.style.left = pct;
+    if (now.textContent !== EMOJI[t.block]) now.textContent = EMOJI[t.block];
+    var nx = el.querySelector(".todnext");
+    if (nx.textContent !== EMOJI[t.next]) nx.textContent = EMOJI[t.next];
+    var words = LABEL[t.next] + " in " + inWords(t.left);
+    var left = el.querySelector(".todleft");
+    if (left.textContent !== words) left.textContent = words;
+    var bar = el.querySelector(".todtrack");
+    bar.setAttribute("aria-valuenow", String(Math.round(t.frac * 100)));
+    bar.setAttribute("aria-label", LABEL[t.block] + ", " + Math.round(t.frac * 100) + "% through; " + words);
   }
 
   // ---- Saved choices (this device only) -----------------------------------------------------------
@@ -118,7 +156,7 @@
     colorblind: function () { return prefs.cb; },
     setColorblind: function (on) { prefs.cb = !!on; write("odl.colorblind", on ? "1" : ""); applyCb(); changed(); },
     block: function () { return phaseAt(Date.now()).block; },
-    tick: function () { clock(); },
+    tick: function () { clock(); tracker(); },
     label: LABEL,
     order: ORDER,
     palettes: PALETTES,
@@ -129,6 +167,7 @@
   applyCb();
   apply();
   setInterval(apply, 5000);
+  setInterval(tracker, 1000); // the bar's own transition fills in between, so it glides
   if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener("change", apply);
   document.addEventListener("DOMContentLoaded", apply);
 })();

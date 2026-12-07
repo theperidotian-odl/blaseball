@@ -43,7 +43,15 @@
     var h1 = top.querySelector("h1");
     top.insertBefore(strip, top.firstChild);
     if (h1) strip.appendChild(h1);
+    // The time-of-day tracker between the title and the clock: this block's emoji travels along the bar towards the next one's.
+    var track = document.createElement("div");
+    track.className = "todbar";
+    track.id = "todbar";
+    track.innerHTML = '<div class="todtrack" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="todfill"></div><span class="todnow" aria-hidden="true"></span></div>' +
+      '<span class="todnext" aria-hidden="true"></span><div class="todleft"></div>';
+    strip.appendChild(track);
     strip.appendChild(bar);
+    if (window.Prefs && window.Prefs.tick) window.Prefs.tick();
     var btn = bar.querySelector("#followbtn"), menu = bar.querySelector("#followmenu"), cbb = bar.querySelector("#cbbtn");
     function sync() {
       var t = byId[window.Prefs.followed()];

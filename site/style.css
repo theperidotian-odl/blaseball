@@ -103,6 +103,18 @@ body { transition: background-color .6s; }
 .prefs .tod { font-variant-numeric: tabular-nums; font-weight: 600; opacity: .95; }
 @media (max-width: 700px) { .prefs { justify-content: flex-start; } .menu { right: auto; left: 0; } }
 
+/* ---- The time-of-day tracker in the title strip ----------------------------------------------------------- */
+.todbar { flex: 1 1 220px; min-width: 180px; max-width: 560px; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 8px; padding: 0 6px; }
+.todtrack { position: relative; height: 12px; border-radius: 999px; margin: 0 12px;
+  background: color-mix(in srgb, var(--chip-ink) 16%, transparent); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .25); }
+.todfill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 999px; background: var(--accent); transition: width 1s linear; }
+.todnow { position: absolute; top: 50%; left: 0; transform: translate(-50%, -50%); font-size: 1.35rem; line-height: 1; transition: left 1s linear;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35)); }
+.todnext { font-size: 1.35rem; line-height: 1; opacity: .9; }
+.todleft { grid-column: 1 / -1; text-align: center; font-size: .78rem; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) { .todbar { flex-basis: 100%; max-width: none; padding: 0; } }
+@media (prefers-reduced-motion: reduce) { .todfill, .todnow { transition: none; } }
+
 /* ---- A followed team ------------------------------------------------------------------------------------ */
 tr.followed > td, tr.followed > th { background: var(--follow) !important; }
 tr.followed > :first-child { box-shadow: inset 4px 0 0 var(--accent); }
