@@ -18,6 +18,9 @@ import type { Team } from "./types.js";
 
 // ---- What is recorded for each game ------------------------------------------------------------------------------------
 
+export interface PitchingLine { team: "away" | "home"; name: string; number?: number; decision: "W" | "L" | ""; outs: number; h: number; r: number; k: number; bb: number }
+export interface FielderLine { team: "away" | "home"; name: string; number?: number; outs: number }
+
 export interface HitterLine { team: "away" | "home"; name: string; number?: number; ab: number; h: number; hr: number; rbi: number }
 
 export interface Announcement {
@@ -44,6 +47,10 @@ export interface Announcement {
   series?: { bestOf: number; awayWins: number; homeWins: number; over: boolean };
   /** Runs per half inning (away[0] = top of the 1st). The home team's last entry is absent when it did not bat. Recorded from 2026-12-07. */
   lineScore?: { away: number[]; home: number[] };
+  /** Every pitcher who pitched, per team, in order of appearance. Recorded from 2026-12-07. */
+  pitching?: PitchingLine[];
+  /** Each team's best fielder: the most outs made in the field (a double play counts both outs). Recorded from 2026-12-07. */
+  fielders?: FielderLine[];
 }
 
 export interface StandingMove { recordBefore: string; recordAfter: string; rankBefore: number; rankAfter: number }
@@ -72,6 +79,40 @@ function hittersOf(g: GameRecord, names: Map<string, string>, nums: Map<string, 
     out.push(...[...lines.values()].filter((l) => l.team === t && l.h > 0)
       .sort((a, b) => b.hr - a.hr || b.h - a.h || b.rbi - a.rbi || a.name.localeCompare(b.name))
       .slice(0, KEEP_HITTERS));
+  }
+  return out;
+}
+
+/** Each pitcher's line in this one game. */
+function pitchingOf(g: GameRecord, names: Map<string, string>, nums: Map<string, number>, side: Map<string, "away" | "home">, winner: string): PitchingLine[] {
+  const lines = new Map<string, PitchingLine>();
+  for (const ev of g.result.events) {
+    const team = side.get(ev.pitcherId) ?? (ev.half === "top" ? "home" : "away");
+    const num = nums.get(ev.pitcherId);
+    let l = lines.get(ev.pitcherId);
+    if (!l) {
+      const dec: PitchingLine["decision"] = ev.pitcherId === (team === "away" ? g.awayStarterId : g.homeStarterId) && winner !== "" ? (winner === team ? "W" : "L") : "";
+      l = { team, name: names.get(ev.pitcherId) ?? ev.pitcherId, ...(num !== undefined ? { number: num } : {}), decision: dec, outs: 0, h: 0, r: 0, k: 0, bb: 0 };
+      lines.set(ev.pitcherId, l);
+    }
+    l.outs += Math.max(0, ev.outsAfter - ev.outsBefore);
+    l.r += ev.scored.length;
+    if (HITS.has(ev.outcome)) l.h++;
+    if (ev.outcome === "K") l.k++;
+    if (ev.outcome === "BB") l.bb++;
+  }
+  return [...lines.values()];
+}
+
+/** Each team's fielder with the most outs made (ties: the one who made his first out earlier). */
+function fieldersOf(g: GameRecord, names: Map<string, string>, nums: Map<string, number>, side: Map<string, "away" | "home">): FielderLine[] {
+  const outs = new Map<string, number>();
+  for (const ev of g.result.events) if (ev.fielderId) outs.set(ev.fielderId, (outs.get(ev.fielderId) ?? 0) + Math.max(1, ev.outsAfter - ev.outsBefore));
+  const out: FielderLine[] = [];
+  for (const t of ["away", "home"] as const) {
+    let best: [string, number] | undefined;
+    for (const [id, n] of outs) if (side.get(id) === t && (!best || n > best[1])) best = [id, n];
+    if (best) { const num = nums.get(best[0]); out.push({ team: t, name: names.get(best[0]) ?? best[0], ...(num !== undefined ? { number: num } : {}), outs: best[1] }); }
   }
   return out;
 }
@@ -115,6 +156,8 @@ export function recorder(teams: Team[], buf: DayBuffer, into: Announcement[]): (
       homeStarter: starter(g.homeStarterId, winner === "" ? "" : winner === "home" ? "W" : "L"),
       hitters: hittersOf(g, name, num, side),
       lineScore: { away: [...g.result.lineScore.away], home: [...g.result.lineScore.home] },
+      pitching: pitchingOf(g, name, num, side, winner),
+      fielders: fieldersOf(g, name, num, side),
     };
     if (g.phase === "regular") {
       const move = (id: string): StandingMove => {
@@ -195,6 +238,10 @@ export interface Template {
   hitterLine: string;
   regular: GameTemplate;
   playoff: GameTemplate;
+  /** One pitcher, for the {awayPitching} and {homePitching} fields (optional; the default is below). */
+  pitcherLine?: string;
+  /** A team's best fielder, for {awayFielder} and {homeFielder} (optional; the default is below). */
+  fielderLine?: string;
   /** The awards ceremony post. Optional: without it the built-in wording below is used. */
   awards?: AwardsTemplate;
   /** Each team's emoji by team id, for the emoji line score. Not in the template file: read from site/branding.json when posting. */
@@ -228,8 +275,12 @@ export const FIELDS = [
   "awayHitters", "homeHitters", "hitters",
   "awayRecord", "homeRecord", "awayRecordBefore", "homeRecordBefore", "awayRankBefore", "homeRankBefore", "awayRankAfter", "homeRankAfter", "awayRankChange", "homeRankChange",
   "awaySeriesWins", "homeSeriesWins", "seriesBestOf", "seriesOver", "link",
-  "awayEmoji", "homeEmoji", "emojiLineScore",
+  "awayEmoji", "homeEmoji", "emojiLineScore", "awayPitching", "homePitching", "awayFielder", "homeFielder",
 ] as const;
+export const DEFAULT_PITCHER_LINE = "{numbered}{decision}: {ip} IP, {h} H, {r} R, {k} K, {bb} BB";
+export const DEFAULT_FIELDER_LINE = "{numbered}: {outs} outs";
+const PITCHER_FIELDS = ["name", "number", "numbered", "team", "emoji", "decision", "ip", "h", "r", "k", "bb"];
+const FIELDER_FIELDS = ["name", "number", "numbered", "team", "emoji", "outs"];
 const HITTER_FIELDS = ["name", "number", "numbered", "team", "emoji", "ab", "h", "hr", "rbi"];
 /** A name with the jersey number in front ("#13 Ryann Gaines"), or just the name when there is no number. */
 const numbered = (name: string, n: number | undefined): string => (n === undefined ? name : `#${n} ${name}`);
@@ -251,6 +302,8 @@ export function templateProblems(t: Template): string[] {
   if (!Number.isInteger(t.topHittersPerTeam) || t.topHittersPerTeam < 0 || t.topHittersPerTeam > KEEP_HITTERS) out.push(`topHittersPerTeam must be a whole number from 0 to ${KEEP_HITTERS}`);
   if (typeof t.siteUrl !== "string" || !/^https:\/\//.test(t.siteUrl)) out.push("siteUrl must start with https://");
   check("hitterLine", t.hitterLine ?? "", HITTER_FIELDS);
+  check("pitcherLine", t.pitcherLine ?? "", PITCHER_FIELDS);
+  check("fielderLine", t.fielderLine ?? "", FIELDER_FIELDS);
   if (t.awards) {
     const aw = t.awards;
     check("awards title", aw.title ?? "", ["season"]);
@@ -277,7 +330,7 @@ const sign = (n: number): string => (n > 0 ? `+${n}` : String(n));
 
 // ---- The emoji line score ------------------------------------------------------------------------------------------------
 //
-//   ⚾|1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣9️⃣|➕🇼
+//   🏟|1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣9️⃣|➕🇼
 //   🍁|⬜⬜⬜⬜2️⃣⬜⬜⬜⬜|2️⃣✅
 //   🌉|⬜⬜⬜⬜⬜⬜1️⃣⬜💤|1️⃣❌
 //
@@ -297,7 +350,7 @@ export function emojiLineScore(a: Announcement, emoji: Record<string, string> = 
   const n = Math.max(a.lineScore.away.length, a.lineScore.home.length, 9);
   const cells = (runs: number[]): string => Array.from({ length: n }, (_, i) => (i >= runs.length ? "💤" : runs[i]! === 0 ? "⬜" : keycaps(runs[i]!))).join("");
   return [
-    `⚾|${Array.from({ length: n }, (_, i) => inningHead(i + 1)).join("")}|➕🇼`,
+    `🏟|${Array.from({ length: n }, (_, i) => inningHead(i + 1)).join("")}|➕🇼`,
     `${ea}|${cells(a.lineScore.away)}|${keycaps(a.away.score)}${mark(aw, hw)}`,
     `${eh}|${cells(a.lineScore.home)}|${keycaps(a.home.score)}${mark(hw, aw)}`,
   ].join("\n");
@@ -308,6 +361,13 @@ export function fieldsOf(a: Announcement, t: Template): Record<string, string> {
   const hit = (side: "away" | "home"): string[] =>
     a.hitters.filter((h) => h.team === side).slice(0, t.topHittersPerTeam).map((h) =>
       t.hitterLine.replace(PLACEHOLDER, (_, k: string) => ({ name: h.name, number: h.number === undefined ? "" : String(h.number), numbered: numbered(h.name, h.number), team: h.team === "away" ? a.away.name : a.home.name, emoji: t.emoji?.[h.team === "away" ? a.away.id : a.home.id] ?? "", ab: String(h.ab), h: String(h.h), hr: String(h.hr), rbi: String(h.rbi) } as Record<string, string>)[k] ?? ""));
+  const emo = (side: "away" | "home"): string => t.emoji?.[side === "away" ? a.away.id : a.home.id] ?? "";
+  const teamOf = (side: "away" | "home"): string => (side === "away" ? a.away.name : a.home.name);
+  const pit = (side: "away" | "home"): string => (a.pitching ?? []).filter((p) => p.team === side).map((p) =>
+    (t.pitcherLine ?? DEFAULT_PITCHER_LINE).replace(PLACEHOLDER, (_, k: string) => ({ name: p.name, number: p.number === undefined ? "" : String(p.number), numbered: numbered(p.name, p.number), team: teamOf(side), emoji: emo(side),
+      decision: p.decision ? ` (${p.decision})` : "", ip: `${Math.floor(p.outs / 3)}.${p.outs % 3}`, h: String(p.h), r: String(p.r), k: String(p.k), bb: String(p.bb) } as Record<string, string>)[k] ?? "")).join("\n");
+  const fld = (side: "away" | "home"): string => (a.fielders ?? []).filter((x) => x.team === side).map((x) =>
+    (t.fielderLine ?? DEFAULT_FIELDER_LINE).replace(PLACEHOLDER, (_, k: string) => ({ name: x.name, number: x.number === undefined ? "" : String(x.number), numbered: numbered(x.name, x.number), team: teamOf(side), emoji: emo(side), outs: String(x.outs) } as Record<string, string>)[k] ?? "")).join("\n");
   const sp = a.awayStarter.decision === "W" ? a.awayStarter : a.homeStarter.decision === "W" ? a.homeStarter : undefined;
   const lp = a.awayStarter.decision === "L" ? a.awayStarter : a.homeStarter.decision === "L" ? a.homeStarter : undefined;
   const aw = a.away.score > a.home.score ? a.away : a.home.score > a.away.score ? a.home : undefined;
@@ -330,6 +390,7 @@ export function fieldsOf(a: Announcement, t: Template): Record<string, string> {
     awaySeriesWins: sr ? String(sr.awayWins) : "", homeSeriesWins: sr ? String(sr.homeWins) : "", seriesBestOf: sr ? String(sr.bestOf) : "", seriesOver: sr ? (sr.over ? "yes" : "") : "",
     link: gameLink(t.siteUrl, a),
     awayEmoji: t.emoji?.[a.away.id] ?? "", homeEmoji: t.emoji?.[a.home.id] ?? "", emojiLineScore: emojiLineScore(a, t.emoji),
+    awayPitching: pit("away"), homePitching: pit("home"), awayFielder: fld("away"), homeFielder: fld("home"),
   };
 }
 
