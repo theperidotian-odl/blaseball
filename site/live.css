@@ -32,7 +32,7 @@
 .linescore table { width: auto; min-width: 0; }
 .linescore th, .linescore td { padding: 4px 9px; text-align: center; }
 .linescore th.l, .linescore td.l { text-align: left; }
-.feed { list-style: none; margin: 12px 0 0; padding: 0; max-height: 55vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.feed { list-style: none; margin: 0; padding: 0; max-height: 55vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .feed li { padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .feed li.head { background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; }
 .feed li.run { font-weight: 700; border-left: 4px solid var(--lamp-on); }
@@ -51,3 +51,18 @@ html.cb .diamond .base.on { fill: var(--ink); stroke: var(--ink); stroke-dasharr
 html.cb .teamrow.bat { outline-color: var(--ink); }
 html.cb .teamrow.bat > span:first-child::after { content: " ◀ batting"; font-size: .7em; font-weight: 600; }
 html.cb .feed li.run { border-left-color: var(--ink); }
+
+/* Every live game: the scoreboard, and the plays beside it on tablets and computers (below it on phones) */
+.game { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0 0 18px; padding: 12px; border-radius: 16px; background: var(--stripe); border: 1px solid var(--line); }
+.game .plays { min-height: 0; }
+@media (min-width: 800px) {
+  .game { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: stretch; }
+  .game .plays { position: relative; }
+  .game .feed { position: absolute; inset: 0; max-height: none; }
+}
+/* phones: the four newest lines only */
+@media (max-width: 799px) {
+  .game .feed { max-height: none; overflow: visible; }
+  .game .feed li:nth-child(n+5) { display: none; }
+}
+.game.followed-card { outline-offset: -1px; }

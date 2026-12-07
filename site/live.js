@@ -11,7 +11,6 @@
   var view = document.getElementById("view");
   var updatedEl = document.getElementById("updated");
   var day = null;
-  var picked = null; // key of the game being watched
   var loadedAt = 0;
   var lastHtml = "";
 
@@ -122,24 +121,9 @@
       base(98, 52, bs[0] >= 0) + base(55, 14, bs[1] >= 0) + base(12, 52, bs[2] >= 0) + base(55, 88, false) + "</svg>";
   }
 
-  function list(now) {
-    var h = '<p class="count">' + (day.kind === "playoff" ? "Playoffs, " : "") + "season " + day.season + ", " + esc(day.date) + "</p>";
-    h += '<div class="glist">';
-    // the followed team's games first, the rest in their usual order
-    var games = day.games.map(function (g, i) { return { g: g, i: i, f: B.isFollowed(g.away.id, g.home.id) }; })
-      .sort(function (a, b) { return (b.f - a.f) || (a.i - b.i); });
-    games.forEach(function (x) {
-      var g = x.g, st = stateAt(g, now), sx = statusOf(g, st, now);
-      h += '<button class="gcard' + (x.f ? " followed-card" : "") + '" data-k="' + esc(g.k) + '">' + (x.f ? '<div class="status star-follow">Your team</div>' : "") + '<div class="row" style="' + B.cardStyle(g.away.id) + '"><span>' + B.label(g.away.n) + "</span><span>" + (st.started ? st.away : "") + "</span></div>" +
-        '<div class="row" style="' + B.cardStyle(g.home.id) + '"><span>' + B.label(g.home.n) + "</span><span>" + (st.started ? st.home : "") + "</span></div>" +
-        '<div class="status' + (sx.live ? " tag-live" : "") + '">' + esc(sx.text) + "</div></button>";
-    });
-    return h + "</div>";
-  }
-
   function watch(g, now) {
     var st = stateAt(g, now), sx = statusOf(g, st, now), cur = st.current;
-    var h = '<p class="back"><button class="btn" data-back="1">All games</button></p><section class="board" aria-label="Scoreboard">';
+    var h = '<section class="game' + (B.isFollowed(g.away.id, g.home.id) ? " followed-card" : "") + '" data-k="' + esc(g.k) + '" aria-label="' + esc(g.away.n + " at " + g.home.n) + '"><div class="board">';
     h += '<div class="scorehead"><div class="teams">' +
       '<div class="teamrow' + (cur && cur.b === 0 ? " bat" : "") + '" style="' + B.cardStyle(g.away.id) + '"><span>' + B.label(g.away.n) + "</span><span>" + (st.started ? st.away : "–") + "</span></div>" +
       '<div class="teamrow' + (cur && cur.b === 1 ? " bat" : "") + '" style="' + B.cardStyle(g.home.id) + '"><span>' + B.label(g.home.n) + "</span><span>" + (st.started ? st.home : "–") + "</span></div>" +
@@ -165,7 +149,7 @@
       });
       h += "</tbody></table></div>";
     }
-    h += "</section>";
+    h += "</div>";
     // Feed, newest first.
     var lines = [], lastHalf = "";
     var all = st.done.slice();
@@ -182,42 +166,44 @@
     }
     if (st.final) lines.push({ k: "final", t: "Game over. " + g.away.n + " " + st.away + ", " + g.home.n + " " + st.home + "." });
     if (!st.started) lines.push({ k: "final", t: "The game starts at " + etTime(g.s) + "." });
-    h += '<ul class="feed" aria-live="polite">' + lines.reverse().map(function (l) { return '<li class="' + l.k + '">' + esc(l.t) + "</li>"; }).join("") + "</ul>";
+    h += '<div class="plays"><ul class="feed">' + lines.reverse().map(function (l) { return '<li class="' + l.k + '">' + esc(l.t) + "</li>"; }).join("") + "</ul></div></section>";
     return h;
   }
 
-  var iconEl = null;
-  function setIcon(teamId) {
-    var href = teamId ? B.favicon(teamId) : "";
-    if (!iconEl) { iconEl = document.createElement("link"); iconEl.rel = "icon"; document.head.appendChild(iconEl); }
-    if (href) { iconEl.href = href; } else { iconEl.removeAttribute("href"); }
-  }
-
+  // Only the games being played right now, one under the other, the followed team's first.
   function draw() {
     var now = Date.now();
     if (!day || !day.games.length) {
-      view.innerHTML = '<p class="muted">No games are scheduled to watch right now. Games appear here on match days, starting at the first pitch.</p>';
+      html('<p class="muted">No games are scheduled to watch right now. Games appear here on match days, starting at the first pitch.</p>');
       return;
     }
-    var g = picked && day.games.filter(function (x) { return x.k === picked; })[0];
-    var scroll = view.querySelector(".feed");
-    var top = scroll ? scroll.scrollTop : 0;
-    var html = g ? watch(g, now) : list(now);
-    if (html === lastHtml) return;
-    lastHtml = html;
-    view.innerHTML = html;
-    setIcon(g ? g.home.id : "");
-    var f = view.querySelector(".feed");
-    if (f) f.scrollTop = top;
+    var live = [], next = Infinity;
+    day.games.forEach(function (g, i) {
+      var st = stateAt(g, now);
+      if (st.started && !st.final) live.push({ g: g, i: i, f: B.isFollowed(g.away.id, g.home.id) });
+      else if (!st.started) next = Math.min(next, g.s);
+    });
+    live.sort(function (a, b) { return (b.f - a.f) || (a.i - b.i); });
+    var h;
+    if (!live.length) {
+      h = '<p class="muted">No games are being played right now. ' + (next < Infinity ? "The next game starts at " + esc(etTime(next)) + "." : "Today's games are over.") + "</p>";
+    } else {
+      h = '<p class="count">' + (day.kind === "playoff" ? "Playoffs, " : "") + "season " + day.season + ", " + esc(day.date) + " · " + live.length + (live.length === 1 ? " game" : " games") + " live</p>" +
+        live.map(function (x) { return watch(x.g, now); }).join("");
+    }
+    html(h);
     updatedEl.textContent = "Times are Eastern. This page follows your clock.";
   }
 
-  view.addEventListener("click", function (ev) {
-    var t = ev.target;
-    var card = t.closest && t.closest(".gcard");
-    if (card) { picked = card.getAttribute("data-k"); lastHtml = ""; draw(); return; }
-    if (t.closest && t.closest("[data-back]")) { picked = null; lastHtml = ""; draw(); }
-  });
+  // Redraws only when something changed, keeping each play list where its reader scrolled it.
+  function html(h) {
+    if (h === lastHtml) return;
+    lastHtml = h;
+    var tops = {};
+    Array.prototype.forEach.call(view.querySelectorAll(".game"), function (el) { var f = el.querySelector(".feed"); if (f) tops[el.getAttribute("data-k")] = f.scrollTop; });
+    view.innerHTML = h;
+    Array.prototype.forEach.call(view.querySelectorAll(".game"), function (el) { var f = el.querySelector(".feed"), t = tops[el.getAttribute("data-k")]; if (f && t) f.scrollTop = t; });
+  }
 
   window.addEventListener("prefs", function () { lastHtml = ""; draw(); });
   B.ready.then(load).then(function () { draw(); });
