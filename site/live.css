@@ -75,3 +75,16 @@ html.cb .feed li.run { border-left-color: var(--ink); background: var(--panel); 
 /* The batting team's colour tints a game in progress, slightly; 🏏 and ⚾ beside the names say who bats and who pitches. */
 .game.tinted { background: color-mix(in srgb, var(--tint) 14%, var(--stripe)); border-color: color-mix(in srgb, var(--tint) 35%, var(--line)); }
 .teamrow .role { margin-left: .4em; }
+
+/* Lifetime Elo beside the teams and players, and the upset alert (7th inning on, a team rated 150+ below its opponent leads) */
+.teamrow .telo { font-size: .6em; font-weight: 600; opacity: .8; margin-left: .5em; font-variant-numeric: tabular-nums; vertical-align: middle; }
+.teamrow .telo::before { content: "Elo "; font-size: .85em; }
+.matchup .pelo { font-size: .8em; font-weight: 600; color: var(--muted); margin-left: .35em; font-variant-numeric: tabular-nums; }
+.matchup .pelo::before { content: "Elo "; }
+.upset { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: #ffe36e; color: #2a2100; border: 2px solid #e0392b; font-size: .95rem; animation: upset-pulse 1.6s ease-in-out infinite; }
+.upset.done { animation: none; }
+.game.upset-card { box-shadow: 0 0 0 3px #e0392b; }
+@keyframes upset-pulse { 50% { border-color: #ffb000; } }
+@media (prefers-reduced-motion: reduce) { .upset { animation: none; } }
+html.cb .upset { background: #ffffff; color: #000; border-color: #000; }
+html.cb .game.upset-card { box-shadow: 0 0 0 3px #000; }

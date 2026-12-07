@@ -4,13 +4,26 @@
   "use strict";
   var view = document.getElementById("view");
   var B = window.Brand;
-  var data = null, rec = {}, mode = "day", pickedTeam = null;
+  var data = null, rec = {}, elo = null, mode = "day", pickedTeam = null;
   var ET = "America/New_York";
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
   function name(id) { var t = B.byId(id); return t ? t.name : id; }
   function label(id) { return B.label(name(id)); }
-  function record(id) { var r = rec[name(id)]; return r ? ' <span class="rec">(' + r + ")</span>" : ""; }
+  function rating(id) { return elo && elo.teams[id] !== undefined ? elo.teams[id] : null; }
+  function record(id) {
+    var r = rec[name(id)], e = rating(id);
+    return (r ? ' <span class="rec">(' + r + ")</span>" : "") + (e !== null ? ' <span class="elo" title="Lifetime Elo">' + e + "</span>" : "");
+  }
+  // The favourite by Elo and its chance of winning (no home-field edge).
+  function favored(g) {
+    var a = rating(g.away), h = rating(g.home);
+    if (a === null || h === null) return "";
+    var pa = 1 / (1 + Math.pow(10, (h - a) / 400)), fav = pa >= 0.5 ? g.away : g.home, p = Math.round(Math.max(pa, 1 - pa) * 100);
+    if (p === 50) return '<span class="muted">Even</span>';
+    var t = B.byId(fav);
+    return '<span title="' + esc(name(fav) + " has a " + p + "% chance to win, by Elo") + '">' + esc(t && t.emoji ? t.emoji : fav) + " " + p + "%</span>";
+  }
 
   // Eastern wall-clock (date + seconds after midnight) to a real instant.
   function offsetAt(ms) {
@@ -60,12 +73,12 @@
       // the followed team's games are pinned above the rest, with their own start times
       var mine = games.filter(function (g) { return B.isFollowed(g.home, g.away); });
       var rest = games.filter(function (g) { return !B.isFollowed(g.home, g.away); });
-      h += "<table><thead><tr><th>Start</th><th>Away</th><th>Home</th></tr></thead><tbody>";
+      h += "<table><thead><tr><th>Start</th><th>Away</th><th>Home</th>" + (elo ? "<th>Favored</th>" : "") + "</tr></thead><tbody>";
       mine.forEach(function (g) {
-        h += '<tr class="followed"><td class="star-follow">' + esc(timeText(d.date, g.sec)) + "</td><td>" + label(g.away) + record(g.away) + "</td><td>" + label(g.home) + record(g.home) + "</td></tr>";
+        h += '<tr class="followed"><td class="star-follow">' + esc(timeText(d.date, g.sec)) + "</td><td>" + label(g.away) + record(g.away) + "</td><td>" + label(g.home) + record(g.home) + "</td>" + (elo ? "<td>" + favored(g) + "</td>" : "") + "</tr>";
       });
       rest.forEach(function (g) {
-        h += "<tr><td>" + (g.sec !== last ? esc(timeText(d.date, g.sec)) : "") + "</td><td>" + label(g.away) + record(g.away) + "</td><td>" + label(g.home) + record(g.home) + "</td></tr>";
+        h += "<tr><td>" + (g.sec !== last ? esc(timeText(d.date, g.sec)) : "") + "</td><td>" + label(g.away) + record(g.away) + "</td><td>" + label(g.home) + record(g.home) + "</td>" + (elo ? "<td>" + favored(g) + "</td>" : "") + "</tr>";
         last = g.sec;
       });
       return h + "</tbody></table></details>";
@@ -121,7 +134,7 @@
     var tabs = [["day", "By match day"], ["team", "By team"], ["grid", "Season grid"]];
     view.innerHTML = '<div class="tabs">' + tabs.map(function (t) { return '<button type="button" data-mode="' + t[0] + '" aria-pressed="' + (mode === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
       (mode === "day" ? byDay() : mode === "team" ? byTeam() : grid()) +
-      '<p class="note">' + (LOCAL ? "Start times are shown in your time zone (" + esc(LOCAL) + ")." : "Your browser did not share a time zone, so start times are shown in Eastern time (the league's clock).") + " Records are the current standings.</p>";
+      '<p class="note">' + (LOCAL ? "Start times are shown in your time zone (" + esc(LOCAL) + ")." : "Your browser did not share a time zone, so start times are shown in Eastern time (the league's clock).") + " Records are the current standings." + (elo ? " The number after each record is the team’s lifetime Elo, and Favored is the better-rated team’s chance to win." : "") + "</p>";
   }
 
   view.addEventListener("click", function (ev) {
@@ -135,9 +148,10 @@
 
   function get(f) { return fetch("data/" + f + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(f); return r.json(); }); }
   B.ready.then(function () {
-    return Promise.all([get("schedule.json"), get("standings.json").catch(function () { return null; })]);
+    return Promise.all([get("schedule.json"), get("standings.json").catch(function () { return null; }), get("elo.json").catch(function () { return null; })]);
   }).then(function (r) {
     data = r[0];
+    elo = r[2];
     if (r[1]) { var h = r[1].header, ti = h.indexOf("Team"), wi = h.indexOf("W"), li = h.indexOf("L"); r[1].rows.forEach(function (row) { rec[row[ti]] = row[wi] + "-" + row[li]; }); }
     draw();
   }).catch(function () { view.innerHTML = '<p class="muted">The schedule is not published yet.</p>'; });

@@ -1,0 +1,133 @@
+// Lifetime Elo ratings for teams and players. They never reset: every season carries straight on from the last.
+//
+// Nothing here is stored. The ratings are worked out again on every run from records that are kept forever: the game log
+// (book.games, every game ever played, regular season and playoffs) for the teams, and the saved play-by-play of each game
+// (data/plays) for the players. Season results that are overwritten when a matchup is replayed are not used.
+//
+// Teams: everyone starts at 1500, K = 20, a win is 1, a loss 0, a tie ½. No margin of victory, no home-field edge, and
+// playoff games count the same as regular-season games (decided by the commissioner, 2026-12-07).
+//
+// Players: every plate appearance is a duel between the batter and the pitcher. The batter wins by reaching base (hit or
+// walk) and the pitcher wins with an out. Batters reach base far less than half the time, so the expected result between
+// two equal players is the league's on-base rate so far (counted before each plate appearance, so a rating never changes
+// after the fact). K = 4 per plate appearance, so a batter's game moves about as much as a team's.
+
+import type { GameLogRow } from "./stats.js";
+import type { LiveGame } from "./live.js";
+
+export const ELO = { start: 1500, teamK: 20, playerK: 4, scale: 400 };
+
+/** Plate-appearance results the batter wins. Every other plate appearance is an out the pitcher wins. */
+const ON_BASE = new Set(["BB", "1B", "2B", "3B", "HR"]);
+const PA = new Set(["K", "BB", "1B", "2B", "3B", "HR", "GO", "FO", "DP", "FC"]);
+/** The on-base rate assumed before any plate appearance, weighted as this many plate appearances. */
+const PRIOR = { rate: 0.3, weight: 100 };
+
+export const expected = (r: number, opp: number): number => 1 / (1 + 10 ** ((opp - r) / ELO.scale));
+
+/** A game's key in the published ratings: the same as its play-by-play file (see playsPath in live.ts), without ".json". */
+export const gameKey = (date: string, startSec: number, awayId: string, homeId: string): string => `${date}/${startSec}-${awayId}-${homeId}`;
+
+export interface TeamGameElo { key: string; away: string; home: string; awayPre: number; homePre: number; awayPost: number; homePost: number }
+
+export interface EloResult {
+  teams: Record<string, number>;
+  /** Every game in the order it counted, with both teams' ratings before and after. */
+  games: TeamGameElo[];
+  players: Record<string, { r: number; pa: number }>;
+}
+
+const byTime = <T extends { date: string; startSec: number; away: string; home: string }>(a: T, b: T): number =>
+  a.date < b.date ? -1 : a.date > b.date ? 1 : a.startSec - b.startSec || (a.away < b.away ? -1 : a.away > b.away ? 1 : 0);
+
+/** One saved game's play-by-play, with its place in time. `ids` are the players' ids in the order of `game.P`. */
+export interface PlaysInput { date: string; startSec: number; away: string; home: string; game: LiveGame; ids: (string | undefined)[] }
+
+export function computeElo(teamIds: string[], games: GameLogRow[], plays: PlaysInput[]): EloResult {
+  const teams: Record<string, number> = {};
+  for (const id of teamIds) teams[id] = ELO.start;
+  const out: TeamGameElo[] = [];
+  for (const g of [...games].sort(byTime)) {
+    const a = teams[g.away] ?? ELO.start, h = teams[g.home] ?? ELO.start;
+    const sa = g.awayScore > g.homeScore ? 1 : g.awayScore < g.homeScore ? 0 : 0.5;
+    const d = ELO.teamK * (sa - expected(a, h));
+    teams[g.away] = a + d;
+    teams[g.home] = h - d;
+    out.push({ key: gameKey(g.date, g.startSec, g.away, g.home), away: g.away, home: g.home, awayPre: a, homePre: h, awayPost: a + d, homePost: h - d });
+  }
+
+  const players: Record<string, { r: number; pa: number }> = {};
+  const get = (id: string) => (players[id] ??= { r: ELO.start, pa: 0 });
+  let pa = 0, ob = 0;
+  for (const p of [...plays].sort(byTime)) {
+    for (const e of p.game.e) {
+      if (!PA.has(e.r)) continue;
+      const bid = p.ids[e.h], pid = p.ids[e.p];
+      const won = ON_BASE.has(e.r) ? 1 : 0;
+      if (bid && pid) {
+        const b = get(bid), q = get(pid);
+        // Between equals the batter is expected to reach base at the league's rate; the rating gap moves it from there.
+        const rate = (ob + PRIOR.rate * PRIOR.weight) / (pa + PRIOR.weight);
+        const offset = ELO.scale * Math.log10((1 - rate) / rate);
+        const exp = expected(b.r, q.r + offset);
+        const d = ELO.playerK * (won - exp);
+        b.r += d; q.r -= d; b.pa++; q.pa++;
+      }
+      pa++; ob += won;
+    }
+  }
+  return { teams, games: out, players };
+}
+
+/**
+ * The players' ids for a saved game. Games saved before ids were added to the play-by-play only have names: each name is
+ * matched to a player of one of the two teams (or, failing that, to the only player in the league with that name).
+ */
+export function idsOf(game: LiveGame, directory: Record<string, { name: string; team: string }>): (string | undefined)[] {
+  if (game.I) return game.I;
+  const inGame = new Map<string, string[]>(), anywhere = new Map<string, string[]>();
+  for (const [id, p] of Object.entries(directory)) {
+    (anywhere.get(p.name) ?? anywhere.set(p.name, []).get(p.name)!).push(id);
+    if (p.team === game.home.id || p.team === game.away.id) (inGame.get(p.name) ?? inGame.set(p.name, []).get(p.name)!).push(id);
+  }
+  return game.P.map((n) => {
+    const a = inGame.get(n);
+    if (a?.length === 1) return a[0];
+    const b = anywhere.get(n);
+    return b?.length === 1 ? b[0] : undefined;
+  });
+}
+
+/** The website's ratings file (data/elo.json). Ratings are rounded to whole points. */
+export interface EloSite {
+  v: 1;
+  /** Every team's rating now. */
+  teams: Record<string, number>;
+  /** Each team's rating a week of games ago (7 games back, or its start), for the standings' trend. */
+  week: Record<string, number>;
+  /** Every player's rating now, with plate appearances faced or taken. */
+  players: Record<string, [number, number]>;
+  /** The games on the live page, by the live game's key: the two teams' ratings before first pitch [away, home]. */
+  live: Record<string, [number, number]>;
+}
+
+export function eloSite(res: EloResult, liveGames: { k: string; away: string; home: string; key: string }[]): EloSite {
+  const round = (n: number) => Math.round(n);
+  const teams: Record<string, number> = {}, week: Record<string, number> = {};
+  for (const [id, r] of Object.entries(res.teams)) teams[id] = round(r);
+  const hist = new Map<string, number[]>();
+  for (const g of res.games) {
+    (hist.get(g.away) ?? hist.set(g.away, [g.awayPre]).get(g.away)!).push(g.awayPost);
+    (hist.get(g.home) ?? hist.set(g.home, [g.homePre]).get(g.home)!).push(g.homePost);
+  }
+  for (const id of Object.keys(teams)) { const h = hist.get(id) ?? [ELO.start]; week[id] = round(h[Math.max(0, h.length - 1 - 7)]!); }
+  const players: EloSite["players"] = {};
+  for (const [id, p] of Object.entries(res.players)) players[id] = [round(p.r), p.pa];
+  const pre = new Map(res.games.map((g) => [g.key, g]));
+  const live: EloSite["live"] = {};
+  for (const l of liveGames) {
+    const g = pre.get(l.key);
+    live[l.k] = g ? [round(g.awayPre), round(g.homePre)] : [teams[l.away] ?? ELO.start, teams[l.home] ?? ELO.start];
+  }
+  return { v: 1, teams, week, players, live };
+}

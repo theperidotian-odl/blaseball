@@ -18,3 +18,6 @@
 .grid td small { display: block; color: var(--muted); }
 .grid td.past { opacity: .55; }
 .note { color: var(--muted); font-size: .85rem; }
+/* Lifetime Elo after the record */
+.elo { color: var(--muted); font-size: .85em; font-variant-numeric: tabular-nums; margin-left: .3em; white-space: nowrap; }
+.elo::before { content: "Elo "; font-size: .85em; letter-spacing: .03em; }

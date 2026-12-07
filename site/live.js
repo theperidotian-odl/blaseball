@@ -11,6 +11,8 @@
   var view = document.getElementById("view");
   var updatedEl = document.getElementById("updated");
   var day = null;
+  var elo = null; // lifetime Elo (data/elo.json); the game page has none
+  var UPSET_GAP = 150, UPSET_INNING = 7;
   var loadedAt = 0;
   var lastHtml = "";
 
@@ -29,6 +31,7 @@
   }
 
   function load() {
+    fetch("data/elo.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { elo = j; lastHtml = ""; }).catch(function () { /* no ratings yet */ });
     return fetch("data/live.dat?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error("none");
       return r.text();
@@ -123,23 +126,52 @@
       base(98, 52, bs[0] >= 0) + base(55, 14, bs[1] >= 0) + base(12, 52, bs[2] >= 0) + base(55, 88, false) + "</svg>";
   }
 
+  // ---- Elo and the upset alert ------------------------------------------------------------------------
+
+  /** The two teams' ratings before first pitch, [away, home], or null. */
+  function preElo(g) { return elo && elo.live && elo.live[g.k] ? elo.live[g.k] : null; }
+  function playerElo(g, i) {
+    var id = g.I && g.I[i];
+    if (!id || !elo || !elo.players) return "";
+    var p = elo.players[id] || [1500, 0];
+    return ' <span class="pelo" title="Lifetime Elo, ' + p[1] + ' plate appearances">' + p[0] + "</span>";
+  }
+  /** From the 7th inning on, a team rated 150 or more below its opponent that is leading (or, once it is over, has won). */
+  function upset(g, st) {
+    var pre = preElo(g);
+    if (!pre || !st.started || st.away === st.home) return null;
+    var inning = st.current ? st.current.i : (g.e.length ? g.e[g.e.length - 1].i : 0);
+    if (inning < UPSET_INNING) return null;
+    var awayLeads = st.away > st.home, gap = awayLeads ? pre[1] - pre[0] : pre[0] - pre[1];
+    if (gap < UPSET_GAP) return null;
+    var lead = awayLeads ? g.away : g.home, trail = awayLeads ? g.home : g.away;
+    return { final: st.final, lead: lead, trail: trail, gap: gap, leadElo: awayLeads ? pre[0] : pre[1], trailElo: awayLeads ? pre[1] : pre[0] };
+  }
+  function upsetBanner(u, st) {
+    if (!u) return "";
+    var who = esc(u.lead.n) + " (" + u.leadElo + ")", them = esc(u.trail.n) + " (" + u.trailElo + ")";
+    return '<div class="upset' + (u.final ? " done" : "") + '" role="status"><b>' + (u.final ? "🚨 Upset!" : "🚨 Upset alert") + "</b> " +
+      (u.final ? who + " beat " + them + ", " + u.gap + " Elo points the underdog." : who + " lead " + them + " in the " + ordinal(st.current.i) + ". They were " + u.gap + " Elo points the underdog.") + "</div>";
+  }
+
   function watch(g, now) {
-    var st = stateAt(g, now), sx = statusOf(g, st, now), cur = st.current;
+    var st = stateAt(g, now), sx = statusOf(g, st, now), cur = st.current, pre = preElo(g), up = upset(g, st);
+    function tElo(k) { return pre ? '<span class="telo" title="Lifetime Elo before this game">' + pre[k] + "</span>" : ""; }
     // While a game is on, the batting team's colour tints the card slightly, and 🏏 and ⚾ sit beside the team names.
     var batId = cur ? (cur.b === 0 ? g.away.id : g.home.id) : "", batT = batId && B.byId(batId);
     var tint = batT && batT.primary ? ' style="--tint:' + esc(batT.primary) + '"' : "";
     function role(b) { return cur ? '<span class="role" aria-label="' + (cur.b === b ? "batting" : "pitching") + '">' + (cur.b === b ? "🏏" : "⚾") + "</span>" : ""; }
     function emo(id) { var t = B.byId(id); return t && t.emoji ? esc(t.emoji) + " " : ""; }
-    var h = '<section class="game' + (B.isFollowed(g.away.id, g.home.id) ? " followed-card" : "") + (tint ? " tinted" : "") + '"' + tint + ' data-k="' + esc(g.k) + '" aria-label="' + esc(g.away.n + " at " + g.home.n) + '"><div class="board">';
+    var h = '<section class="game' + (B.isFollowed(g.away.id, g.home.id) ? " followed-card" : "") + (tint ? " tinted" : "") + (up ? " upset-card" : "") + '"' + tint + ' data-k="' + esc(g.k) + '" aria-label="' + esc(g.away.n + " at " + g.home.n) + '"><div class="board">' + upsetBanner(up, st);
     h += '<div class="scorehead"><div class="teams">' +
-      '<div class="teamrow' + (cur && cur.b === 0 ? " bat" : "") + '" style="' + B.cardStyle(g.away.id) + '"><span>' + B.label(g.away.n) + role(0) + "</span><span>" + (st.started ? st.away : "–") + "</span></div>" +
-      '<div class="teamrow' + (cur && cur.b === 1 ? " bat" : "") + '" style="' + B.cardStyle(g.home.id) + '"><span>' + B.label(g.home.n) + role(1) + "</span><span>" + (st.started ? st.home : "–") + "</span></div>" +
+      '<div class="teamrow' + (cur && cur.b === 0 ? " bat" : "") + '" style="' + B.cardStyle(g.away.id) + '"><span>' + B.label(g.away.n) + tElo(0) + role(0) + "</span><span>" + (st.started ? st.away : "–") + "</span></div>" +
+      '<div class="teamrow' + (cur && cur.b === 1 ? " bat" : "") + '" style="' + B.cardStyle(g.home.id) + '"><span>' + B.label(g.home.n) + tElo(1) + role(1) + "</span><span>" + (st.started ? st.home : "–") + "</span></div>" +
       '<div class="inning' + (sx.live ? " tag-live" : "") + '">' + esc(sx.text) + "</div></div></div>";
     if (cur) {
       var c = countAt(cur.pc, cur.pt, st.tick);
       h += '<div class="sit">' + diamond(cur.bs, batT && batT.primary) +
         '<div class="counts"><span>Balls</span>' + lamps(3, c.b) + "<span>Strikes</span>" + lamps(2, c.s) + "<span>Outs</span>" + lamps(2, cur.o, "out") + "</div>" +
-        '<div class="matchup"><span class="lbl">🏏 Batting</span><b>' + emo(batId) + esc(pn(g, cur.h)) + '</b><span class="lbl">⚾ Pitching</span><b>' + emo(cur.b === 0 ? g.home.id : g.away.id) + esc(pn(g, cur.p)) + "</b></div></div>";
+        '<div class="matchup"><span class="lbl">🏏 Batting</span><b>' + emo(batId) + esc(pn(g, cur.h)) + playerElo(g, cur.h) + '</b><span class="lbl">⚾ Pitching</span><b>' + emo(cur.b === 0 ? g.home.id : g.away.id) + esc(pn(g, cur.p)) + playerElo(g, cur.p) + "</b></div></div>";
     }
     // Box score by inning, for the innings begun.
     var innings = Math.max(0, Math.max.apply(null, [0].concat(st.done.map(function (e) { return e.i; }), cur ? [cur.i] : [])));

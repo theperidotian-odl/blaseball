@@ -19,3 +19,10 @@ a.half { color: inherit; text-decoration: none; }
 a.half:hover, a.half:focus-visible { text-decoration: underline; outline: 2px solid var(--focus); outline-offset: -2px; }
 .half.none { color: var(--muted); background: transparent; }
 .note { color: var(--muted); font-size: .85rem; margin-top: 8px; }
+/* Lifetime Elo, with its move over the last 7 games */
+.stand td.elo { font-variant-numeric: tabular-nums; font-weight: 600; }
+.trend { font-size: .75em; font-weight: 600; margin-left: .3em; }
+.trend.up { color: #2e9d57; }
+.trend.down { color: #d64545; }
+html.cb .trend.up { color: #0072b2; }
+html.cb .trend.down { color: #d55e00; }
