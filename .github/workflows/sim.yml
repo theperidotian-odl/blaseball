@@ -78,7 +78,10 @@ jobs:
           exit 1
       - name: Build the site
         if: always() && (steps.job.outputs.changed == 'true' || steps.job.outputs.live == 'true' || github.event_name == 'push')
-        run: cp -r site/. _site/
+        run: |
+          cp -r site/. _site/
+          # The saved play-by-play of finished games (committed in data/plays), for the game pages the standings grid links to.
+          if [ -d data/plays ]; then mkdir -p _site/data && cp -r data/plays _site/data/; fi
       - uses: actions/upload-pages-artifact@v3
         if: always() && (steps.job.outputs.changed == 'true' || steps.job.outputs.live == 'true' || github.event_name == 'push')
         with:

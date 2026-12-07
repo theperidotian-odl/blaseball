@@ -208,6 +208,10 @@
     Array.prototype.forEach.call(view.querySelectorAll(".game"), function (el) { var f = el.querySelector(".feed"), t = tops[el.getAttribute("data-k")]; if (f && t) f.scrollTop = t; });
   }
 
+  // The game page (game.html) borrows the game card to replay a finished game as it stood at the final out.
+  window.LiveView = { watch: watch };
+  if (document.body.classList.contains("replaypage")) return;
+
   window.addEventListener("prefs", function () { lastHtml = ""; draw(); });
   B.ready.then(load).then(function () { draw(); });
   setInterval(function () {

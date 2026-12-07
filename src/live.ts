@@ -81,6 +81,11 @@ export function buildLiveDay(buf: DayBuffer, teams: Team[]): LiveDay {
   return { v: 1, date: buf.date, season: buf.season, kind: buf.kind, games };
 }
 
+/** Saved play-by-play of finished games, under the public data folder (committed) and copied to the website's data folder. */
+export const PLAYS_DIR = "plays";
+/** One game's file under PLAYS_DIR: <date>/<first-pitch seconds>-<away id>-<home id>.json (site/game.js builds the same path). */
+export const playsPath = (date: string, startSec: number, awayId: string, homeId: string): string => `${date}/${startSec}-${awayId}-${homeId}.json`;
+
 /** The shift cipher over the base64 text. */
 export function shiftText(text: string, by: number): string {
   return [...text].map((ch) => {

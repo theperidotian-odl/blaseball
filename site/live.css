@@ -66,3 +66,8 @@ html.cb .feed li.run { border-left-color: var(--ink); }
   .game .feed li:nth-child(n+5) { display: none; }
 }
 .game.followed-card { outline-offset: -1px; }
+
+/* The game page replays one finished game: the whole play list, scrolling, on every screen size. */
+.replaypage .game .feed li:nth-child(n+5) { display: list-item; }
+@media (max-width: 799px) { .replaypage .game .feed { max-height: 60vh; overflow: auto; } }
+@media (min-width: 800px) { .replaypage .game .plays { position: static; } .replaypage .game .feed { position: static; max-height: 70vh; overflow: auto; } }

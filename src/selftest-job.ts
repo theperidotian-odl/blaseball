@@ -1,7 +1,7 @@
 // Tests for the daily job and the Command Center sheet, with the sheet replaced by an in-memory one.
 
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { easternOffsetMinutes, instantOf, simNow } from "./clock.js";
@@ -250,6 +250,7 @@ test("job: a whole season, hour by hour, with edits, missed runs and nothing rev
   const due = (now: Date) => day1.games.filter((g) => instantOf("2026-12-07", g.endSec) <= now.getTime()).length;
   const t730 = at("2026-12-07", "07:30");
   rep = await run("2026-12-07", "07:30");
+  const rep0730 = rep.revealed;
   assert.equal(rep.simulated.length, 0, "the day is not simulated twice");
   assert.equal(rep.revealed, due(t730));
   assert.ok(rep.revealed > 0 && rep.revealed < 50);
@@ -269,6 +270,17 @@ test("job: a whole season, hour by hour, with edits, missed runs and nothing rev
     const grid = JSON.parse(readFileSync(join(t.site, "grid.json"), "utf8")) as { results: unknown[] };
     assert.equal(grid.results.length, state.league.book.games.length, "the standings grid holds exactly the revealed games");
     assert.ok(!existsSync(join(t.dir, "grid.json")), "the grid goes to the website only");
+    // Saved play-by-play: one committed file per ended game, and none for a game still to end. The grid points at each one.
+    const files = readdirSync(join(t.dir, "plays", "2026-12-07"));
+    assert.equal(files.length, rep0730);
+    for (const g of day1.games) {
+      const f = join(t.dir, "plays", "2026-12-07", `${g.startSec}-${g.awayId}-${g.homeId}.json`);
+      assert.equal(existsSync(f), instantOf("2026-12-07", g.endSec) <= t730.getTime(), f);
+    }
+    const g0 = JSON.parse(readFileSync(join(t.dir, "plays", "2026-12-07", files[0]!), "utf8")) as { e: unknown[]; ls: unknown };
+    assert.ok(g0.e.length > 0 && g0.ls);
+    const r0 = (grid.results as unknown[][])[0]!;
+    assert.ok(existsSync(join(t.dir, "plays", String(r0[6]), `${r0[7]}-${r0[1]}-${r0[0]}.json`)), "a grid result names its game's file");
   }
 
   // The commissioner edits attributes and the batting order after the day began: the day's games are not affected.

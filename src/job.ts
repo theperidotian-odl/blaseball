@@ -16,12 +16,12 @@ import { randomBytes } from "node:crypto";
 import { ANNOUNCE_FILE, addPending, addPendingAwards, loadAnnounce, recorder, saveAnnounce, type Announcement } from "./announce.js";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { simNow } from "./clock.js";
+import { instantOf, simNow } from "./clock.js";
 import { applySettingsCsv, SETTING_NEXT_START } from "./commandcenter.js";
 import { packDayBuffer, unpackDayBuffer } from "./daybuffer.js";
 import { buildTables } from "./export.js";
 import { buildRosterPage } from "./rosterpage.js";
-import { buildLiveDay, encodeLive } from "./live.js";
+import { buildLiveDay, encodeLive, PLAYS_DIR, playsPath } from "./live.js";
 import { League, type DayBuffer, type NextDay } from "./league.js";
 import { buildDirectory, buildGrid, siteDataFiles, tableSource, type PublicData } from "./publicdata.js";
 import type { SheetsApi } from "./sheet/api.js";
@@ -158,6 +158,7 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
 
     const announcements: Announcement[] = []; // games revealed this run, for the Discord posts
     let liveBuf: DayBuffer | undefined; // the match day the live view shows
+    const seen: DayBuffer[] = []; // every match day handled this run, for the saved play-by-play
     for (let i = 0; i < MAX_DAYS_PER_RUN; i++) {
       let buf: DayBuffer;
       if (league.open) {
@@ -203,6 +204,7 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
       lastDay = `${buf.date}, season ${buf.season} ${buf.kind === "playoff" ? "playoffs" : `day ${buf.seasonDay}`}`;
       report.revealed += league.reveal(buf, nowMs, recorder(teams, buf, announcements)).length;
       liveBuf = buf;
+      seen.push(buf);
       if (league.open) break; // some of the day's games have not ended yet
     }
 
@@ -213,6 +215,20 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
     if (text !== priorText) {
       writeAtomic(stateFile, text);
       report.changed = true;
+    }
+    {
+      // The play-by-play of every game that has ended, one file per game, committed so the standings page can replay any game
+      // later. Only ended games are written (the same rule as the reveal), so nothing here is early. A file is never rewritten.
+      for (const buf of seen) {
+        const day = buildLiveDay(buf, teams);
+        buf.games.forEach((g, i) => {
+          if (instantOf(buf.date, g.endSec) > nowMs) return;
+          const file = join(opts.dataDir, PLAYS_DIR, playsPath(buf.date, g.startSec, g.awayId, g.homeId));
+          if (existsSync(file)) return;
+          writeAtomic(file, JSON.stringify(day.games[i]));
+          report.changed = true;
+        });
+      }
     }
     {
       // The revealed games wait here until `announce` has posted them (see announce.ts). Written with the public state, so both agree.

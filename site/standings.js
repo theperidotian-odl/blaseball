@@ -38,7 +38,10 @@
     var w = B.byId(winner), fill = w && w.primary && !B.colorblind() ? w.primary : "", ink = fill ? B.textOn(fill) : "inherit";
     var txt = (B.colorblind() ? (mine > theirs ? "W " : "L ") : "") + tag + " " + (mine > theirs ? "<b>" + mine + "</b>–" + theirs : mine + "–<b>" + theirs + "</b>");
     var tip = name(e[0]) + " " + e[2] + ", " + name(e[1]) + " " + e[3] + " (season " + e[4] + ", day " + e[5] + "). " + name(winner) + " won.";
-    return '<span class="half" style="' + (fill ? "background:" + fill + ";color:" + ink : "") + '" title="' + esc(tip) + '">' + txt + "</span>";
+    var style = ' style="' + (fill ? "background:" + fill + ";color:" + ink : "") + '" title="' + esc(tip) + '"';
+    // A result whose game is in the game log links to that game's page (final score, line score and plays).
+    if (e[6] && e[7] !== undefined) return '<a class="half" href="game.html#d=' + encodeURIComponent(e[6]) + "&s=" + e[7] + "&a=" + encodeURIComponent(e[1]) + "&h=" + encodeURIComponent(e[0]) + '"' + style + ">" + txt + "</a>";
+    return '<span class="half"' + style + ">" + txt + "</span>";
   }
 
   function grid(g) {
@@ -63,7 +66,7 @@
       "<h2>Last result of every matchup</h2>" + grid(r[2]) +
       '<p class="note">Each row is a team; each cell holds its two games with the team in that column, "vs" at home and "@" away, with that team’s score first. ' +
       (B.colorblind() ? "W or L says how the row team did" : "The winner’s team colours fill the result") +
-      ' and the winning score is bold. A dot means that game has not been played yet. Hover or tap a result for the full score and when it was played.</p>';
+      ' and the winning score is bold. A dot means that game has not been played yet. Hover over a result for the full score, or click it to see the game: final score, line score and every play.</p>';
   }
   window.addEventListener("prefs", function () { if (loaded) show(loaded); });
 

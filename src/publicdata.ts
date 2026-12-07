@@ -90,14 +90,25 @@ export interface GridData {
   v: 1;
   /** Team ids, best first (the current standings order). */
   teams: string[];
-  /** One entry per home-vs-away matchup that has been played: [home id, away id, home score, away score, season, match day]. */
-  results: [string, string, number, number, number, number][];
+  /**
+   * One entry per home-vs-away matchup that has been played: [home id, away id, home score, away score, season, match day,
+   * date, first-pitch seconds after midnight]. The last two find the game's page (game.html); they are absent if the game log lacks it.
+   */
+  results: [string, string, number, number, number, number, string?, number?][];
 }
 
 export function buildGrid(league: League): GridData {
+  // The game behind each stored result: the latest regular-season game of that matchup in the game log.
+  const when = new Map<string, { date: string; startSec: number; season: number; day: number }>();
+  for (const g of league.book.games) if (g.phase === "Regular") when.set(`${g.home}>${g.away}`, { date: g.date, startSec: g.startSec, season: g.season, day: g.day });
   return {
     v: 1,
     teams: league.standings().map((r) => r.teamId),
-    results: [...league.ledger.values()].map((e): GridData["results"][number] => [e.homeId, e.awayId, e.homeScore, e.awayScore, e.season, e.day + 1]),
+    results: [...league.ledger.values()].map((e): GridData["results"][number] => {
+      const w = when.get(`${e.homeId}>${e.awayId}`);
+      const row: GridData["results"][number] = [e.homeId, e.awayId, e.homeScore, e.awayScore, e.season, e.day + 1];
+      if (w && w.season === e.season && w.day === e.day) row.push(w.date, w.startSec);
+      return row;
+    }),
   };
 }

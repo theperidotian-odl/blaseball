@@ -4,21 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Game</title>
-<meta name="description" content="One finished game: teams, score and starting pitchers.">
+<meta name="description" content="One finished game: score, line score, plays and starting pitchers.">
 <link rel="stylesheet" href="style.css">
 <script src="theme.js"></script>
+<link rel="stylesheet" href="live.css">
 </head>
-<body>
+<body class="livepage replaypage">
 <header class="top">
   <h1>Game</h1>
   <nav class="pagebar" aria-label="Pages"><ul><li><a href="index.html">League stats</a></li><li><a href="live.html">Live games</a></li><li><a href="standings.html">Standings</a></li><li><a href="schedule.html">Schedule</a></li><li><a href="rosters.html">Team rosters</a></li><li><a href="awards.html">Awards</a></li></ul></nav>
-  <p class="muted"><a href="index.html#game-log">Back to the game log</a></p>
+  <p class="muted"><a href="standings.html">Back to the standings</a> · <a href="index.html#game-log">Game log</a></p>
 </header>
 <main id="view" tabindex="-1">
   <noscript><p>This page needs JavaScript to show the game.</p></noscript>
   <p class="muted">Loading…</p>
 </main>
 <script src="branding.js" defer></script>
+<script src="live.js" defer></script>
 <script src="game.js" defer></script>
 </body>
 </html>
