@@ -31,8 +31,11 @@
       '<h2>Pitchers</h2><table class="full">' + cols + "<thead>" + head(false) + "</thead><tbody>" + pitchers.map(row).join("") + "</tbody></table></div>";
   }
 
+  function teamName(t) { var b = B.byId(t.id); return b ? b.name : t.name || t.id; }
+
   function draw() {
-    var teams = data.teams;
+    // Teams in alphabetical order by full name (Atlanta Reign first).
+    var teams = data.teams.slice().sort(function (a, b) { return teamName(a).localeCompare(teamName(b)); });
     if (!picked) picked = teams.some(function (t) { return t.id === B.followed(); }) ? B.followed() : teams.length ? teams[0].id : "";
     var h = "";
     if (!data.unlocked && data.unlocksAt) {
