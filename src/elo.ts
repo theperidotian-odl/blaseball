@@ -108,6 +108,49 @@ export function idsOf(game: LiveGame, directory: Record<string, { name: string; 
   });
 }
 
+/** Batter against pitcher: at-bats, hits, home runs, strikeouts, walks. */
+export type BvP = [number, number, number, number, number];
+/** The head to head before one live game: wins [away team, home team] in every earlier game between them (all seasons, playoffs
+ *  too), and every batter-vs-pitcher line between their players from earlier games' play-by-play, keyed "<batter id>><pitcher id>". */
+export interface HeadToHead { t: [number, number]; bvp: Record<string, BvP> }
+
+const HITS = new Set(["1B", "2B", "3B", "HR"]);
+
+/** Adds one plate appearance to a batter-vs-pitcher line (a walk is not an at-bat). Anything that is not a plate appearance is skipped. */
+export function addPa(line: BvP, r: string): void {
+  if (!PA.has(r)) return;
+  if (r !== "BB") line[0]++;
+  if (HITS.has(r)) line[1]++;
+  if (r === "HR") line[2]++;
+  if (r === "K") line[3]++;
+  if (r === "BB") line[4]++;
+}
+
+export function headToHead(live: { k: string; away: string; home: string; date: string; startSec: number }[], games: GameLogRow[], plays: PlaysInput[]): Record<string, HeadToHead> {
+  const before = (x: { date: string; startSec: number }, l: { date: string; startSec: number }) => x.date < l.date || (x.date === l.date && x.startSec < l.startSec);
+  const out: Record<string, HeadToHead> = {};
+  for (const l of live) {
+    const same = (a: string, h: string) => (a === l.away && h === l.home) || (a === l.home && h === l.away);
+    const t: [number, number] = [0, 0];
+    for (const g of games) {
+      if (!same(g.away, g.home) || !before(g, l) || g.awayScore === g.homeScore) continue;
+      const winner = g.awayScore > g.homeScore ? g.away : g.home;
+      t[winner === l.away ? 0 : 1]++;
+    }
+    const bvp: Record<string, BvP> = {};
+    for (const p of plays) {
+      if (!same(p.away, p.home) || !before(p, l)) continue;
+      for (const e of p.game.e) {
+        const b = p.ids[e.h], q = p.ids[e.p];
+        if (!b || !q || !PA.has(e.r)) continue;
+        addPa((bvp[`${b}>${q}`] ??= [0, 0, 0, 0, 0]), e.r);
+      }
+    }
+    out[l.k] = { t, bvp };
+  }
+  return out;
+}
+
 /** The website's ratings file (data/elo.json). Ratings are rounded to whole points. */
 export interface EloSite {
   v: 1;
@@ -119,6 +162,8 @@ export interface EloSite {
   players: Record<string, [number, number]>;
   /** The games on the live page, by the live game's key: the two teams' ratings before first pitch [away, home]. */
   live: Record<string, [number, number]>;
+  /** The games on the live page, by the live game's key: the head to head before first pitch (see headToHead). */
+  h2h?: Record<string, HeadToHead>;
 }
 
 export function eloSite(res: EloResult, liveGames: { k: string; away: string; home: string; key: string }[]): EloSite {

@@ -161,6 +161,37 @@
       (u.final ? who + " beat " + them + ", " + u.gap + " Elo points the underdog." : who + " lead " + them + " in the " + ordinal(st.current.i) + ". They were " + u.gap + " Elo points the underdog.") + "</div>";
   }
 
+  // Head to head, beside the batter and pitcher: this batter against this pitcher in every game so far (earlier games from
+  // data/elo.json, plus this game's plate appearances up to now), and the two teams' record against each other before today's game.
+  var PAS = { K: 1, BB: 1, "1B": 1, "2B": 1, "3B": 1, HR: 1, GO: 1, FO: 1, DP: 1, FC: 1 };
+  function headToHead(g, st, cur) {
+    var hh = elo && elo.h2h && elo.h2h[g.k];
+    if (!hh || !g.I) return "";
+    function emo(id) { var t = B.byId(id); return t && t.emoji ? esc(t.emoji) + " " : ""; }
+    var bid = g.I[cur.h], pid = g.I[cur.p], key = bid + ">" + pid, l = (hh.bvp[key] || [0, 0, 0, 0, 0]).slice();
+    st.done.forEach(function (e) {
+      if (!PAS[e.r] || g.I[e.h] !== bid || g.I[e.p] !== pid) return;
+      if (e.r !== "BB") l[0]++;
+      if (e.r === "1B" || e.r === "2B" || e.r === "3B" || e.r === "HR") l[1]++;
+      if (e.r === "HR") l[2]++;
+      if (e.r === "K") l[3]++;
+      if (e.r === "BB") l[4]++;
+    });
+    var bvp;
+    if (l[0] + l[4] === 0) bvp = "First Meeting";
+    else {
+      var avg = l[0] ? (l[1] / l[0]).toFixed(3).replace(/^0/, "") : ".000";
+      bvp = l[1] + "-for-" + l[0] + (l[2] ? ", " + l[2] + " HR" : "") + (l[3] ? ", " + l[3] + " K" : "") + (l[4] ? ", " + l[4] + " BB" : "") + " (" + avg + ")";
+    }
+    var A = B.byId(g.away.id), H = B.byId(g.home.id), ca = A ? A.code : g.away.id, ch = H ? H.code : g.home.id, w = hh.t, teams;
+    if (w[0] + w[1] === 0) teams = "First Meeting";
+    else if (w[0] === w[1]) teams = "Tied " + w[0] + "-" + w[1];
+    else teams = (w[0] > w[1] ? emo(g.away.id) + esc(ca) : emo(g.home.id) + esc(ch)) + " leads " + Math.max(w[0], w[1]) + "-" + Math.min(w[0], w[1]);
+    return '<div class="h2h"><span class="lbl">Head to head</span>' +
+      '<div class="h2hrow"><span class="h2hk">Batter vs pitcher</span><b>' + esc(bvp) + "</b></div>" +
+      '<div class="h2hrow"><span class="h2hk">' + esc(ca) + " vs " + esc(ch) + " all-time</span><b>" + teams + "</b></div></div>";
+  }
+
   function watch(g, now) {
     var st = stateAt(g, now), sx = statusOf(g, st, now), cur = st.current, pre = preElo(g), up = upset(g, st);
     function tElo(k) { return pre ? '<span class="telo" title="Lifetime Elo before this game">' + pre[k] + "</span>" : ""; }
@@ -187,7 +218,7 @@
       var c = countAt(cur.pc, cur.pt, st.tick);
       h += '<div class="sit">' + diamond(cur.bs, batT && batT.primary) +
         '<div class="counts"><span>Balls</span>' + lamps(3, c.b) + "<span>Strikes</span>" + lamps(2, c.s) + "<span>Outs</span>" + lamps(2, cur.o, "out") + "</div>" +
-        '<div class="matchup"><span class="lbl">🏏 Batting</span><b>' + emo(batId) + esc(pn(g, cur.h)) + playerElo(g, cur.h) + '</b><span class="lbl">⚾ Pitching</span><b>' + emo(cur.b === 0 ? g.home.id : g.away.id) + esc(pn(g, cur.p)) + playerElo(g, cur.p) + "</b></div></div>";
+        '<div class="matchup"><span class="lbl">🏏 Batting</span><b>' + emo(batId) + esc(pn(g, cur.h)) + playerElo(g, cur.h) + '</b><span class="lbl">⚾ Pitching</span><b>' + emo(cur.b === 0 ? g.home.id : g.away.id) + esc(pn(g, cur.p)) + playerElo(g, cur.p) + "</b></div>" + headToHead(g, st, cur) + "</div>";
     }
     // Box score by inning, for the innings begun.
     var innings = Math.max(0, Math.max.apply(null, [0].concat(st.done.map(function (e) { return e.i; }), cur ? [cur.i] : [])));

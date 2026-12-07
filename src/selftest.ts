@@ -9,6 +9,7 @@ import { deriveFactors, timePeriodAt, zodiacAt } from "./factors.js";
 import { League, type LeagueState } from "./league.js";
 import { applyPlayersCsv, applySettingsCsv, pickChoices, playerHeaders, playersTable, toCsv } from "./commandcenter.js";
 import { renameDeep, renamePackedDay } from "./rename.js";
+import { headToHead } from "./elo.js";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { clockAt, fmtClock, isMatchDay, mondayAfter, nextMatchDay, nextMonday, weekdayIndex } from "./calendar.js";
 import { playBracket } from "./playoffs.js";
@@ -111,6 +112,21 @@ test("rename: the noon block's saved data becomes midday, and nothing else that 
   assert.deepStrictEqual(renameDeep(x), { "1|Regular|PHI|Time|Midday": 1, f: { timeOfDay: "midday" }, s: "afternoon", n: "Noonan", t: "Time|Afternoon" });
   const packed = gzipSync(JSON.stringify({ games: [{ factors: { timeOfDay: "noon" } }] })).toString("base64");
   assert.match(gunzipSync(Buffer.from(renamePackedDay(packed), "base64")).toString("utf8"), /"midday"/);
+});
+
+test("head to head: earlier games only, both ways round, walks are not at-bats", () => {
+  const row = (date: string, startSec: number, away: string, home: string, as: number, hs: number) => ({ season: 1, day: 0, date, startSec, phase: "Regular" as const, round: "", away, home, awayScore: as, homeScore: hs, awaySP: "", homeSP: "", innings: 9, ticks: 0 });
+  const games = [row("2026-12-07", 21600, "AAA", "BBB", 3, 1), row("2026-12-07", 25200, "BBB", "AAA", 5, 2), row("2026-12-07", 28800, "AAA", "CCC", 1, 0), row("2026-12-08", 21600, "AAA", "BBB", 9, 0)];
+  const ev = (h: number, p: number, r: string) => ({ t: 0, i: 1, b: 0 as const, o: 0, oa: 0, r, p, h, bs: [-1, -1, -1] as [number, number, number], sc: 0, sa: 0, sh: 0 });
+  const game = (e: ReturnType<typeof ev>[]) => ({ k: "x", home: { id: "", n: "" }, away: { id: "", n: "" }, s: 0, d: 1, T: 0, P: ["b", "p"], N: [], e, ls: { a: [], h: [] }, w: "tie" as const });
+  const plays = [
+    { date: "2026-12-07", startSec: 21600, away: "AAA", home: "BBB", ids: ["b1", "p1"], game: game([ev(0, 1, "HR"), ev(0, 1, "K"), ev(0, 1, "BB"), ev(0, 1, "B")]) },
+    { date: "2026-12-08", startSec: 21600, away: "AAA", home: "BBB", ids: ["b1", "p1"], game: game([ev(0, 1, "1B")]) },
+  ];
+  const h = headToHead([{ k: "L", away: "BBB", home: "AAA", date: "2026-12-08", startSec: 21600 }, { k: "N", away: "CCC", home: "BBB", date: "2026-12-08", startSec: 21600 }], games, plays as never);
+  assert.deepStrictEqual(h.L!.t, [1, 1], "BBB won once, AAA once; the game at the same time is not before");
+  assert.deepStrictEqual(h.L!.bvp["b1>p1"], [2, 1, 1, 1, 1]);
+  assert.deepStrictEqual(h.N, { t: [0, 0], bvp: {} });
 });
 
 test("zodiac sign comes from the calendar date, with the usual boundaries", () => {

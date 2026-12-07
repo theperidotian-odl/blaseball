@@ -22,7 +22,7 @@ import { packDayBuffer, unpackDayBuffer } from "./daybuffer.js";
 import { needsRename, renameDeep, renamePackedDay, renamePlayFiles, reorderHeadToHead } from "./rename.js";
 import { buildTables } from "./export.js";
 import { buildRosterPage } from "./rosterpage.js";
-import { computeElo, eloSite, gameKey, idsOf, type PlaysInput } from "./elo.js";
+import { computeElo, eloSite, gameKey, headToHead, idsOf, type PlaysInput } from "./elo.js";
 import { buildLiveDay, encodeLive, PLAYS_DIR, playsPath, type LiveGame } from "./live.js";
 import { League, type DayBuffer, type NextDay, type StandingRow } from "./league.js";
 import { CONFIG } from "./config.js";
@@ -108,12 +108,14 @@ function buildElo(league: League, directory: ReturnType<typeof buildDirectory>, 
       }
     }
   }
-  return computeElo(directory.teams.map((t) => t.id), league.book.games, plays);
+  return Object.assign(computeElo(directory.teams.map((t) => t.id), league.book.games, plays), { plays, book: league.book.games });
 }
 
-function eloSiteOf(res: ReturnType<typeof computeElo>, liveBuf?: DayBuffer) {
+function eloSiteOf(res: ReturnType<typeof buildElo>, liveBuf?: DayBuffer) {
   const live = (liveBuf?.games ?? []).map((g) => ({ k: g.key, away: g.awayId, home: g.homeId, key: gameKey(liveBuf!.date, g.startSec, g.awayId, g.homeId) }));
-  return eloSite(res, live);
+  const site = eloSite(res, live);
+  const h2h = headToHead((liveBuf?.games ?? []).map((g) => ({ k: g.key, away: g.awayId, home: g.homeId, date: liveBuf!.date, startSec: g.startSec })), res.book, res.plays);
+  return { ...site, h2h };
 }
 
 export async function runJob(opts: JobOptions): Promise<JobReport> {
@@ -264,10 +266,10 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
     }
 
     // 4. Publish.
-    let eloCache: ReturnType<typeof computeElo> | undefined;
+    let eloCache: ReturnType<typeof buildElo> | undefined;
     const directory = buildDirectory(league, prior?.directory);
     const data: PublicData = { version: 1, league: league.toPublicState(), directory };
-    const eloRes = (): ReturnType<typeof computeElo> => (eloCache ??= buildElo(league!, directory, opts.dataDir));
+    const eloRes = (): ReturnType<typeof buildElo> => (eloCache ??= buildElo(league!, directory, opts.dataDir));
     const text = JSON.stringify(data);
     if (text !== priorText) {
       writeAtomic(stateFile, text);

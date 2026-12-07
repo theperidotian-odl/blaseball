@@ -106,3 +106,16 @@ html.cb .game.upset-card { box-shadow: 0 0 0 3px #000; }
   #view.focusing .game .diamond { width: 150px; height: 135px; }
   #view.focusing .feed { max-height: 60vh; }
 }
+
+/* Head to head beside the batter and pitcher */
+.h2h { flex: 1 1 220px; font-size: .95rem; padding: 8px 12px; border-left: 3px solid var(--line); }
+.h2h .lbl { color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; display: block; margin-bottom: 4px; }
+.h2hrow { margin: 4px 0; }
+.h2hrow .h2hk { display: block; font-size: .8rem; color: var(--muted); }
+.h2hrow b { font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .h2h { flex-basis: 100%; border-left: 0; border-top: 2px solid var(--line); padding: 6px 0 0; font-size: .9rem; } .h2hrow { display: flex; justify-content: space-between; gap: 8px; } .h2hrow .h2hk { display: inline; } }
+@media (min-width: 601px) {
+  .sit { flex-wrap: nowrap; }
+  .sit .matchup { flex: 0 1 auto; }
+  .h2h { flex: 1 1 170px; min-width: 150px; font-size: .88rem; }
+}
