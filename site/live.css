@@ -125,4 +125,6 @@ html.focusmode { font-size: clamp(16px, 1.3vw, 30px); overflow: hidden; }
   .h2h { flex: 1 1 170px; min-width: 150px; font-size: .88rem; }
 }
 /* A finished game on the Live page is shaded black until the next round starts */
-.game.finished::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(0, 0, 0, .5); pointer-events: none; z-index: 1; }
+.game.finished::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(0, 0, 0, .5); pointer-events: none; z-index: 3; }
+/* sticky table headers sit at z-index 2, so the shade goes above them; the Box and focus buttons stay above the shade */
+.game.finished .focusbtn, .game.finished .boxbtn { z-index: 4; }
