@@ -16,7 +16,7 @@
     var fielders = t.players.filter(function (p) { return p.pos !== "P"; });
     var pitchers = t.players.filter(function (p) { return p.pos === "P"; });
     var un = data.unlocked, wait = !un && !!data.unlocksAt;
-    function head(order) { return '<tr><th class="c">' + (order ? "#" : "") + "</th><th>Pos</th><th>Player</th><th>Batting</th><th>Pitching</th><th>Baserunning</th><th>Defense</th><th>Career</th></tr>"; }
+    function head(order) { return '<tr><th class="c">' + (order ? "Order" : "") + "</th><th>Pos</th><th>Player</th><th>Batting</th><th>Pitching</th><th>Baserunning</th><th>Defense</th><th>Career</th></tr>"; }
     function row(p) {
       var h = '<tr><td class="c">' + (p.order !== undefined ? p.order : "") + "</td><td>" + esc(p.pos) + "</td><td>" + (p.num !== undefined ? '<span class="jn">#' + p.num + "</span> " : "") + esc(p.name) + "</td>";
       if (un) h += "<td>" + stars(p.stars[0], "Batting") + "</td><td>" + stars(p.stars[1], "Pitching") + "</td><td>" + stars(p.stars[2], "Baserunning") + "</td><td>" + stars(p.stars[3], "Defense") + "</td>";
