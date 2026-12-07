@@ -1,0 +1,43 @@
+name: Ticker
+
+# GitHub's own schedule is not dependable: a "every 5 minutes" cron can go half an hour or more without firing (on 2026-12-07
+# no scheduled run fired between 10:21 and 11:51 UTC, so a finished game waited 20 minutes to be revealed). This workflow
+# starts the Daily sim itself every 5 minutes on match days, from 5am to 9pm Eastern.
+#
+# One ticker runs at a time and keeps going for almost six hours (GitHub's limit for one job). The hourly schedule below only
+# has to fire now and then: a ticker that fires while another is running waits in line and takes over when that one stops.
+# The Daily sim's own schedule stays as a backup.
+on:
+  schedule:
+    - cron: "7 9-23 * * 1-4"
+    - cron: "7 0-1 * * 2-5"
+  workflow_dispatch:
+
+concurrency:
+  group: ticker
+  cancel-in-progress: false
+
+permissions:
+  actions: write
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Start the Daily sim every 5 minutes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          started=$(date +%s)
+          while [ $(( $(date +%s) - started )) -lt $(( 340 * 60 )) ]; do
+            hour=$(TZ=America/New_York date +%-H)
+            dow=$(TZ=America/New_York date +%u)   # 1 = Monday
+            if [ "$dow" -gt 4 ] || [ "$hour" -ge 21 ]; then echo "No more games today"; exit 0; fi
+            if [ "$hour" -ge 5 ]; then
+              gh api -X POST "repos/${{ github.repository }}/actions/workflows/sim.yml/dispatches" -f ref=main \
+                && echo "$(TZ=America/New_York date +%H:%M) ET: started the Daily sim" \
+                || echo "::warning::Could not start the Daily sim this time; trying again in 5 minutes"
+            fi
+            sleep 300
+          done
