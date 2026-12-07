@@ -87,7 +87,7 @@ body { transition: background-color .6s; }
 .prefs { grid-column: 2; grid-row: 1 / span 4; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: .85rem; }
 @media (max-width: 700px) { .top { grid-template-columns: 1fr; } .prefs { grid-column: 1; grid-row: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 8px; } .prefs .tod { margin-left: 0; } }
 .prefs label { display: inline-flex; align-items: center; gap: 6px; }
-.prefs select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; min-height: 32px; max-width: 220px; }
+.prefs select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; min-height: 32px; max-width: 170px; }
 .prefs input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
 .prefs .tod { opacity: .9; }
 
@@ -99,3 +99,20 @@ tr.followed > :first-child { box-shadow: inset 4px 0 0 var(--accent); }
 
 /* ---- Colorblind mode: nothing depends on hue alone ------------------------------------------------------- */
 .abbr { display: inline-block; font-size: .75em; font-weight: 700; letter-spacing: .04em; padding: 0 5px; border: 1px solid currentColor; border-radius: 4px; vertical-align: 1px; }
+
+/* ---- Page bar: the same pills on every page; raised, and the page you are on pressed in --------------- */
+.pagebar ul { list-style: none; margin: 10px 0 2px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.pagebar a {
+  display: inline-flex; align-items: center; min-height: 38px; padding: 6px 13px; border-radius: 999px; font-size: .95rem;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); text-decoration: none; font-weight: 600; white-space: nowrap;
+  box-shadow: 0 2px 0 var(--line), 0 3px 8px rgba(0, 0, 0, .14); transition: transform .08s, box-shadow .08s;
+}
+.top .pagebar a { color: var(--ink); text-decoration: none; }
+.pagebar a:hover { transform: translateY(-1px); box-shadow: 0 3px 0 var(--line), 0 5px 10px rgba(0, 0, 0, .16); }
+.pagebar a:active, .pagebar a[aria-current="page"] {
+  transform: translateY(1px); background: var(--accent); border-color: var(--accent);
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, .35), inset 0 -1px 0 rgba(255, 255, 255, .15);
+}
+.top .pagebar a[aria-current="page"] { color: var(--accent-ink); }
+.pagebar a:focus-visible { outline: 3px solid var(--head-ink); outline-offset: 2px; }
+@media (max-width: 600px) { .pagebar ul { gap: 6px; } .pagebar a { padding: 5px 10px; font-size: .88rem; min-height: 36px; } }
