@@ -88,3 +88,7 @@ html.cb .feed li.run { border-left-color: var(--ink); background: var(--panel); 
 @media (prefers-reduced-motion: reduce) { .upset { animation: none; } }
 html.cb .upset { background: #ffffff; color: #000; border-color: #000; }
 html.cb .game.upset-card { box-shadow: 0 0 0 3px #000; }
+
+/* The team's emoji in a small box of its secondary colour (score bar) */
+.teamrow .logo { display: inline-flex; align-items: center; justify-content: center; width: 1.6em; height: 1.6em; border-radius: 6px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .35), 0 1px 3px rgba(0, 0, 0, .3); line-height: 1; vertical-align: middle; }

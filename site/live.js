@@ -167,12 +167,19 @@
     // While a game is on, the batting team's colour tints the card slightly, and 🏏 and ⚾ sit beside the team names.
     var batId = cur ? (cur.b === 0 ? g.away.id : g.home.id) : "", batT = batId && B.byId(batId);
     var tint = batT && batT.primary ? ' style="--tint:' + esc(batT.primary) + '"' : "";
+    // The team's emoji sits in a small box of its secondary colour, so it stands out on the primary-coloured bar.
+    function named(id, n) {
+      var t = B.byId(id), html = B.label(n);
+      if (!t || !t.emoji || !t.secondary || B.colorblind()) return html;
+      var e = esc(t.emoji);
+      return html.indexOf(e + " ") === 0 ? '<span class="logo" style="background:' + esc(t.secondary) + '">' + e + "</span> " + html.slice(e.length + 1) : html;
+    }
     function role(b) { return cur ? '<span class="role" aria-label="' + (cur.b === b ? "batting" : "pitching") + '">' + (cur.b === b ? "🏏" : "⚾") + "</span>" : ""; }
     function emo(id) { var t = B.byId(id); return t && t.emoji ? esc(t.emoji) + " " : ""; }
     var h = '<section class="game' + (B.isFollowed(g.away.id, g.home.id) ? " followed-card" : "") + (tint ? " tinted" : "") + (up ? " upset-card" : "") + '"' + tint + ' data-k="' + esc(g.k) + '" aria-label="' + esc(g.away.n + " at " + g.home.n) + '"><div class="board">' + upsetBanner(up, st);
     h += '<div class="scorehead"><div class="teams">' +
-      '<div class="teamrow' + (cur && cur.b === 0 ? " bat" : "") + '" style="' + B.cardStyle(g.away.id) + '"><span>' + B.label(g.away.n) + tElo(0) + role(0) + "</span><span>" + (st.started ? st.away : "–") + "</span></div>" +
-      '<div class="teamrow' + (cur && cur.b === 1 ? " bat" : "") + '" style="' + B.cardStyle(g.home.id) + '"><span>' + B.label(g.home.n) + tElo(1) + role(1) + "</span><span>" + (st.started ? st.home : "–") + "</span></div>" +
+      '<div class="teamrow' + (cur && cur.b === 0 ? " bat" : "") + '" style="' + B.cardStyle(g.away.id) + '"><span>' + named(g.away.id, g.away.n) + tElo(0) + role(0) + "</span><span>" + (st.started ? st.away : "–") + "</span></div>" +
+      '<div class="teamrow' + (cur && cur.b === 1 ? " bat" : "") + '" style="' + B.cardStyle(g.home.id) + '"><span>' + named(g.home.id, g.home.n) + tElo(1) + role(1) + "</span><span>" + (st.started ? st.home : "–") + "</span></div>" +
       '<div class="inning' + (sx.live ? " tag-live" : "") + '">' + esc(sx.text) + "</div></div></div>";
     if (cur) {
       var c = countAt(cur.pc, cur.pt, st.tick);
