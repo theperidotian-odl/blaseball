@@ -209,6 +209,7 @@
     function emo(id) { var t = B.byId(id); return t && t.emoji ? esc(t.emoji) + " " : ""; }
     var h = '<section class="game' + (B.isFollowed(g.away.id, g.home.id) ? " followed-card" : "") + (tint ? " tinted" : "") + (up ? " upset-card" : "") + '"' + tint + ' data-k="' + esc(g.k) + '" aria-label="' + esc(g.away.n + " at " + g.home.n) + '">' +
       (focusable ? '<button type="button" class="focusbtn" data-focus="' + esc(g.k) + '" aria-pressed="' + String(focusK === g.k) + '" title="' + (focusK === g.k ? "Show all games" : "Show only this game") + '">' + (focusK === g.k ? "✕" : "⛶") + "</button>" : "") +
+      (focusable && window.BoxScore && st.started ? '<button type="button" class="boxbtn" data-box="' + esc(g.k) + '" title="Box score">📋 Box</button>' : "") +
       '<div class="board">' + upsetBanner(up, st);
     h += '<div class="scorehead"><div class="teams">' +
       '<div class="teamrow' + (cur && cur.b === 0 ? " bat" : "") + '" style="' + B.cardStyle(g.away.id) + '"><span>' + named(g.away.id, g.away.n) + tElo(0) + role(0) + "</span><span>" + (st.started ? st.away : "–") + "</span></div>" +
@@ -310,6 +311,12 @@
   window.addEventListener("prefs", function () { lastHtml = ""; draw(); });
   function setFocus(k) { focusK = k; lastHtml = ""; draw(); window.scrollTo(0, 0); var b = view.querySelector(".focusbtn"); if (b) b.focus(); }
   view.addEventListener("click", function (e) {
+    var bx = e.target.closest && e.target.closest(".boxbtn");
+    if (bx && day && window.BoxScore) {
+      var bg = (day.games || []).filter(function (x) { return x.k === bx.getAttribute("data-box"); })[0];
+      if (bg) window.BoxScore.open(bg, function () { return tickNow(bg, Date.now()); }, { playoff: day.kind === "playoff" });
+      return;
+    }
     var b = e.target.closest && e.target.closest(".focusbtn");
     if (b) setFocus(focusK === b.getAttribute("data-focus") ? null : b.getAttribute("data-focus"));
   });

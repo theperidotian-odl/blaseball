@@ -1,0 +1,56 @@
+/* Box score pop-out (site/boxscore.js) and its button on live game cards */
+.boxbtn { position: absolute; top: -10px; right: 32px; z-index: 2; height: 34px; padding: 0 12px; border-radius: 999px; cursor: pointer;
+  font: 600 .85rem/1 system-ui, sans-serif; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  box-shadow: 0 2px 0 var(--line), 0 3px 8px rgba(0, 0, 0, .18); display: inline-flex; align-items: center; gap: 4px; }
+.boxbtn:hover { background: var(--hover); }
+.boxbtn:focus-visible, .boxopen:focus-visible, .bxtabs button:focus-visible, .bxclose:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+#view.focusing .boxbtn { position: fixed; top: calc(2vh + 10px); right: calc(2vw + 3.4rem); height: 2.4rem; font-size: 1rem; z-index: 51; }
+.boxopen { font: 600 .95rem/1 system-ui, sans-serif; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+.boxopen:hover { background: var(--hover); }
+
+html.bxopen { overflow: hidden; }
+.bxpop { position: fixed; inset: 0; z-index: 100; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; padding: 2vh 2vw; }
+.bxcard { background: var(--panel); color: var(--ink); border-radius: 14px; width: min(980px, 100%); max-height: 96vh; display: flex; flex-direction: column;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .5); overflow: hidden; outline: none; }
+.bxhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.bxscore { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 1.05rem; }
+.bxscore > span[style] { padding: 4px 10px; border-radius: 8px; font-weight: 600; }
+.bxscore b { font-size: 1.15em; margin-left: 4px; }
+.bxat { color: var(--muted); }
+.bxstatus { color: var(--muted); font-size: .85rem; margin-left: 4px; }
+.bxclose { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-size: 1.05rem; cursor: pointer; flex: none; }
+.bxclose:hover { background: var(--hover); }
+.bxtabs { display: flex; gap: 6px; padding: 10px 14px 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.bxtabs button { font: inherit; font-size: .95rem; padding: 8px 12px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.bxtabs button[aria-selected="true"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--accent); }
+.bxbody { overflow: auto; padding: 6px 14px 10px; }
+.bxboth { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.bxteam + .bxteam { border-top: 2px solid var(--line); padding-top: 6px; }
+table.bx { width: 100%; border-collapse: collapse; margin: 10px 0 4px; font-variant-numeric: tabular-nums; font-size: .92rem; }
+table.bx th, table.bx td { padding: 6px 6px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.bx th { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; }
+table.bx .l { text-align: left; }
+table.bx td.l { white-space: normal; }
+table.bx tfoot td { font-weight: 700; border-bottom: 0; }
+table.bx td.bxs { color: var(--muted); }
+.bxn { color: var(--muted); font-size: .85em; }
+.bxname { font-weight: 600; }
+.bxpos { color: var(--muted); font-size: .8em; margin-left: 2px; }
+.bxdec.w { color: #2e7d4f; font-weight: 700; }
+.bxdec.l { color: #c0392b; font-weight: 700; }
+html.cb .bxdec.w { color: #0072b2; }
+html.cb .bxdec.l { color: #d55e00; }
+.bxnotes { margin: 6px 0 10px; padding-left: 1.2em; font-size: .88rem; color: var(--ink); }
+.bxnotes li { margin: 3px 0; }
+p.bxnotes { padding-left: 0; }
+.bxfoot { font-size: .78rem; padding: 8px 14px 12px; margin: 0; border-top: 1px solid var(--line); }
+@media (max-width: 600px) {
+  .bxpop { padding: 0; align-items: stretch; }
+  .bxcard { max-height: none; height: 100%; border-radius: 0; }
+  table.bx { font-size: .82rem; }
+  table.bx th, table.bx td { padding: 5px 3px; }
+  table.bx .bxn, table.bx .bxpos { display: none; }
+}
+table.bx thead th { color: var(--accent-ink); }
+.bxtabs .short { display: none; }
+@media (max-width: 600px) { .bxtabs .full { display: none; } .bxtabs .short { display: inline; } }
