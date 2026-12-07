@@ -418,6 +418,9 @@ test("job: a team renamed mid-match-day (MIA to FLA) carries on exactly as if it
     const ra = await runA(d, h), rb = await runB(d, h);
     assert.equal(rb.ok, true, rb.warnings.join());
     assert.equal(rb.revealed, ra.revealed);
+    const liveA = decodeLive(readFileSync(join(a.site, "live.dat"), "utf8")), liveB = decodeLive(readFileSync(join(b.site, "live.dat"), "utf8"));
+    assert.equal(json(liveB), json(liveA), "live page " + d + " " + h);
+    assert.ok(!json(liveB).includes("MIA") && !json(liveB).includes("Miami"), "live page names the new code");
   }
   const strip = (t: string) => t.replace(/"updated":"[^"]*"/, "");
   assert.equal(readFileSync(join(b.dir, "state.json"), "utf8"), readFileSync(join(a.dir, "state.json"), "utf8"));

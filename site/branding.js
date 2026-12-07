@@ -76,16 +76,27 @@
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
 
-  window.Brand = {
-    ready: fetch("branding.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : { teams: [] }; }).catch(function () { return { teams: [] }; }).then(function (b) {
+  function fetchTeams() {
+    return fetch("branding.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : { teams: [] }; }).catch(function () { return { teams: [] }; }).then(function (b) {
       (b.teams || []).forEach(function (t) {
         var team = { id: t.id, code: t.code || t.id, name: t.name, emoji: t.emoji || "", primary: HEX.test(t.primary || "") ? t.primary : "", secondary: HEX.test(t.secondary || "") ? t.secondary : "" };
         byId[t.id] = team; byName[t.name] = team;
         // A renamed team is still found by its old code and name (old links, and a team followed before the rename).
         (t.formerly || []).forEach(function (old) { byId[old] = byId[old] || team; byName[old] = byName[old] || team; if (window.Prefs && window.Prefs.followed() === old) window.Prefs.setFollowed(t.id); });
       });
+    });
+  }
+  var refreshing = null;
+
+  window.Brand = {
+    ready: fetchTeams().then(function () {
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", controls); else controls();
     }),
+    /** Reads branding.json again (a page left open while a team was renamed or recoloured). Resolves when done. */
+    refresh: function () {
+      if (!refreshing) refreshing = fetchTeams().then(function () { setTimeout(function () { refreshing = null; }, 60000); });
+      return refreshing;
+    },
     byId: function (id) { return byId[id]; },
     byName: function (name) { return byName[name]; },
     /** The team's name with its emoji in front, as safe HTML. Anything that is not a team name comes back escaped as it is.

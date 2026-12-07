@@ -35,7 +35,12 @@
     return fetch("data/live.dat?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error("none");
       return r.text();
-    }).then(function (t) { day = decode(t); loadedAt = Date.now(); }).catch(function () { day = null; loadedAt = Date.now(); });
+    }).then(function (t) {
+      day = decode(t); loadedAt = Date.now();
+      // A team the page doesn't know (renamed since the page was opened): read the branding again, then redraw.
+      var unknown = day && (day.games || []).some(function (g) { return !B.byId(g.away.id) || !B.byId(g.home.id); });
+      if (unknown && B.refresh) return B.refresh().then(function () { lastHtml = ""; });
+    }).catch(function () { day = null; loadedAt = Date.now(); });
   }
 
   // ---- What has happened by now --------------------------------------------------------------------
