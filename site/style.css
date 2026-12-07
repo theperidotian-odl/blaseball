@@ -82,11 +82,14 @@ body { transition: background-color .6s; }
 .top a:focus-visible, .prefs select:focus-visible, .prefs input:focus-visible { outline: 3px solid var(--head-ink); outline-offset: 2px; }
 
 /* ---- Viewer choices bar ------------------------------------------------------------------------------- */
-.prefs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 10px; font-size: .9rem; }
+.top { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; align-items: start; }
+.top > * { grid-column: 1; }
+.prefs { grid-column: 2; grid-row: 1 / span 4; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: .85rem; }
+@media (max-width: 700px) { .top { grid-template-columns: 1fr; } .prefs { grid-column: 1; grid-row: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 8px; } .prefs .tod { margin-left: 0; } }
 .prefs label { display: inline-flex; align-items: center; gap: 6px; }
-.prefs select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-height: 36px; }
+.prefs select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; min-height: 32px; max-width: 220px; }
 .prefs input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
-.prefs .tod { margin-left: auto; }
+.prefs .tod { opacity: .9; }
 
 /* ---- A followed team ------------------------------------------------------------------------------------ */
 tr.followed > td, tr.followed > th { background: var(--follow) !important; }

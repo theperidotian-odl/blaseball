@@ -36,7 +36,9 @@
     }).join("") + "</select></label>" +
       '<label class="check"><input type="checkbox" id="cbmode"' + (cb() ? " checked" : "") + "> Colorblind mode</label>" +
       '<span class="tod" title="The league\'s time of day (Eastern). The site\'s colours follow it.">League time: <b id="todbadge">' + esc(window.Prefs.label[window.Prefs.block()]) + "</b></span>";
-    top.appendChild(bar);
+    // beside the page title, so the links and tabs below stay where they were
+    var h1 = top.querySelector("h1");
+    if (h1) h1.insertAdjacentElement("afterend", bar); else top.appendChild(bar);
     bar.querySelector("#follow").addEventListener("change", function (e) { window.Prefs.setFollowed(e.target.value); });
     bar.querySelector("#cbmode").addEventListener("change", function (e) { window.Prefs.setColorblind(e.target.checked); });
   }
