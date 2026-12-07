@@ -19,6 +19,7 @@ import { dirname, join } from "node:path";
 import { instantOf, simNow } from "./clock.js";
 import { applySettingsCsv, SETTING_NEXT_START } from "./commandcenter.js";
 import { packDayBuffer, unpackDayBuffer } from "./daybuffer.js";
+import { needsRename, renameDeep, renamePackedDay, renamePlayFiles, reorderHeadToHead } from "./rename.js";
 import { buildTables } from "./export.js";
 import { buildRosterPage } from "./rosterpage.js";
 import { computeElo, eloSite, gameKey, idsOf, type PlaysInput } from "./elo.js";
@@ -148,6 +149,18 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
     const stateFile = join(opts.dataDir, STATE_FILE);
     const priorText = existsSync(stateFile) ? readFileSync(stateFile, "utf8") : undefined;
     prior = priorText ? (JSON.parse(priorText) as PublicData) : undefined;
+    // Renamed team codes (src/rename.ts): everything saved under an old code moves to the new one on this run.
+    if (prior && needsRename(prior)) {
+      prior = renameDeep(prior);
+      prior.league.book = reorderHeadToHead(prior.league.book);
+      log("Renamed team codes in the public state.");
+    }
+    {
+      const annFile = join(opts.dataDir, ANNOUNCE_FILE);
+      const ann = loadAnnounce(annFile);
+      if (needsRename(ann)) { saveAnnounce(annFile, renameDeep(ann)); report.changed = true; log("Renamed team codes in the Discord queue."); }
+      if (renamePlayFiles(join(opts.dataDir, PLAYS_DIR)) > 0) { report.changed = true; log("Renamed team codes in the saved plays."); }
+    }
     let seed = await store.loadSeed();
     if (!seed) {
       if (prior) throw new Error("The league's private seed is missing from the hidden \"Sim private\" tab, so the league cannot carry on. Put the seed back in cell B1 of that tab.");
@@ -192,7 +205,7 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
           warnings.push(`The match day of ${o.date} is partly revealed, but its saved results are missing from the hidden "Sim private" tab. Nothing more can be revealed for that day.`);
           return report;
         }
-        buf = unpackDayBuffer(text);
+        buf = unpackDayBuffer(renamePackedDay(text));
       } else {
         await applySettings();
         let next: NextDay | undefined;
@@ -216,7 +229,7 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
         const key = dayKey({ season: next.season, day: league.day, date: next.date, kind: next.kind });
         const saved = await store.loadDay(key);
         if (saved) {
-          buf = unpackDayBuffer(saved); // a run that stopped after saving the day: use it as it is, never simulate it again
+          buf = unpackDayBuffer(renamePackedDay(saved)); // a run that stopped after saving the day: use it as it is, never simulate it again
         } else {
           buf = league.simulateDay();
           await store.saveDay(key, buf.day, packDayBuffer(buf));

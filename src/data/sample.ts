@@ -4,10 +4,14 @@
 import { makeRng } from "../rng.js";
 import { ORIENTATION_KEYS, type Park, type Player, type Team } from "../types.js";
 
-export const EXAMPLE_TEAMS: { id: string; name: string }[] = [
+/**
+ * `id` is the team's key in the saved league data and never changes mid-season. `code` is the tricode shown to people when it
+ * differs from the id. `aliases` are former names the Command Center's Team column still accepts.
+ */
+export const EXAMPLE_TEAMS: { id: string; name: string; code?: string; aliases?: string[] }[] = [
   { id: "PHI", name: "Philadelphia Fusion" },
   { id: "NYXL", name: "New York Excelsior" },
-  { id: "MIA", name: "Miami Mutineers" },
+  { id: "FLA", name: "Florida Mutineers", aliases: ["MIA", "Miami Mutineers"] },
   { id: "MIN", name: "Minnesota Rokkr" },
   { id: "ATL", name: "Atlanta Reign" },
   { id: "CHI", name: "Chicago Huntsmen" },

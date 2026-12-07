@@ -15,11 +15,15 @@
    "secondary": "#0B1F4B"
   },
   {
-   "id": "MIA",
-   "name": "Miami Mutineers",
+   "id": "FLA",
+   "name": "Florida Mutineers",
    "emoji": "🏴‍☠️",
    "primary": "#00C8E0",
-   "secondary": "#FF5FA8"
+   "secondary": "#FF5FA8",
+   "formerly": [
+    "MIA",
+    "Miami Mutineers"
+   ]
   },
   {
    "id": "MIN",

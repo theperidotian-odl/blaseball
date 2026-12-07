@@ -19,6 +19,7 @@
   B.ready.then(function () {
     var A = B.byId(a), H = B.byId(h);
     if (!A || !H) throw new Error("team");
+    a = A.id; h = H.id; // a link made before a team was renamed carries its old code
     return fetch("data/game-log.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("log"); return r.json(); }).then(function (t) {
       var c = {}; t.header.forEach(function (n, i) { c[n] = i; });
       var row = t.rows.filter(function (r) {

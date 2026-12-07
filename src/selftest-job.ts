@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { easternOffsetMinutes, instantOf, simNow } from "./clock.js";
 import { decodeLive } from "./live.js";
+import { reorderHeadToHead } from "./rename.js";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { unpackDayBuffer } from "./daybuffer.js";
 import { makeSampleLeague } from "./data/sample.js";
 import { runJob, type JobReport } from "./job.js";
@@ -378,6 +380,57 @@ test("job: a whole season, hour by hour, with edits, missed runs and nothing rev
   assert.ok(batting.rows.length > 0 && batting.rows.every((r) => r[avg] === null), "rates are left for the page to compute");
   assert.ok(batting.rows.some((r) => typeof r[batting.header.indexOf("H")] === "number"));
   t.cleanup();
+});
+
+test("job: a team renamed mid-match-day (MIA to FLA) carries on exactly as if it had always been FLA", async () => {
+  // Two copies of the same league. B's saved data is turned back into the old code after the first reveal, as it was on
+  // 2026-12-07; the next runs must give B exactly what A gets.
+  const a = tmp(), b = tmp();
+  const sheetsA = makeSheets(sampleTeams("rn"), "2026-12-07"), sheetsB = makeSheets(sampleTeams("rn"), "2026-12-07");
+  for (const sh of [sheetsA, sheetsB]) { await new PrivateStore(sh).ensure(); await new PrivateStore(sh).saveSeed("rename-seed"); }
+  const runA = (d: string, h: string) => runJob({ sheets: sheetsA, dataDir: a.dir, siteDataDir: a.site, now: at(d, h) });
+  const runB = (d: string, h: string) => runJob({ sheets: sheetsB, dataDir: b.dir, siteDataDir: b.site, now: at(d, h) });
+  for (const [d, h] of [["2026-12-07", "06:05"], ["2026-12-07", "07:30"]] as const) { await runA(d, h); await runB(d, h); }
+
+  const toOld = (text: string): string => text.replace(/(^|[|>"-])FLA(?=$|[|>"-])/g, "$1MIA").replace(/Florida Mutineers/g, "Miami Mutineers");
+  const st = JSON.parse(toOld(readFileSync(join(b.dir, "state.json"), "utf8"))) as PublicData;
+  st.league.book = reorderHeadToHead(st.league.book);
+  writeFileSync(join(b.dir, "state.json"), JSON.stringify(st));
+  writeFileSync(join(b.dir, "announce.json"), toOld(readFileSync(join(b.dir, "announce.json"), "utf8")));
+  const playsDir = join(b.dir, "plays", "2026-12-07");
+  let renamedFiles = 0;
+  for (const f of readdirSync(playsDir)) {
+    const to = toOld(f.replace(/\.json$/, "")).replace(/-FLA-|-FLA$/g, (m) => m.replace("FLA", "MIA")) + ".json";
+    const text = toOld(readFileSync(join(playsDir, f), "utf8"));
+    rmSync(join(playsDir, f)); writeFileSync(join(playsDir, to), text);
+    if (to !== f) renamedFiles++;
+  }
+  const store = new PrivateStore(sheetsB);
+  const key = dayKey({ season: 1, day: 0, date: "2026-12-07", kind: "regular" });
+  const packed = (await store.loadDay(key))!;
+  const oldDay = gzipSync(toOld(gunzipSync(Buffer.from(packed, "base64")).toString("utf8"))).toString("base64");
+  await store.saveDay(key, 0, oldDay);
+  const rows = sheetsB.rows("Players"), col = rows[0]!.indexOf("Team");
+  sheetsB.setTab("Players", rows.map((r, i) => (i === 0 ? r : r.map((c, j) => (j === col && (c === "FLA" || c === "Florida Mutineers") ? (i % 2 ? "MIA" : "Miami Mutineers") : c)))));
+  assert.ok(readFileSync(join(b.dir, "state.json"), "utf8").includes('"MIA"') && renamedFiles > 0, "B really holds the old code now");
+
+  for (const [d, h] of [["2026-12-07", "09:00"], ["2026-12-07", "20:00"], ["2026-12-08", "06:05"], ["2026-12-08", "23:00"]] as const) {
+    const ra = await runA(d, h), rb = await runB(d, h);
+    assert.equal(rb.ok, true, rb.warnings.join());
+    assert.equal(rb.revealed, ra.revealed);
+  }
+  const strip = (t: string) => t.replace(/"updated":"[^"]*"/, "");
+  assert.equal(readFileSync(join(b.dir, "state.json"), "utf8"), readFileSync(join(a.dir, "state.json"), "utf8"));
+  const annA = JSON.parse(readFileSync(join(a.dir, "announce.json"), "utf8")), annB = JSON.parse(readFileSync(join(b.dir, "announce.json"), "utf8"));
+  assert.deepStrictEqual(Object.keys(annB.posted).sort(), Object.keys(annA.posted).sort());
+  assert.equal(json(annB.pending), json(annA.pending));
+  for (const day of readdirSync(join(a.dir, "plays"))) {
+    assert.deepStrictEqual(readdirSync(join(b.dir, "plays", day)).sort(), readdirSync(join(a.dir, "plays", day)).sort());
+    for (const f of readdirSync(join(a.dir, "plays", day))) assert.equal(readFileSync(join(b.dir, "plays", day, f), "utf8"), readFileSync(join(a.dir, "plays", day, f), "utf8"), f);
+  }
+  assert.equal(strip(readFileSync(join(b.site, "grid.json"), "utf8")), strip(readFileSync(join(a.site, "grid.json"), "utf8")));
+  assert.ok(!readFileSync(join(b.dir, "state.json"), "utf8").includes('"MIA"'));
+  a.cleanup(); b.cleanup();
 });
 
 test("job: a mistake in the sheet stops the run, says where, and the next good run catches up", async () => {

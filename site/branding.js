@@ -79,8 +79,10 @@
   window.Brand = {
     ready: fetch("branding.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : { teams: [] }; }).catch(function () { return { teams: [] }; }).then(function (b) {
       (b.teams || []).forEach(function (t) {
-        var team = { id: t.id, name: t.name, emoji: t.emoji || "", primary: HEX.test(t.primary || "") ? t.primary : "", secondary: HEX.test(t.secondary || "") ? t.secondary : "" };
+        var team = { id: t.id, code: t.code || t.id, name: t.name, emoji: t.emoji || "", primary: HEX.test(t.primary || "") ? t.primary : "", secondary: HEX.test(t.secondary || "") ? t.secondary : "" };
         byId[t.id] = team; byName[t.name] = team;
+        // A renamed team is still found by its old code and name (old links, and a team followed before the rename).
+        (t.formerly || []).forEach(function (old) { byId[old] = byId[old] || team; byName[old] = byName[old] || team; if (window.Prefs && window.Prefs.followed() === old) window.Prefs.setFollowed(t.id); });
       });
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", controls); else controls();
     }),
@@ -91,7 +93,7 @@
     label: function (name) {
       var t = byName[name];
       if (!t) return esc(name);
-      var code = cb() ? '<span class="abbr">' + esc(t.id) + "</span> " : "";
+      var code = cb() ? '<span class="abbr">' + esc(t.code) + "</span> " : "";
       return (t.emoji ? esc(t.emoji) + " " : "") + code + esc(name);
     },
     /** Inline style that fills a card with the team's colours (primary, with a secondary stripe) and a readable text colour.
