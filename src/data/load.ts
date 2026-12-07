@@ -1,7 +1,7 @@
 // Loads the real player CSV and deals players onto the example teams at random (seeded, so it is repeatable).
 // Columns: Name; the 26 Blaseball attributes (see STAT_NAMES), entered as whole numbers 0..100; then one boon and one
 // bane for each of six categories: Direction (north..north-west), Day (Monday..Sunday), Date (0..9, the last digit
-// of the day of the month), Zodiac (Aries..Pisces), Time (dawn, morning, noon, afternoon,
+// of the day of the month), Zodiac (Aries..Pisces), Time (dawn, morning, midday, afternoon,
 // night) and Location (home, away). Headers look like "Direction-boon" / "Direction-bane". A blank cell
 // means no pick in that category. Each boon that matches the game adds 0.1 to the multiplier, each bane takes 0.1 off.
 
@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { makeRng, type Rng } from "../rng.js";
 import { EXAMPLE_TEAMS } from "./sample.js";
 import { FIELD_POSITIONS, ORIENTATION_KEYS, STAT_NAMES, type FactorName, type Picks, type Player, type Team } from "../types.js";
-import { FACTOR_KEYS } from "../types.js";
+import { FACTOR_KEYS, OLD_VALUES } from "../types.js";
 
 const DAY_NAMES: Record<string, string> = { monday: "mon", tuesday: "tue", wednesday: "wed", thursday: "thu", friday: "fri", saturday: "sat", sunday: "sun" };
 const DIR_NAMES: Record<string, string> = { north: "N", "north-east": "NE", east: "E", "south-east": "SE", south: "S", "south-west": "SW", west: "W", "north-west": "NW" };
@@ -22,7 +22,7 @@ const CATEGORIES: Record<string, FactorName> = {
 
 /** Turn a CSV cell into the internal key for that category, or throw with a message naming the player. */
 function pickKey(factor: FactorName, raw: string, who: string, column: string): string {
-  const v = raw.trim().toLowerCase();
+  const v0 = raw.trim().toLowerCase(), v = OLD_VALUES[v0] ?? v0;
   const key = factor === "parkOrientation" ? DIR_NAMES[v] : factor === "dayOfWeek" ? DAY_NAMES[v] : v;
   if (key === undefined || !FACTOR_KEYS[factor].includes(key)) {
     throw new Error(`${who}: "${raw}" is not a valid value for ${column}`);

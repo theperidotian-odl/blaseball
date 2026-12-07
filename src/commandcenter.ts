@@ -6,7 +6,7 @@ import { CONFIG } from "./config.js";
 import { weekdayIndex } from "./calendar.js";
 import { splitLine } from "./data/load.js";
 import type { League } from "./league.js";
-import { FACTOR_KEYS, STAT_NAMES, type FactorName, type Picks, type Player } from "./types.js";
+import { FACTOR_KEYS, OLD_VALUES, STAT_NAMES, type FactorName, type Picks, type Player } from "./types.js";
 import { valueLabel, type Category } from "./stats.js";
 
 /** The six pick columns, in the order of the player CSV. */
@@ -55,7 +55,7 @@ export const toCsv = (rows: (string | number | null | undefined)[][]): string =>
 export interface ApplyReport { changed: { id: string; name: string; what: string[] }[]; unchanged: number }
 
 const labelToKey = (c: (typeof PICK_COLUMNS)[number], raw: string, who: string, col: string): string => {
-  const want = raw.trim().toLowerCase();
+  const want0 = raw.trim().toLowerCase(), want = OLD_VALUES[want0] ?? want0;
   const key = FACTOR_KEYS[c.factor].find((k) => valueLabel(c.cat, k).toLowerCase() === want || k.toLowerCase() === want);
   if (key === undefined) throw new Error(`${who}: "${raw}" is not a valid ${col} (try one of: ${FACTOR_KEYS[c.factor].map((k) => valueLabel(c.cat, k)).join(", ")})`);
   return key;

@@ -259,10 +259,10 @@ Keep player CSVs and any `league.json` out of the repository (`.gitignore` alrea
 ## Site colours, following a team, colorblind mode
 
 - **Time of day.** `site/theme.js` recolours every page (background, header band, accents) by the league's time-of-day block
-  on the Eastern clock: dawn 5-7am pink, morning 8-10am yellow, noon 11am-1pm sky blue, afternoon 2-4pm orange, night 5pm-4am
+  on the Eastern clock: dawn 5-7am pink, morning 8-10am yellow, midday 11am-1pm sky blue, afternoon 2-4pm orange, night 5pm-4am
   purple. Around each change it fades over 10 minutes (5 before the hour to 5 after). Light or dark follows the viewer's device;
   each block has its own light and dark palette. `node tools/contrast.mjs` checks every palette and the fades against WCAG AA.
-  Add `?tod=noon` (or `?tod=10:57`) to a page's address to preview a block.
+  Add `?tod=midday` (or `?tod=10:57`) to a page's address to preview a block.
 - **Follow a team.** The header's Follow menu saves a team on that device. Its games are pinned to the top and highlighted on the
   live and schedule pages, its rows are highlighted on the standings and stats tables, and the rosters page opens on it.
 - **Colorblind mode.** A header checkbox, saved on the device. Team cards keep the page colours with a team-colour stripe,

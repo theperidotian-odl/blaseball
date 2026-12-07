@@ -1,7 +1,7 @@
 // Site colours by the league's time of day, plus the viewer's saved choices (followed team, colorblind mode).
 //
 // The colours follow the sim's own time-of-day blocks on the Eastern clock (the same blocks as the boons and banes):
-//   dawn 5-7am (pink), morning 8-10am (yellow), noon 11am-1pm (sky blue), afternoon 2-4pm (orange), night 5pm-4am (purple).
+//   dawn 5-7am (pink), morning 8-10am (yellow), midday 11am-1pm (sky blue), afternoon 2-4pm (orange), night 5pm-4am (purple).
 // Around each change the colours fade from one block to the next over 10 minutes (5 before the hour to 5 after).
 // Light or dark follows the viewer's device. Every pair used for text meets WCAG AA contrast in both (see tools/contrast.mjs).
 //
@@ -19,23 +19,23 @@
     light: {
       dawn:      { bg: "#fbeef3", panel: "#ffffff", stripe: "#fdf6f9", hover: "#f7e1ea", line: "#ebd3dd", muted: "#5e5560", accent: "#9c2257", accentInk: "#ffffff", head: "#f6bfd5", headInk: "#2a0f1c", follow: "#fde2ec", focus: "#9c2257", chip: "#ee9dbd", chipInk: "#2a0f1c" },
       morning:   { bg: "#fbf5d9", panel: "#ffffff", stripe: "#fdfaeb", hover: "#f4ebc0", line: "#e6dcae", muted: "#5b5745", accent: "#6e5400", accentInk: "#ffffff", head: "#f7d94f", headInk: "#2b2300", follow: "#fbeea6", focus: "#6e5400", chip: "#eec52a", chipInk: "#2b2300" },
-      noon:      { bg: "#e9f4fc", panel: "#ffffff", stripe: "#f4f9fd", hover: "#d8eaf7", line: "#cbdfee", muted: "#4f5d69", accent: "#1b5c8c", accentInk: "#ffffff", head: "#9dd3f5", headInk: "#0b2638", follow: "#d2ebfb", focus: "#1b5c8c", chip: "#6dbbeb", chipInk: "#0b2638" },
+      midday:    { bg: "#e9f4fc", panel: "#ffffff", stripe: "#f4f9fd", hover: "#d8eaf7", line: "#cbdfee", muted: "#4f5d69", accent: "#1b5c8c", accentInk: "#ffffff", head: "#9dd3f5", headInk: "#0b2638", follow: "#d2ebfb", focus: "#1b5c8c", chip: "#6dbbeb", chipInk: "#0b2638" },
       afternoon: { bg: "#fcefe2", panel: "#ffffff", stripe: "#fef7f0", hover: "#f7dfc8", line: "#edd3bb", muted: "#5f5348", accent: "#9a4300", accentInk: "#ffffff", head: "#fbb574", headInk: "#2e1400", follow: "#fde0c4", focus: "#9a4300", chip: "#f6964a", chipInk: "#2e1400" },
       night:     { bg: "#f0ecf8", panel: "#ffffff", stripe: "#f8f6fc", hover: "#e4dcf3", line: "#d9d0ec", muted: "#575168", accent: "#56379a", accentInk: "#ffffff", head: "#cbb6f0", headInk: "#1d1238", follow: "#e6dcfa", focus: "#56379a", chip: "#b39be6", chipInk: "#1d1238" },
     },
     dark: {
       dawn:      { bg: "#1c1317", panel: "#261a20", stripe: "#2b1e25", hover: "#33232c", line: "#45303b", muted: "#c0a9b4", accent: "#f4a6c6", accentInk: "#2a0f1c", head: "#5a2340", headInk: "#fde8f0", follow: "#4a2236", focus: "#f4a6c6", chip: "#7a2d55", chipInk: "#fde8f0" },
       morning:   { bg: "#1a1810", panel: "#232017", stripe: "#29261b", hover: "#312d20", line: "#433d2a", muted: "#bdb594", accent: "#f2d56b", accentInk: "#2b2300", head: "#4b3d08", headInk: "#fff6cf", follow: "#3d3510", focus: "#f2d56b", chip: "#66530c", chipInk: "#fff6cf" },
-      noon:      { bg: "#10181f", panel: "#17222b", stripe: "#1b2832", hover: "#21303b", line: "#2e4150", muted: "#a2b6c5", accent: "#8ccbf2", accentInk: "#0b2638", head: "#123e5c", headInk: "#e3f3fd", follow: "#143650", focus: "#8ccbf2", chip: "#1a5579", chipInk: "#e3f3fd" },
+      midday:    { bg: "#10181f", panel: "#17222b", stripe: "#1b2832", hover: "#21303b", line: "#2e4150", muted: "#a2b6c5", accent: "#8ccbf2", accentInk: "#0b2638", head: "#123e5c", headInk: "#e3f3fd", follow: "#143650", focus: "#8ccbf2", chip: "#1a5579", chipInk: "#e3f3fd" },
       afternoon: { bg: "#1d150f", panel: "#271d15", stripe: "#2d221a", hover: "#36291f", line: "#4a382a", muted: "#c7ad96", accent: "#f7ad6e", accentInk: "#2e1400", head: "#5a2d0b", headInk: "#feeadb", follow: "#4a2a12", focus: "#f7ad6e", chip: "#7a3e10", chipInk: "#feeadb" },
       night:     { bg: "#16121e", panel: "#1f1a2a", stripe: "#251f32", hover: "#2c253b", line: "#3c3350", muted: "#b3a8c9", accent: "#bba4ee", accentInk: "#1d1238", head: "#3a2468", headInk: "#efe8fd", follow: "#33255a", focus: "#bba4ee", chip: "#4f3289", chipInk: "#efe8fd" },
     },
   };
   var INK = { light: "#1c1f23", dark: "#e8eaed" };
-  var ORDER = ["night", "dawn", "morning", "noon", "afternoon"];
-  var LABEL = { dawn: "Dawn", morning: "Morning", noon: "Noon", afternoon: "Afternoon", night: "Night" };
+  var ORDER = ["night", "dawn", "morning", "midday", "afternoon"];
+  var LABEL = { dawn: "Dawn", morning: "Morning", midday: "Midday", afternoon: "Afternoon", night: "Night" };
   // the hour (Eastern) each block starts
-  var STARTS = [[5, "dawn"], [8, "morning"], [11, "noon"], [14, "afternoon"], [17, "night"]];
+  var STARTS = [[5, "dawn"], [8, "morning"], [11, "midday"], [14, "afternoon"], [17, "night"]];
 
   function blockAt(hour) {
     var b = "night";
@@ -52,8 +52,9 @@
   }
 
   /** The block now, and if a change is within 5 minutes, the block being faded to or from and how far (0 to 1). */
-  // ?tod=noon (or dawn, morning, afternoon, night) previews a block; ?tod=10:57 previews an Eastern clock time
+  // ?tod=midday (or dawn, morning, afternoon, night) previews a block; ?tod=10:57 previews an Eastern clock time
   var preview = (location.search.match(/[?&]tod=([\w:]+)/) || [])[1];
+  if (preview === "noon") preview = "midday"; // the old name of the block
 
   function phaseAt(ms) {
     var sec = easternSec(ms), half = FADE_MIN * 30;
@@ -107,9 +108,9 @@
   }
 
   // The tracker bar (built in branding.js): how far through this block the Eastern clock is, with the next block's emoji at the end.
-  var EMOJI = { dawn: "🐓", morning: "🍳", noon: "🌞", afternoon: "🫖", night: "🌛" };
-  var SPAN = { dawn: [5, 8], morning: [8, 11], noon: [11, 14], afternoon: [14, 17], night: [17, 29] }; // night runs to 5am
-  var NEXT = { dawn: "morning", morning: "noon", noon: "afternoon", afternoon: "night", night: "dawn" };
+  var EMOJI = { dawn: "🐓", morning: "🍳", midday: "🌞", afternoon: "🫖", night: "🌛" };
+  var SPAN = { dawn: [5, 8], morning: [8, 11], midday: [11, 14], afternoon: [14, 17], night: [17, 29] }; // night runs to 5am
+  var NEXT = { dawn: "morning", morning: "midday", midday: "afternoon", afternoon: "night", night: "dawn" };
   function trackerAt(ms) {
     var sec = easternSec(ms);
     if (preview && /^\d{1,2}:\d\d$/.test(preview)) { var hm = preview.split(":"); sec = +hm[0] * 3600 + +hm[1] * 60; }

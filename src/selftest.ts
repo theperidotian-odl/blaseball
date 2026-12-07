@@ -7,7 +7,9 @@ import { SAMPLE_AWAY, SAMPLE_HOME, makeSampleLeague, makeSampleTeam } from "./da
 import { simulateGame } from "./engine.js";
 import { deriveFactors, timePeriodAt, zodiacAt } from "./factors.js";
 import { League, type LeagueState } from "./league.js";
-import { applyPlayersCsv, applySettingsCsv, playerHeaders, playersTable, toCsv } from "./commandcenter.js";
+import { applyPlayersCsv, applySettingsCsv, pickChoices, playerHeaders, playersTable, toCsv } from "./commandcenter.js";
+import { renameDeep, renamePackedDay } from "./rename.js";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { clockAt, fmtClock, isMatchDay, mondayAfter, nextMatchDay, nextMonday, weekdayIndex } from "./calendar.js";
 import { playBracket } from "./playoffs.js";
 import { makeRng } from "./rng.js";
@@ -98,10 +100,17 @@ test("factor derivation: weekday, date digit, hour, eight directions", () => {
   assert.equal(deriveFactors({ date: "2026-12-30", hour: 0 }, { name: "x", orientation: "N" }).dateDigit, "0");
 });
 
-test("time of day: dawn 5-7, morning 8-10, noon 11-13, afternoon 14-16, night 17 and later", () => {
-  const expect: [number, string][] = [[5, "dawn"], [7, "dawn"], [8, "morning"], [10, "morning"], [11, "noon"], [13, "noon"],
+test("time of day: dawn 5-7, morning 8-10, midday 11-13, afternoon 14-16, night 17 and later", () => {
+  const expect: [number, string][] = [[5, "dawn"], [7, "dawn"], [8, "morning"], [10, "morning"], [11, "midday"], [13, "midday"],
     [14, "afternoon"], [16, "afternoon"], [17, "night"], [19, "night"], [23, "night"], [0, "night"], [4, "night"]];
   for (const [h, name] of expect) assert.equal(timePeriodAt(h), name, `hour ${h}`);
+});
+
+test("rename: the noon block's saved data becomes midday, and nothing else that holds the letters moves", () => {
+  const x = { "1|Regular|PHI|Time|Noon": 1, f: { timeOfDay: "noon" }, s: "afternoon", n: "Noonan", t: "Time|Afternoon" };
+  assert.deepStrictEqual(renameDeep(x), { "1|Regular|PHI|Time|Midday": 1, f: { timeOfDay: "midday" }, s: "afternoon", n: "Noonan", t: "Time|Afternoon" });
+  const packed = gzipSync(JSON.stringify({ games: [{ factors: { timeOfDay: "noon" } }] })).toString("base64");
+  assert.match(gunzipSync(Buffer.from(renamePackedDay(packed), "base64")).toString("utf8"), /"midday"/);
 });
 
 test("zodiac sign comes from the calendar date, with the usual boundaries", () => {
@@ -790,7 +799,7 @@ test("game clocks: length is ticks x 8 seconds, first pitch hour feeds the time-
     assert.equal(g.result.factors.timeOfDay, timePeriodAt(g.hour));
   }
   const byHour = (h: number) => league.games.find((g) => g.phase === "regular" && g.hour === h)!.result.factors.timeOfDay;
-  assert.deepEqual([6, 8, 11, 14].map(byHour), ["dawn", "morning", "noon", "afternoon"]);
+  assert.deepEqual([6, 8, 11, 14].map(byHour), ["dawn", "morning", "midday", "afternoon"]);
   const avg = league.games.reduce((a, g) => a + g.ticks, 0) / league.games.length;
   console.log(`    average game: ${avg.toFixed(0)} ticks = ${((avg * 8) / 60).toFixed(1)} minutes; ${league.games.length} games`);
   assert.ok(avg > 180 && avg < 300);
@@ -1115,6 +1124,12 @@ test("command center: edits apply by ID, bad rows change nothing, start date mus
   assert.equal(p3.stats.moxie, 0.99);
   assert.equal(p3.boons.dayOfWeek, "fri");
   assert.equal(all.find((p) => p.id === rows[4]![0])!.name, "Renamed Player");
+  // "Noon", the old name of the midday block, is still read as midday; the sheet's choices now say Midday
+  const timeBoon = head.indexOf("Time-boon"), oldWord = edited.map((r) => [...r]);
+  oldWord[3]![timeBoon] = "Noon";
+  applyPlayersCsv(league, csv(oldWord));
+  assert.equal(league.teams.flatMap((t) => t.players).find((p) => p.id === rows[3]![0])!.boons.timeOfDay, "midday");
+  assert.ok(pickChoices().Time!.includes("Midday") && !pickChoices().Time!.includes("Noon"));
 
   // a bad value anywhere changes nothing (row 5 would be valid on its own)
   const bad = edited.map((r) => [...r]);

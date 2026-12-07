@@ -33,8 +33,11 @@ export const FACTOR_NAMES = [
 export type FactorName = (typeof FACTOR_NAMES)[number];
 
 /** Allowed keys for each factor's sensitivity table. */
-/** Five blocks of first-pitch hour (Eastern): dawn 5-7, morning 8-10, noon 11-13, afternoon 14-16, night 17 and later (also 0-4). */
-export const TIME_KEYS = ["dawn", "morning", "noon", "afternoon", "night"] as const;
+/** Five blocks of first-pitch hour (Eastern): dawn 5-7, morning 8-10, midday 11-13, afternoon 14-16, night 17 and later (also 0-4).
+ *  "midday" was called "noon" until 2026-12-07; the old word is still accepted (OLD_VALUES). */
+export const TIME_KEYS = ["dawn", "morning", "midday", "afternoon", "night"] as const;
+/** Old words for a value, still accepted wherever a value is read in (the sheet, CSV files). */
+export const OLD_VALUES: Record<string, string> = { noon: "midday" };
 export type TimePeriod = (typeof TIME_KEYS)[number];
 export const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export const DIGIT_KEYS = Array.from({ length: 10 }, (_, i) => String(i)); // "0".."9"

@@ -12,14 +12,17 @@ import type { Book, TeamLine } from "./stats.js";
 
 export const TEAM_RENAMES: Record<string, string> = { MIA: "FLA" };
 export const NAME_RENAMES: Record<string, string> = { "Miami Mutineers": "Florida Mutineers" };
+// 2026-12-07: the "noon" time-of-day block became "midday" (the commissioner's decision). The same token rule moves it.
+export const VALUE_RENAMES: Record<string, string> = { noon: "midday", Noon: "Midday" };
+const TOKENS: Record<string, string> = { ...TEAM_RENAMES, ...VALUE_RENAMES };
 
-const OLD = Object.keys(TEAM_RENAMES);
+const OLD = Object.keys(TOKENS);
 // An old code as a whole token: on its own, or between "|", ">" or "-" (keys such as "s1|d0|slot3|MIA>PHI" or "2026|Regular|MIA|All|All").
 const TOKEN = OLD.length ? new RegExp(`(^|[|>-])(${OLD.join("|")})(?=$|[|>-])`, "g") : /$^/;
 
 export function renameText(s: string): string {
   if (NAME_RENAMES[s] !== undefined) return NAME_RENAMES[s]!;
-  return s.replace(TOKEN, (_, pre: string, code: string) => pre + TEAM_RENAMES[code]!);
+  return s.replace(TOKEN, (_, pre: string, code: string) => pre + TOKENS[code]!);
 }
 
 /** A copy of `x` with every old code (in values and in object keys) and every old team name replaced. */

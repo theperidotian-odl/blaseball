@@ -26,7 +26,7 @@ export function zodiacAt(date: string): Zodiac {
 }
 
 /**
- * The time-of-day block for a first-pitch hour (0-23, Eastern): dawn 5-7, morning 8-10, noon 11-13 (11am-1pm),
+ * The time-of-day block for a first-pitch hour (0-23, Eastern): dawn 5-7, morning 8-10, midday 11-13 (11am-1pm),
  * afternoon 14-16 (2-4pm), night 17 and later. Hours 0-4 are also "night" (games can't start before 5am anyway).
  */
 export function timePeriodAt(hourLocal: number): TimePeriod {
