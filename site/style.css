@@ -86,8 +86,9 @@ body { transition: background-color .6s; }
 .top > * { grid-column: 1; }
 .prefs { grid-column: 2; grid-row: 1 / span 4; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: .88rem; }
 .prefrow { display: flex; gap: 6px; align-items: center; }
+.prefs .pill:hover { filter: brightness(1.05); }
 .prefs .pill {
-  font: inherit; font-weight: 600; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
+  font: inherit; font-weight: 600; color: var(--chip-ink); background: var(--chip); border: 1px solid rgba(0, 0, 0, .12); border-radius: 999px;
   padding: 5px 12px; min-height: 34px; cursor: pointer; white-space: nowrap; box-shadow: 0 2px 0 var(--line), 0 3px 8px rgba(0, 0, 0, .14);
 }
 .prefs .pill[aria-pressed="true"], .prefs .pill[aria-expanded="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); box-shadow: inset 0 3px 6px rgba(0, 0, 0, .35); }

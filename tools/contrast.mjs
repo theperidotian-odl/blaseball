@@ -16,7 +16,7 @@ const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) +
 const mix = (a, b, t) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.substr(i, 2), 16) + (parseInt(b.substr(i, 2), 16) - parseInt(a.substr(i, 2), 16)) * t).toString(16).padStart(2, "0")).join("");
 
 const TEXT = [["ink", "bg"], ["ink", "panel"], ["ink", "stripe"], ["ink", "hover"], ["ink", "follow"], ["muted", "bg"], ["muted", "panel"], ["muted", "stripe"], ["muted", "follow"],
-  ["accentInk", "accent"], ["headInk", "head"], ["accent", "panel"], ["accent", "bg"]];
+  ["accentInk", "accent"], ["headInk", "head"], ["chipInk", "chip"], ["accent", "panel"], ["accent", "bg"]];
 const UI = [["focus", "bg"], ["focus", "panel"]];
 let bad = 0, worst = 99;
 function check(name, p, ink) {
