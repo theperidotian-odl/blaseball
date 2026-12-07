@@ -23,11 +23,19 @@
     var ms = guess - offsetAt(guess);
     return guess - offsetAt(ms);
   }
+  // The viewer's own time zone. Browsers that will not say where the viewer is report none, "Etc/Unknown" or plain UTC
+  // (privacy modes); the league's Eastern clock is used then.
+  var LOCAL = (function () {
+    var z = "";
+    try { z = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { /* very old browser */ }
+    return z && !/^(UTC|Etc\/(UTC|GMT|Unknown|Universal|Zulu))$/i.test(z) ? z : "";
+  })();
+  var SHOWN_TZ = LOCAL || ET;
   function timeText(date, sec) {
-    return new Date(instant(date, sec)).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+    return new Date(instant(date, sec)).toLocaleTimeString([], { timeZone: SHOWN_TZ, hour: "numeric", minute: "2-digit", timeZoneName: "short" });
   }
   function dayText(date, sec) {
-    return new Date(instant(date, sec)).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+    return new Date(instant(date, sec)).toLocaleDateString([], { timeZone: SHOWN_TZ, weekday: "short", month: "short", day: "numeric" });
   }
   function todayET() { return new Date().toLocaleDateString("en-CA", { timeZone: ET }); }
 
@@ -113,7 +121,7 @@
     var tabs = [["day", "By match day"], ["team", "By team"], ["grid", "Season grid"]];
     view.innerHTML = '<div class="tabs">' + tabs.map(function (t) { return '<button type="button" data-mode="' + t[0] + '" aria-pressed="' + (mode === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
       (mode === "day" ? byDay() : mode === "team" ? byTeam() : grid()) +
-      '<p class="note">Start times are shown in your time zone (' + esc(Intl.DateTimeFormat().resolvedOptions().timeZone) + "). Records are the current standings.</p>";
+      '<p class="note">' + (LOCAL ? "Start times are shown in your time zone (" + esc(LOCAL) + ")." : "Your browser did not share a time zone, so start times are shown in Eastern time (the league's clock).") + " Records are the current standings.</p>";
   }
 
   view.addEventListener("click", function (ev) {
