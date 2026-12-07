@@ -81,18 +81,18 @@ body { transition: background-color .6s; }
 .top .muted { opacity: .9; }
 .top a:focus-visible { outline: 3px solid var(--head-ink); outline-offset: 2px; }
 
-/* ---- Top right corner: your team, colorblind, league time ------------------------------------------ */
-.top { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; align-items: start; }
-.top > * { grid-column: 1; }
-.prefs { grid-column: 2; grid-row: 1 / span 4; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: .88rem; }
+/* ---- Title strip: the page title with Your team, Colorblind and the league clock, in a deeper shade --------- */
+.titlebar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px;
+  background: var(--chip); color: var(--chip-ink); margin: -14px -18px 10px; padding: 12px 18px; }
+.titlebar h1 { color: var(--chip-ink); }
+.prefs { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; font-size: .88rem; }
 .prefrow { display: flex; gap: 6px; align-items: center; }
-.prefs .pill:hover { filter: brightness(1.05); }
 .prefs .pill {
-  font: inherit; font-weight: 600; color: var(--chip-ink); background: var(--chip); border: 1px solid rgba(0, 0, 0, .12); border-radius: 999px;
+  font: inherit; font-weight: 600; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
   padding: 5px 12px; min-height: 34px; cursor: pointer; white-space: nowrap; box-shadow: 0 2px 0 var(--line), 0 3px 8px rgba(0, 0, 0, .14);
 }
 .prefs .pill[aria-pressed="true"], .prefs .pill[aria-expanded="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); box-shadow: inset 0 3px 6px rgba(0, 0, 0, .35); }
-.prefs .pill:focus-visible, .prefs .menu button:focus-visible { outline: 3px solid var(--head-ink); outline-offset: 2px; }
+.prefs .pill:focus-visible, .prefs .menu button:focus-visible { outline: 3px solid var(--chip-ink); outline-offset: 2px; }
 .follow { position: relative; }
 .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; list-style: none; margin: 0; padding: 6px; min-width: 240px; max-height: 70vh; overflow: auto;
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
@@ -101,7 +101,7 @@ body { transition: background-color .6s; }
 .menu button[aria-checked="true"] { background: var(--follow); font-weight: 700; }
 .menu button[aria-checked="true"]::before { content: "★ "; color: var(--accent); }
 .prefs .tod { font-variant-numeric: tabular-nums; font-weight: 600; opacity: .95; }
-@media (max-width: 700px) { .top { grid-template-columns: 1fr; } .prefs { grid-column: 1; grid-row: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; } .menu { right: auto; left: 0; } }
+@media (max-width: 700px) { .prefs { justify-content: flex-start; } .menu { right: auto; left: 0; } }
 
 /* ---- A followed team ------------------------------------------------------------------------------------ */
 tr.followed > td, tr.followed > th { background: var(--follow) !important; }

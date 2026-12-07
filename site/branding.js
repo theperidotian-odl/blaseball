@@ -30,17 +30,20 @@
     var bar = document.createElement("div");
     bar.id = "prefs";
     bar.className = "prefs";
-    bar.innerHTML = '<div class="prefrow">' +
+    bar.innerHTML = '<div class="tod" id="todclock" title="The league\'s time of day and the time in New York. The site\'s colours follow it."></div><div class="prefrow">' +
       '<div class="follow"><button type="button" class="pill" id="followbtn" aria-haspopup="true" aria-expanded="false" aria-controls="followmenu"></button>' +
       '<ul class="menu" id="followmenu" role="menu" hidden>' +
       '<li role="none"><button type="button" role="menuitemradio" data-id="">No team</button></li>' +
       teams.map(function (t) { return '<li role="none"><button type="button" role="menuitemradio" data-id="' + esc(t.id) + '">' + esc(t.name) + (t.emoji ? " " + esc(t.emoji) : "") + "</button></li>"; }).join("") +
       "</ul></div>" +
-      '<button type="button" class="pill" id="cbbtn" aria-pressed="false">Colorblind</button></div>' +
-      '<div class="tod" id="todclock" title="The league\'s time of day and the time in New York. The site\'s colours follow it."></div>';
-    // beside the page title, so the page bar below stays where it was
+      '<button type="button" class="pill" id="cbbtn" aria-pressed="false">Colorblind</button></div>';
+    // the title and these controls share the title strip, a deeper shade than the rest of the header
+    var strip = document.createElement("div");
+    strip.className = "titlebar";
     var h1 = top.querySelector("h1");
-    if (h1) h1.insertAdjacentElement("afterend", bar); else top.appendChild(bar);
+    top.insertBefore(strip, top.firstChild);
+    if (h1) strip.appendChild(h1);
+    strip.appendChild(bar);
     var btn = bar.querySelector("#followbtn"), menu = bar.querySelector("#followmenu"), cbb = bar.querySelector("#cbbtn");
     function sync() {
       var t = byId[window.Prefs.followed()];
