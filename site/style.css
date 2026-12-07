@@ -71,3 +71,31 @@ button.btn {
   th, td { padding: 6px 8px; }
   .filters select, .filters input[type="search"] { min-width: 0; }
 }
+
+/* ---- Time-of-day colours (theme.js sets the variables) ------------------------------------------------ */
+:root { --head: var(--accent); --head-ink: var(--accent-ink); --follow: var(--hover); }
+body { transition: background-color .6s; }
+.top { background: var(--head); color: var(--head-ink); border-radius: 0 0 16px 16px; padding: 14px 18px 12px; }
+.top .muted, .top a { color: var(--head-ink); }
+.top a { text-decoration: underline; text-underline-offset: 2px; }
+.top .muted { opacity: .9; }
+.top a:focus-visible, .prefs select:focus-visible, .prefs input:focus-visible { outline: 3px solid var(--head-ink); outline-offset: 2px; }
+
+/* ---- Viewer choices bar ------------------------------------------------------------------------------- */
+.top { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; align-items: start; }
+.top > * { grid-column: 1; }
+.prefs { grid-column: 2; grid-row: 1 / span 4; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: .85rem; }
+@media (max-width: 700px) { .top { grid-template-columns: 1fr; } .prefs { grid-column: 1; grid-row: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 8px; } .prefs .tod { margin-left: 0; } }
+.prefs label { display: inline-flex; align-items: center; gap: 6px; }
+.prefs select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; min-height: 32px; max-width: 220px; }
+.prefs input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
+.prefs .tod { opacity: .9; }
+
+/* ---- A followed team ------------------------------------------------------------------------------------ */
+tr.followed > td, tr.followed > th { background: var(--follow) !important; }
+tr.followed > :first-child { box-shadow: inset 4px 0 0 var(--accent); }
+.followed-card { outline: 3px solid var(--accent); outline-offset: 2px; }
+.star-follow::before { content: "★ "; color: var(--accent); }
+
+/* ---- Colorblind mode: nothing depends on hue alone ------------------------------------------------------- */
+.abbr { display: inline-block; font-size: .75em; font-weight: 700; letter-spacing: .04em; padding: 0 5px; border: 1px solid currentColor; border-radius: 4px; vertical-align: 1px; }

@@ -20,6 +20,29 @@
     return withBlack >= withWhite ? "#000000" : "#ffffff";
   }
 
+  function cb() { return !!(window.Prefs && window.Prefs.colorblind()); }
+
+  // The viewer's choices, in the page header: the team to follow and colorblind mode, saved on this device (theme.js).
+  function controls() {
+    var top = document.querySelector("header.top");
+    if (!top || !window.Prefs || document.getElementById("prefs")) return;
+    var teams = Object.keys(byId).map(function (k) { return byId[k]; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+    var f = window.Prefs.followed();
+    var bar = document.createElement("div");
+    bar.id = "prefs";
+    bar.className = "prefs";
+    bar.innerHTML = '<label>Follow <select id="follow"><option value="">No team</option>' + teams.map(function (t) {
+      return '<option value="' + esc(t.id) + '"' + (t.id === f ? " selected" : "") + ">" + esc((t.emoji ? t.emoji + " " : "") + t.name) + "</option>";
+    }).join("") + "</select></label>" +
+      '<label class="check"><input type="checkbox" id="cbmode"' + (cb() ? " checked" : "") + "> Colorblind mode</label>" +
+      '<span class="tod" title="The league\'s time of day (Eastern). The site\'s colours follow it.">League time: <b id="todbadge">' + esc(window.Prefs.label[window.Prefs.block()]) + "</b></span>";
+    // beside the page title, so the links and tabs below stay where they were
+    var h1 = top.querySelector("h1");
+    if (h1) h1.insertAdjacentElement("afterend", bar); else top.appendChild(bar);
+    bar.querySelector("#follow").addEventListener("change", function (e) { window.Prefs.setFollowed(e.target.value); });
+    bar.querySelector("#cbmode").addEventListener("change", function (e) { window.Prefs.setColorblind(e.target.checked); });
+  }
+
   function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
 
   window.Brand = {
@@ -28,22 +51,39 @@
         var team = { id: t.id, name: t.name, emoji: t.emoji || "", primary: HEX.test(t.primary || "") ? t.primary : "", secondary: HEX.test(t.secondary || "") ? t.secondary : "" };
         byId[t.id] = team; byName[t.name] = team;
       });
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", controls); else controls();
     }),
     byId: function (id) { return byId[id]; },
     byName: function (name) { return byName[name]; },
-    /** The team's name with its emoji in front, as safe HTML. Anything that is not a team name comes back escaped as it is. */
+    /** The team's name with its emoji in front, as safe HTML. Anything that is not a team name comes back escaped as it is.
+     *  In colorblind mode the team's code is added, so a team never depends on its colours to be told apart. */
     label: function (name) {
       var t = byName[name];
-      return t && t.emoji ? esc(t.emoji) + " " + esc(name) : esc(name);
+      if (!t) return esc(name);
+      var code = cb() ? '<span class="abbr">' + esc(t.id) + "</span> " : "";
+      return (t.emoji ? esc(t.emoji) + " " : "") + code + esc(name);
     },
-    /** Inline style that fills a card with the team's colours (primary, with a secondary stripe) and a readable text colour. */
+    /** Inline style that fills a card with the team's colours (primary, with a secondary stripe) and a readable text colour.
+     *  In colorblind mode the card stays on the page colours and the team's colours become a stripe at its left edge. */
     cardStyle: function (id) {
       var t = byId[id];
       if (!t || !t.primary) return "";
+      if (cb()) return "background:var(--panel);color:var(--ink);box-shadow:inset 6px 0 0 " + t.primary + ",inset 12px 0 0 " + (t.secondary || t.primary) + ";padding-left:20px;--on2:var(--ink);";
       var sec = t.secondary || t.primary;
       return "background:linear-gradient(90deg," + t.primary + " 0," + t.primary + " 88%," + sec + " 88%," + sec + " 100%);color:" + textOn(t.primary) + ";--on2:" + textOn(sec) + ";";
     },
     textOn: textOn,
+    /** The team the viewer follows on this device ("" for none). */
+    followed: function () { return window.Prefs ? window.Prefs.followed() : ""; },
+    /** True when the game, row or team involves the followed team. Takes team ids or names. */
+    isFollowed: function () {
+      var f = window.Prefs ? window.Prefs.followed() : "";
+      if (!f) return false;
+      var t = byId[f];
+      for (var i = 0; i < arguments.length; i++) if (arguments[i] === f || (t && arguments[i] === t.name)) return true;
+      return false;
+    },
+    colorblind: cb,
     /** A favicon (SVG data address) showing the team's emoji. */
     favicon: function (id) {
       var t = byId[id];

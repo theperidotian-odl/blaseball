@@ -49,8 +49,14 @@
       var h = '<details class="sday"' + (i === firstOpen ? " open" : "") + "><summary><b>" + esc(dayText(d.date, d.games[0] ? d.games[0].sec : 43200)) + "</b> · " + esc(head(d)) + tag(d) + "</summary>";
       if (d.kind === "playoff") return h + '<p class="muted">The matchups are set by the standings and appear here when they are known.</p></details>';
       var games = d.games.slice().sort(function (a, b) { return a.sec - b.sec; }), last = -1;
+      // the followed team's games are pinned above the rest, with their own start times
+      var mine = games.filter(function (g) { return B.isFollowed(g.home, g.away); });
+      var rest = games.filter(function (g) { return !B.isFollowed(g.home, g.away); });
       h += "<table><thead><tr><th>Start</th><th>Away</th><th>Home</th></tr></thead><tbody>";
-      games.forEach(function (g) {
+      mine.forEach(function (g) {
+        h += '<tr class="followed"><td class="star-follow">' + esc(timeText(d.date, g.sec)) + "</td><td>" + label(g.away) + record(g.away) + "</td><td>" + label(g.home) + record(g.home) + "</td></tr>";
+      });
+      rest.forEach(function (g) {
         h += "<tr><td>" + (g.sec !== last ? esc(timeText(d.date, g.sec)) : "") + "</td><td>" + label(g.away) + record(g.away) + "</td><td>" + label(g.home) + record(g.home) + "</td></tr>";
         last = g.sec;
       });
@@ -70,7 +76,7 @@
   }
   function byTeam() {
     var all = ids();
-    if (!pickedTeam || all.indexOf(pickedTeam) < 0) pickedTeam = all[0];
+    if (!pickedTeam || all.indexOf(pickedTeam) < 0) pickedTeam = all.indexOf(B.followed()) >= 0 ? B.followed() : all[0];
     var h = '<div class="teams">' + all.map(function (id) {
       var t = B.byId(id);
       return '<button type="button" data-team="' + esc(id) + '" aria-pressed="' + (id === pickedTeam) + '" title="' + esc(name(id)) + '">' + esc(t && t.emoji ? t.emoji : id) + "</button>";
@@ -86,8 +92,10 @@
   function grid() {
     var days = data.days.filter(function (d) { return d.kind === "regular"; });
     var h = '<div class="gridwrap"><table class="grid"><thead><tr><th class="l">Team</th>' + days.map(function (d) { return "<th>" + esc(dayText(d.date, 43200)) + "<br>Day " + d.seasonDay + "</th>"; }).join("") + "</tr></thead><tbody>";
-    ids().forEach(function (id) {
-      h += '<tr><th class="l" scope="row">' + label(id) + record(id) + "</th>";
+    var order = ids();
+    order.sort(function (a, b) { return B.isFollowed(b) - B.isFollowed(a); });
+    order.forEach(function (id) {
+      h += "<tr" + (B.isFollowed(id) ? ' class="followed"' : "") + '><th class="l" scope="row">' + label(id) + record(id) + "</th>";
       days.forEach(function (d) {
         var gs = d.games.filter(function (g) { return g.home === id || g.away === id; }).sort(function (a, b) { return a.sec - b.sec; });
         h += '<td class="' + (status(d) === "played" ? "past" : "") + '">' + gs.map(function (g) {
@@ -114,6 +122,8 @@
     if (b.dataset.mode) { mode = b.dataset.mode; draw(); }
     else if (b.dataset.team) { pickedTeam = b.dataset.team; draw(); }
   });
+
+  window.addEventListener("prefs", function () { if (data) draw(); });
 
   function get(f) { return fetch("data/" + f + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(f); return r.json(); }); }
   B.ready.then(function () {

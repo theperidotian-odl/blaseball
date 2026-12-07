@@ -42,3 +42,12 @@
 .teamrow { padding: 6px 10px; border-radius: 10px; margin-bottom: 4px; }
 .teamrow.bat { outline: 3px solid var(--lamp-on); outline-offset: -3px; color: inherit; }
 .gcard .row > span:last-child, .teamrow > span:last-child { color: var(--on2, inherit); margin: -4px -8px -4px 0; padding: 4px 8px; min-width: 2.2em; text-align: right; }
+/* Colorblind mode: lit and unlit lamps and bases differ by shape and lightness, not only hue */
+html.cb .livepage { --live: #d55e00; }
+html.cb .lamp { background: transparent; border: 2px solid var(--muted); }
+html.cb .lamp.on, html.cb .lamp.out.on { background: var(--ink); border-color: var(--ink); }
+html.cb .diamond .base { fill: transparent; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 3 2; }
+html.cb .diamond .base.on { fill: var(--ink); stroke: var(--ink); stroke-dasharray: none; }
+html.cb .teamrow.bat { outline-color: var(--ink); }
+html.cb .teamrow.bat > span:first-child::after { content: " ◀ batting"; font-size: .7em; font-weight: 600; }
+html.cb .feed li.run { border-left-color: var(--ink); }
