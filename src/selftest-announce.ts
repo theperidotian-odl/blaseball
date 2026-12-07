@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  FIELDS, LIMITS, addPending, announce, chunkEmbeds, gameLink, loadAnnounce, loadTemplate, payloadOf, recorder, renderGame,
+  FIELDS, LIMITS, addPending, emojiLineScore, fieldsOf, announce, chunkEmbeds, gameLink, loadAnnounce, loadTemplate, payloadOf, recorder, renderGame,
   saveAnnounce, templateProblems, webhookSender, type Announcement, type Embed, type Send, type Template,
 } from "./announce.js";
 import { instantOf } from "./clock.js";
@@ -213,9 +213,9 @@ await test("payloads stay within Discord's limits and mentions are off", () => {
   assert.ok(parts.length > 1 && parts.every((c) => c.reduce((s, x) => s + x.title.length + x.description.length, 0) <= LIMITS.perMessage));
 });
 
-await test("regular games show standings, playoff games show the series, and the link points at the game page", () => {
+await test("regular games show the emoji line score, playoff games also the series, and the link points at the game page", () => {
   const e = renderGame(day.items[0]!, TEMPLATE);
-  assert.ok(e.description.includes("rank") && !e.description.includes("Series"));
+  assert.ok(e.description.startsWith("⚾|1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣9️⃣") && !e.description.includes("Series") && !e.description.includes("rank"));
   assert.ok(e.url.startsWith("https://theperidotian-odl.github.io/blaseball/game.html#d=2026-12-07"));
   // a whole season, to reach the playoffs
   const teams = makeSampleLeague(10, "po");
@@ -237,6 +237,20 @@ await test("regular games show standings, playoff games show the series, and the
   assert.ok(text.description.includes("Series:") && text.description.includes("game 1"));
 });
 
+await test("the emoji line score: blanks, 💤 for an unplayed half, 🔟 then 1️⃣ for extra innings, keycap totals, ✅ and ❌", () => {
+  const base = day.items[0]!;
+  const a: Announcement = { ...base, away: { ...base.away, id: "TOR", score: 2 }, home: { ...base.home, id: "SFS", score: 1 },
+    lineScore: { away: [0, 0, 0, 0, 2, 0, 0, 0, 0], home: [0, 0, 0, 0, 0, 0, 1, 0, 0] } };
+  assert.equal(emojiLineScore(a, { TOR: "🍁", SFS: "🌉" }),
+    "⚾|1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣9️⃣|➕🇼\n🍁|⬜⬜⬜⬜2️⃣⬜⬜⬜⬜|2️⃣✅\n🌉|⬜⬜⬜⬜⬜⬜1️⃣⬜⬜|1️⃣❌");
+  const home = { ...a, away: { ...a.away, score: 1 }, home: { ...a.home, score: 12 }, lineScore: { away: [1, 0, 0, 0, 0, 0, 0, 0, 0], home: [10, 2, 0, 0, 0, 0, 0, 0] } };
+  assert.equal(emojiLineScore(home, { TOR: "🍁", SFS: "🌉" }).split("\n")[2], "🌉|🔟2️⃣⬜⬜⬜⬜⬜⬜💤|1️⃣2️⃣✅");
+  const extra = { ...a, lineScore: { away: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1], home: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0] } };
+  assert.equal(emojiLineScore(extra).split("\n")[0], "⚾|1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣9️⃣🔟1️⃣|➕🇼");
+  const old = { ...a }; delete old.lineScore;
+  assert.equal(emojiLineScore(old, { TOR: "🍁", SFS: "🌉" }), "🍁|2️⃣✅\n🌉|1️⃣❌", "games recorded before line scores were kept show totals");
+});
+
 await test("an announcement holds only public facts (no attributes) and the template file is loadable from disk", () => {
   const dump = JSON.stringify(day.items);
   for (const k of ["buoyancy", "patheticism", "tragicness", "boons", "banes", "stats", "attributes"]) assert.ok(!dump.includes(`"${k}"`), k);
@@ -251,7 +265,7 @@ await test("jersey numbers show as #13 Name in hitter and starter lines, and are
   a.awayStarter.number = 7;
   a.hitters[0]!.number = 13;
   const text = renderGame(a, TEMPLATE).description;
-  assert.ok(text.includes(`#13 ${a.hitters[0]!.name}`) && text.includes("#7 "));
+  assert.ok(text.includes(`#13 ${a.hitters[0]!.name}`) && fieldsOf(a, TEMPLATE).awayStarterNumbered!.startsWith("#7 "));
   delete a.awayStarter.number;
   delete a.hitters[0]!.number;
   const plain = renderGame(a, TEMPLATE).description;

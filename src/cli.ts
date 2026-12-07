@@ -108,8 +108,15 @@ switch (cmd) {
     const now = arg("now") ? Date.parse(arg("now")!) : Date.now();
     if (Number.isNaN(now)) throw new Error("--now must be a date and time such as 2026-12-07T15:00:00Z");
     if (!dry && !baseline && !url) { console.log(`${envName} is not set: nothing was posted.`); break; }
+    const template = loadTemplate(arg("template", join(dirname(state), TEMPLATE_FILE))!);
+    // Team emoji for the emoji line score, from the site's branding file (the same emoji the website shows).
+    const branding = arg("branding", "site/branding.json")!;
+    if (existsSync(branding)) {
+      const b = JSON.parse(readFileSync(branding, "utf8")) as { teams?: { id: string; emoji?: string }[] };
+      template.emoji = Object.fromEntries((b.teams ?? []).filter((t) => t.emoji).map((t) => [t.id, t.emoji!]));
+    }
     const rep = await announce({
-      file, template: loadTemplate(arg("template", join(dirname(state), TEMPLATE_FILE))!), now, dryRun: dry, baseline,
+      file, template, now, dryRun: dry, baseline,
       ...(url && !dry && !baseline ? { send: webhookSender(url) } : {}), log: (l) => console.log(l),
     });
     if (dry) for (const p of rep.payloads) console.log(JSON.stringify(p, null, 1));

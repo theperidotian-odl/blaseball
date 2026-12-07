@@ -42,6 +42,8 @@ export interface Announcement {
   standings?: { away: StandingMove; home: StandingMove };
   /** Playoffs: the series after this game. */
   series?: { bestOf: number; awayWins: number; homeWins: number; over: boolean };
+  /** Runs per half inning (away[0] = top of the 1st). The home team's last entry is absent when it did not bat. Recorded from 2026-12-07. */
+  lineScore?: { away: number[]; home: number[] };
 }
 
 export interface StandingMove { recordBefore: string; recordAfter: string; rankBefore: number; rankAfter: number }
@@ -112,6 +114,7 @@ export function recorder(teams: Team[], buf: DayBuffer, into: Announcement[]): (
       awayStarter: starter(g.awayStarterId, winner === "" ? "" : winner === "away" ? "W" : "L"),
       homeStarter: starter(g.homeStarterId, winner === "" ? "" : winner === "home" ? "W" : "L"),
       hitters: hittersOf(g, name, num, side),
+      lineScore: { away: [...g.result.lineScore.away], home: [...g.result.lineScore.home] },
     };
     if (g.phase === "regular") {
       const move = (id: string): StandingMove => {
@@ -194,6 +197,8 @@ export interface Template {
   playoff: GameTemplate;
   /** The awards ceremony post. Optional: without it the built-in wording below is used. */
   awards?: AwardsTemplate;
+  /** Each team's emoji by team id, for the emoji line score. Not in the template file: read from site/branding.json when posting. */
+  emoji?: Record<string, string>;
 }
 
 export interface AwardsTemplate {
@@ -223,8 +228,9 @@ export const FIELDS = [
   "awayHitters", "homeHitters", "hitters",
   "awayRecord", "homeRecord", "awayRecordBefore", "homeRecordBefore", "awayRankBefore", "homeRankBefore", "awayRankAfter", "homeRankAfter", "awayRankChange", "homeRankChange",
   "awaySeriesWins", "homeSeriesWins", "seriesBestOf", "seriesOver", "link",
+  "awayEmoji", "homeEmoji", "emojiLineScore",
 ] as const;
-const HITTER_FIELDS = ["name", "number", "numbered", "team", "ab", "h", "hr", "rbi"];
+const HITTER_FIELDS = ["name", "number", "numbered", "team", "emoji", "ab", "h", "hr", "rbi"];
 /** A name with the jersey number in front ("#13 Ryann Gaines"), or just the name when there is no number. */
 const numbered = (name: string, n: number | undefined): string => (n === undefined ? name : `#${n} ${name}`);
 
@@ -269,11 +275,39 @@ export function gameLink(siteUrl: string, a: Announcement): string {
 
 const sign = (n: number): string => (n > 0 ? `+${n}` : String(n));
 
+// ---- The emoji line score ------------------------------------------------------------------------------------------------
+//
+//   ⚾|1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣9️⃣|➕🇼
+//   🍁|⬜⬜⬜⬜2️⃣⬜⬜⬜⬜|2️⃣✅
+//   🌉|⬜⬜⬜⬜⬜⬜1️⃣⬜💤|1️⃣❌
+//
+// A scoreless half is ⬜ and a half that was not played (the home team leading after the top of the last inning) is 💤.
+// Inning headers run 1 to 9, then 🔟 for the 10th, then start again at 1️⃣ for the 11th (the commissioner's choice).
+// Runs of 10 in a half are 🔟; anything else, and the totals, are written digit by digit in keycaps (12 runs = 1️⃣2️⃣).
+
+const KEYCAP = ["0️⃣", "1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣"];
+const keycaps = (n: number): string => (n === 10 ? "🔟" : [...String(n)].map((d) => KEYCAP[Number(d)]).join(""));
+const inningHead = (i: number): string => (i % 10 === 0 ? "🔟" : KEYCAP[i % 10]!);
+
+export function emojiLineScore(a: Announcement, emoji: Record<string, string> = {}): string {
+  const aw = a.away.score > a.home.score, hw = a.home.score > a.away.score;
+  const mark = (won: boolean, lost: boolean): string => (won ? "✅" : lost ? "❌" : "➖");
+  const ea = emoji[a.away.id] ?? a.away.id, eh = emoji[a.home.id] ?? a.home.id;
+  if (!a.lineScore) return `${ea}|${keycaps(a.away.score)}${mark(aw, hw)}\n${eh}|${keycaps(a.home.score)}${mark(hw, aw)}`;
+  const n = Math.max(a.lineScore.away.length, a.lineScore.home.length, 9);
+  const cells = (runs: number[]): string => Array.from({ length: n }, (_, i) => (i >= runs.length ? "💤" : runs[i]! === 0 ? "⬜" : keycaps(runs[i]!))).join("");
+  return [
+    `⚾|${Array.from({ length: n }, (_, i) => inningHead(i + 1)).join("")}|➕🇼`,
+    `${ea}|${cells(a.lineScore.away)}|${keycaps(a.away.score)}${mark(aw, hw)}`,
+    `${eh}|${cells(a.lineScore.home)}|${keycaps(a.home.score)}${mark(hw, aw)}`,
+  ].join("\n");
+}
+
 /** All the fields available for one game. A field that does not apply is an empty string. */
 export function fieldsOf(a: Announcement, t: Template): Record<string, string> {
   const hit = (side: "away" | "home"): string[] =>
     a.hitters.filter((h) => h.team === side).slice(0, t.topHittersPerTeam).map((h) =>
-      t.hitterLine.replace(PLACEHOLDER, (_, k: string) => ({ name: h.name, number: h.number === undefined ? "" : String(h.number), numbered: numbered(h.name, h.number), team: h.team === "away" ? a.away.name : a.home.name, ab: String(h.ab), h: String(h.h), hr: String(h.hr), rbi: String(h.rbi) } as Record<string, string>)[k] ?? ""));
+      t.hitterLine.replace(PLACEHOLDER, (_, k: string) => ({ name: h.name, number: h.number === undefined ? "" : String(h.number), numbered: numbered(h.name, h.number), team: h.team === "away" ? a.away.name : a.home.name, emoji: t.emoji?.[h.team === "away" ? a.away.id : a.home.id] ?? "", ab: String(h.ab), h: String(h.h), hr: String(h.hr), rbi: String(h.rbi) } as Record<string, string>)[k] ?? ""));
   const sp = a.awayStarter.decision === "W" ? a.awayStarter : a.homeStarter.decision === "W" ? a.homeStarter : undefined;
   const lp = a.awayStarter.decision === "L" ? a.awayStarter : a.homeStarter.decision === "L" ? a.homeStarter : undefined;
   const aw = a.away.score > a.home.score ? a.away : a.home.score > a.away.score ? a.home : undefined;
@@ -295,6 +329,7 @@ export function fieldsOf(a: Announcement, t: Template): Record<string, string> {
     awayRankChange: s ? sign(s.away.rankBefore - s.away.rankAfter) : "", homeRankChange: s ? sign(s.home.rankBefore - s.home.rankAfter) : "",
     awaySeriesWins: sr ? String(sr.awayWins) : "", homeSeriesWins: sr ? String(sr.homeWins) : "", seriesBestOf: sr ? String(sr.bestOf) : "", seriesOver: sr ? (sr.over ? "yes" : "") : "",
     link: gameLink(t.siteUrl, a),
+    awayEmoji: t.emoji?.[a.away.id] ?? "", homeEmoji: t.emoji?.[a.home.id] ?? "", emojiLineScore: emojiLineScore(a, t.emoji),
   };
 }
 
