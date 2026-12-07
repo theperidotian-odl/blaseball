@@ -110,23 +110,14 @@
     return h + "</tbody></table>";
   }
 
+  // Season grid: the match day result cards shared with Standings (scores from data/game-log.json, loaded on first use).
+  var log = null, logAsked = false;
   function grid() {
-    var days = data.days.filter(function (d) { return d.kind === "regular"; });
-    var h = '<div class="gridwrap"><table class="grid"><thead><tr><th class="l">Team</th>' + days.map(function (d) { return "<th>" + esc(dayText(d.date, 43200)) + "<br>Day " + d.seasonDay + "</th>"; }).join("") + "</tr></thead><tbody>";
-    var order = ids();
-    order.sort(function (a, b) { return B.isFollowed(b) - B.isFollowed(a); });
-    order.forEach(function (id) {
-      h += "<tr" + (B.isFollowed(id) ? ' class="followed"' : "") + '><th class="l" scope="row">' + label(id) + record(id) + "</th>";
-      days.forEach(function (d) {
-        var gs = d.games.filter(function (g) { return g.home === id || g.away === id; }).sort(function (a, b) { return a.sec - b.sec; });
-        h += '<td class="' + (status(d) === "played" ? "past" : "") + '">' + gs.map(function (g) {
-          var home = g.home === id, opp = home ? g.away : g.home, t = B.byId(opp);
-          return '<span title="' + esc((home ? "vs " : "at ") + name(opp) + ", " + timeText(d.date, g.sec)) + '">' + (home ? "" : "@") + esc(t && t.emoji ? t.emoji : opp) + "</span>";
-        }).join(" ") + "</td>";
-      });
-      h += "</tr>";
-    });
-    return h + '</tbody></table></div><p class="note">@ means away. Hover or tap a game for its start time. Played days are dimmed.</p>';
+    if (!logAsked) {
+      logAsked = true;
+      get("game-log.json").then(function (l) { log = l; }).catch(function () { log = null; }).then(function () { if (mode === "grid") draw(); });
+    }
+    return DayCards.render(data, log) + '<p class="note">Away team on the left, home team on the right. The winner is in bold on a tint of its own colour; – means the game has not finished yet. Press 📹 to watch a game again. Hide tucks a day away on this device.</p>';
   }
 
   function draw() {
@@ -139,7 +130,7 @@
 
   view.addEventListener("click", function (ev) {
     var b = ev.target.closest && ev.target.closest("button");
-    if (!b) return;
+    if (!b || b.classList.contains("hide")) return;
     if (b.dataset.mode) { mode = b.dataset.mode; draw(); }
     else if (b.dataset.team) { pickedTeam = b.dataset.team; draw(); }
   });

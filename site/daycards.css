@@ -1,0 +1,28 @@
+/* Results by match day: one card per day, side by side, a subheader per start time */
+h3.cards-season { font-size: 1rem; margin: 16px 0 8px; color: var(--muted); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; align-items: start; }
+.mday { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; }
+.mday > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; background: var(--stripe); border-bottom: 1px solid var(--line); }
+.mday.off > header { border-bottom: 0; }
+.mday > header .date { color: var(--muted); font-size: .85rem; margin-left: .5em; }
+.mday button.hide { font: inherit; font-size: .8rem; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink); cursor: pointer; }
+.mday button.hide:hover { background: var(--hover); }
+.slot { padding: 4px 10px; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); background: var(--stripe); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: center; }
+.mbody > .slot:first-child { border-top: 0; }
+.match { display: grid; grid-template-columns: 1fr 34px 1fr; align-items: stretch; border-bottom: 1px solid var(--line); }
+.match:last-child { border-bottom: 0; }
+.side { display: flex; align-items: center; gap: 6px; padding: 5px 8px; font-variant-numeric: tabular-nums; min-width: 0; }
+.side.away { justify-content: flex-end; }
+.side.home { justify-content: flex-start; }
+.side .tri { font-size: .85rem; letter-spacing: .02em; }
+.side .em { font-size: 1.05rem; }
+.side .sc { min-width: 1.4em; text-align: center; font-weight: 600; }
+.side.won { background: color-mix(in srgb, var(--tint) 24%, var(--panel)); font-weight: 800; }
+.side.won .sc { font-weight: 900; }
+.side.followed .tri { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.cam { display: flex; align-items: center; justify-content: center; text-decoration: none; border-left: 1px solid var(--line); border-right: 1px solid var(--line); font-size: .95rem; }
+a.cam:hover { background: var(--hover); }
+a.cam:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.cam.none { color: var(--muted); }
+.side.won.away { box-shadow: inset 4px 0 0 var(--tint); }
+.side.won.home { box-shadow: inset -4px 0 0 var(--tint); }
