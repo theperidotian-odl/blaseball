@@ -21,3 +21,23 @@
 /* Lifetime Elo after the record */
 .elo { color: var(--muted); font-size: .85em; font-variant-numeric: tabular-nums; margin-left: .3em; white-space: nowrap; }
 .elo::before { content: "Elo "; font-size: .85em; letter-spacing: .03em; }
+
+/* A match day: Away and Home meet at the middle around "@" */
+.daytbl { width: 100%; table-layout: fixed; }
+.daytbl th { padding: 7px 10px; }
+.daytbl .st { width: 9em; text-align: left; }
+.daytbl .aw { text-align: right; }
+.daytbl .hm { text-align: left; }
+.daytbl .at { width: 2.2em; text-align: center; color: var(--muted); padding-left: 0; padding-right: 0; }
+.daytbl .fv { width: 6.5em; text-align: right; }
+.daytbl td.aw, .daytbl td.hm { white-space: normal; }
+@media (max-width: 700px) {
+  .daytbl { font-size: .85rem; }
+  .daytbl th, .daytbl td { padding: 6px 4px; }
+  .daytbl .st { width: 4.6em; }
+  .daytbl .fv { width: 4.4em; }
+  .daytbl td.st, .daytbl th { white-space: normal; }
+  .daytbl th.fv { font-size: .8em; }
+  .daytbl .at { width: 1.4em; }
+  .daytbl .elo, .daytbl .rec { display: none; } /* phones: names only; records and Elo are on the standings */
+}

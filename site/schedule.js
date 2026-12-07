@@ -73,12 +73,12 @@
       // the followed team's games are pinned above the rest, with their own start times
       var mine = games.filter(function (g) { return B.isFollowed(g.home, g.away); });
       var rest = games.filter(function (g) { return !B.isFollowed(g.home, g.away); });
-      h += "<table><thead><tr><th>Start</th><th>Away</th><th>Home</th>" + (elo ? "<th>Favored</th>" : "") + "</tr></thead><tbody>";
+      h += '<table class="daytbl"><thead><tr><th class="st">Start</th><th class="aw">Away</th><th class="at" aria-hidden="true"></th><th class="hm">Home</th>' + (elo ? '<th class="fv">Favored</th>' : "") + "</tr></thead><tbody>";
       mine.forEach(function (g) {
-        h += '<tr class="followed"><td class="star-follow">' + esc(timeText(d.date, g.sec)) + "</td><td>" + label(g.away) + record(g.away) + "</td><td>" + label(g.home) + record(g.home) + "</td>" + (elo ? "<td>" + favored(g) + "</td>" : "") + "</tr>";
+        h += '<tr class="followed"><td class="st star-follow">' + esc(timeText(d.date, g.sec)) + "</td><td class=\"aw\">" + label(g.away) + record(g.away) + '</td><td class="at">@</td><td class="hm">' + label(g.home) + record(g.home) + "</td>" + (elo ? '<td class="fv">' + favored(g) + "</td>" : "") + "</tr>";
       });
       rest.forEach(function (g) {
-        h += "<tr><td>" + (g.sec !== last ? esc(timeText(d.date, g.sec)) : "") + "</td><td>" + label(g.away) + record(g.away) + "</td><td>" + label(g.home) + record(g.home) + "</td>" + (elo ? "<td>" + favored(g) + "</td>" : "") + "</tr>";
+        h += '<tr><td class="st">' + (g.sec !== last ? esc(timeText(d.date, g.sec)) : "") + "</td><td class=\"aw\">" + label(g.away) + record(g.away) + '</td><td class="at">@</td><td class="hm">' + label(g.home) + record(g.home) + "</td>" + (elo ? '<td class="fv">' + favored(g) + "</td>" : "") + "</tr>";
         last = g.sec;
       });
       return h + "</tbody></table></details>";
