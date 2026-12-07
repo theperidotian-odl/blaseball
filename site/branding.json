@@ -4,22 +4,22 @@
    "id": "PHI",
    "name": "Philadelphia Fusion",
    "emoji": "☢️",
-   "primary": "#FF7A00",
-   "secondary": "#111111"
+   "primary": "#FF9E1B",
+   "secondary": "#000000"
   },
   {
    "id": "NYXL",
    "name": "New York Excelsior",
    "emoji": "❌",
-   "primary": "#1E6FD9",
-   "secondary": "#0B1F4B"
+   "primary": "#0F57EA",
+   "secondary": "#171C38"
   },
   {
    "id": "FLA",
    "name": "Florida Mutineers",
    "emoji": "🏴‍☠️",
-   "primary": "#00C8E0",
-   "secondary": "#FF5FA8",
+   "primary": "#3BBFAD",
+   "secondary": "#FE3B1F",
    "formerly": [
     "MIA",
     "Miami Mutineers"
@@ -29,120 +29,120 @@
    "id": "MIN",
    "name": "Minnesota Rokkr",
    "emoji": "❄️",
-   "primary": "#111111",
-   "secondary": "#6A2CA0"
+   "primary": "#00B2E2",
+   "secondary": "#351F65"
   },
   {
    "id": "ATL",
    "name": "Atlanta Reign",
    "emoji": "🐦‍🔥",
-   "primary": "#D62828",
-   "secondary": "#C0C4CC"
+   "primary": "#363634",
+   "secondary": "#910F1B"
   },
   {
    "id": "CHI",
    "name": "Chicago Huntsmen",
    "emoji": "🪓",
-   "primary": "#1F8A3B",
-   "secondary": "#111111"
+   "primary": "#38754B",
+   "secondary": "#B58150"
   },
   {
    "id": "LAV",
    "name": "Los Angeles Valiant",
    "emoji": "👼",
-   "primary": "#1F8A3B",
-   "secondary": "#E0B000"
+   "primary": "#004438",
+   "secondary": "#FFD100"
   },
   {
    "id": "LAG",
    "name": "Los Angeles Gladiators",
    "emoji": "🦁",
-   "primary": "#6A2CA0",
-   "secondary": "#A66BFF"
+   "primary": "#F146F4",
+   "secondary": "#3C1053"
   },
   {
    "id": "DAL",
    "name": "Dallas Fuel",
    "emoji": "🛢️",
-   "primary": "#1E6FD9",
-   "secondary": "#FFFFFF"
+   "primary": "#0072CE",
+   "secondary": "#032340"
   },
   {
    "id": "TOR",
    "name": "Toronto Ultra",
    "emoji": "🍁",
-   "primary": "#6A2CA0",
-   "secondary": "#FFFFFF"
+   "primary": "#780DF2",
+   "secondary": "#C028B9"
   },
   {
    "id": "SEA",
    "name": "Seattle Surge",
    "emoji": "🔱",
-   "primary": "#0E8C8C",
-   "secondary": "#1E6FD9"
+   "primary": "#00FFCC",
+   "secondary": "#001231"
   },
   {
    "id": "HOU",
    "name": "Houston Outlaws",
    "emoji": "🐮",
-   "primary": "#8FD400",
-   "secondary": "#111111"
+   "primary": "#97D700",
+   "secondary": "#000000"
   },
   {
    "id": "BOS",
    "name": "Boston Uprising",
    "emoji": "☕️",
-   "primary": "#1E6FD9",
-   "secondary": "#F5D90A"
+   "primary": "#174B97",
+   "secondary": "#EFDF00"
   },
   {
    "id": "LV",
    "name": "Las Vegas Eternal",
    "emoji": "🐓",
-   "primary": "#D62828",
-   "secondary": "#E0B000"
+   "primary": "#9D182D",
+   "secondary": "#E9772A"
   },
   {
    "id": "WAS",
    "name": "Washington Justice",
    "emoji": "⚖️",
-   "primary": "#D62828",
-   "secondary": "#FFFFFF"
+   "primary": "#990034",
+   "secondary": "#003768"
   },
   {
    "id": "SFS",
    "name": "San Francisco Shock",
    "emoji": "🌉",
-   "primary": "#FF7A00",
-   "secondary": "#FFFFFF"
+   "primary": "#FC4C02",
+   "secondary": "#A6AEB1"
   },
   {
    "id": "SLC",
    "name": "Salt Lake City Supernova",
    "emoji": "☀️",
-   "primary": "#F5D90A",
-   "secondary": "#111111"
+   "primary": "#ED9C27",
+   "secondary": "#000000"
   },
   {
    "id": "CLE",
    "name": "Cleveland Centurions",
    "emoji": "💯",
-   "primary": "#D62828",
-   "secondary": "#111111"
+   "primary": "#EA3031",
+   "secondary": "#000000"
   },
   {
    "id": "DEN",
    "name": "Denver Titans",
    "emoji": "🦬",
-   "primary": "#6A2CA0",
-   "secondary": "#D62828"
+   "primary": "#33006F",
+   "secondary": "#FFD700"
   },
   {
    "id": "SC",
    "name": "Space Coast Voyagers",
    "emoji": "🛰️",
-   "primary": "#0B1F4B",
-   "secondary": "#C0C4CC"
+   "primary": "#7ACAF7",
+   "secondary": "#011120"
   }
  ]
 }
