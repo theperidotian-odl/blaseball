@@ -71,3 +71,7 @@ html.cb .feed li.run { border-left-color: var(--ink); }
 .replaypage .game .feed li:nth-child(n+5) { display: list-item; }
 @media (max-width: 799px) { .replaypage .game .feed { max-height: 60vh; overflow: auto; } }
 @media (min-width: 800px) { .replaypage .game .plays { position: static; } .replaypage .game .feed { position: static; max-height: 70vh; overflow: auto; } }
+
+/* The batting team's colour tints a game in progress, slightly; 🏏 and ⚾ beside the names say who bats and who pitches. */
+.game.tinted { background: color-mix(in srgb, var(--tint) 14%, var(--stripe)); border-color: color-mix(in srgb, var(--tint) 35%, var(--line)); }
+.teamrow .role { margin-left: .4em; }
