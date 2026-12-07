@@ -265,6 +265,20 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
       if (league.open) break; // some of the day's games have not ended yet
     }
 
+    // A match day whose last game ended before its standings time is finished before that time comes, so no later run
+    // handles it in the loop above. Pick it up here once its standings time has passed.
+    const lateDays: DayBuffer[] = [];
+    if (!league.open && league.day > 0 && !seen.some((b) => b.date === today)) {
+      const cutoff = standingsAt(today), id = `day|${today}`;
+      if (nowMs >= cutoff && !annFileEarly.posted[id] && !(annFileEarly.pendingDays ?? []).some((d) => d.id === id)) {
+        const text = await store.loadDay(dayKey({ season: league.season, day: league.day - 1, date: today, kind: "regular" }));
+        if (text) {
+          const buf = unpackDayBuffer(renamePackedDay(text));
+          if (buf.kind === "regular" && buf.date === today) { dayEnds.set(buf.date, league.standings()); lateDays.push(buf); }
+        }
+      }
+    }
+
     // 4. Publish.
     let eloCache: ReturnType<typeof buildElo> | undefined;
     const directory = buildDirectory(league, prior?.directory);
@@ -297,7 +311,7 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
       let after = addPendingAwards(addPending(before, announcements), league.book.seasons, nowMs);
       // The standings post of each regular day that reached its standings time this run, against the table when the day began.
       const days: DayAnnouncement[] = [];
-      for (const buf of seen) {
+      for (const buf of [...seen, ...lateDays]) {
         const end = dayEnds.get(buf.date);
         if (!end) continue;
         const start = dayStarts.get(buf.date) ?? (before.dayStart?.date === buf.date ? before.dayStart.rows : undefined)

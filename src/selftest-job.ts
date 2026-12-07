@@ -477,6 +477,24 @@ test("job: the end-of-day standings post is made at 4:20 PM from the games over 
   t.cleanup();
 });
 
+test("job: a day whose games all end before 4:20 still gets its standings post on the first run after 4:20", async () => {
+  const t = tmp();
+  const sheets = makeSheets(sampleTeams("dl"), "2026-12-07");
+  const run = (d: string, h: string) => runJob({ sheets, dataDir: t.dir, siteDataDir: t.site, now: at(d, h) });
+  const ann = () => JSON.parse(readFileSync(join(t.dir, "announce.json"), "utf8")) as { pendingDays?: { id: string; teams: { dayW: number; dayL: number }[] }[]; posted: Record<string, string> };
+  await run("2026-12-07", "06:05");
+  await run("2026-12-07", "16:15"); // every game is over; the day is finished before its standings time
+  assert.equal(ann().pendingDays, undefined, "nothing before 4:20");
+  await run("2026-12-07", "16:25");
+  const days = ann().pendingDays!;
+  assert.equal(days.length, 1);
+  assert.equal(days[0]!.id, "day|2026-12-07");
+  assert.equal(days[0]!.teams.reduce((n, x) => n + x.dayW + x.dayL, 0) / 2, 50, "the whole day");
+  await run("2026-12-07", "16:30");
+  assert.equal(ann().pendingDays!.length, 1, "made once");
+  t.cleanup();
+});
+
 test("job: a mistake in the sheet stops the run, says where, and the next good run catches up", async () => {
   const t = tmp();
   const sheets = makeSheets(sampleTeams("j3"), "2026-12-07");
