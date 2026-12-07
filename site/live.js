@@ -30,7 +30,15 @@
     return JSON.parse(new TextDecoder().decode(bytes));
   }
 
+  var recs = {};
+  function recOf(id) { var t = B.byId(id); return recs[id] || (t && recs[t.name]) || ""; }
   function load() {
+    fetch("data/standings.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j) return;
+      var c = {}; j.header.forEach(function (n, i) { c[n] = i; });
+      var out = {}; j.rows.forEach(function (row) { out[row[c.Team]] = row[c.W] + "-" + row[c.L]; });
+      recs = out; lastHtml = "";
+    }).catch(function () { /* no standings yet */ });
     fetch("data/elo.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { elo = j; lastHtml = ""; }).catch(function () { /* no ratings yet */ });
     return fetch("data/live.dat?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error("none");
@@ -194,7 +202,8 @@
 
   function watch(g, now) {
     var st = stateAt(g, now), sx = statusOf(g, st, now), cur = st.current, pre = preElo(g), up = upset(g, st);
-    function tElo(k) { return pre ? '<span class="telo" title="Lifetime Elo before this game">' + pre[k] + "</span>" : ""; }
+    // Each team's record (the standings as published; a game in progress is not in them yet).
+    function tElo(k) { var r = recOf(k === 0 ? g.away.id : g.home.id); return r ? '<span class="telo" title="Record">' + esc(r) + "</span>" : ""; }
     // While a game is on, 🏏 and ⚾ sit beside the team names.
     var batId = cur ? (cur.b === 0 ? g.away.id : g.home.id) : "", batT = batId && B.byId(batId);
     // The card is tinted with the home team's colour (its ballpark), for the whole game.
@@ -209,7 +218,7 @@
     }
     function role(b) { return cur ? '<span class="role" aria-label="' + (cur.b === b ? "batting" : "pitching") + '">' + (cur.b === b ? "🏏" : "⚾") + "</span>" : ""; }
     function emo(id) { var t = B.byId(id); return t && t.emoji ? esc(t.emoji) + " " : ""; }
-    var h = '<section class="game' + (B.isFollowed(g.away.id, g.home.id) ? " followed-card" : "") + (tint ? " tinted" : "") + (up ? " upset-card" : "") + '"' + tint + ' data-k="' + esc(g.k) + '" aria-label="' + esc(g.away.n + " at " + g.home.n) + '">' +
+    var h = '<section class="game' + (B.isFollowed(g.away.id, g.home.id) ? " followed-card" : "") + (tint ? " tinted" : "") + (up ? " upset-card" : "") + (focusable && st.final ? " finished" : "") + '"' + tint + ' data-k="' + esc(g.k) + '" aria-label="' + esc(g.away.n + " at " + g.home.n) + '">' +
       (focusable ? '<button type="button" class="focusbtn" data-focus="' + esc(g.k) + '" aria-pressed="' + String(focusK === g.k) + '" title="' + (focusK === g.k ? "Show all games" : "Show only this game") + '">' + (focusK === g.k ? "✕" : "⛶") + "</button>" : "") +
       (focusable && window.BoxScore && st.started ? '<button type="button" class="boxbtn" data-box="' + esc(g.k) + '" title="Box score">📋 Box</button>' : "") +
       '<div class="board">' + upsetBanner(up, st);

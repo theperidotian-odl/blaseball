@@ -140,3 +140,8 @@ tr.followed > :first-child { box-shadow: inset 4px 0 0 var(--accent); }
 .top .pagebar a[aria-current="page"] { color: var(--accent-ink); }
 .pagebar a:focus-visible { outline: 3px solid var(--head-ink); outline-offset: 2px; }
 @media (max-width: 600px) { .pagebar ul { gap: 6px; } .pagebar a { padding: 5px 10px; font-size: .88rem; min-height: 36px; } }
+/* When the strip is too narrow for one line: title and settings first, the time-of-day bar on its own line below them */
+@media (max-width: 900px) {
+  .titlebar .prefs { order: 2; }
+  .titlebar .todbar { order: 3; flex-basis: 100%; max-width: none; }
+}

@@ -78,7 +78,6 @@ html.cb .feed li.run { border-left-color: var(--ink); background: var(--panel); 
 
 /* Lifetime Elo beside the teams and players, and the upset alert (7th inning on, a team rated 150+ below its opponent leads) */
 .teamrow .telo { font-size: .6em; font-weight: 600; opacity: .8; margin-left: .5em; font-variant-numeric: tabular-nums; vertical-align: middle; }
-.teamrow .telo::before { content: "Elo "; font-size: .85em; }
 .matchup .pelo { font-size: .8em; font-weight: 600; color: var(--muted); margin-left: .35em; font-variant-numeric: tabular-nums; }
 .matchup .pelo::before { content: "Elo "; }
 .upset { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: #ffe36e; color: #2a2100; border: 2px solid #e0392b; font-size: .95rem; animation: upset-pulse 1.6s ease-in-out infinite; }
@@ -125,3 +124,5 @@ html.focusmode { font-size: clamp(16px, 1.3vw, 30px); overflow: hidden; }
   .sit .matchup { flex: 0 1 auto; }
   .h2h { flex: 1 1 170px; min-width: 150px; font-size: .88rem; }
 }
+/* A finished game on the Live page is shaded black until the next round starts */
+.game.finished::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(0, 0, 0, .5); pointer-events: none; z-index: 1; }

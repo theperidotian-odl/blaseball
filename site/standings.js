@@ -27,7 +27,10 @@
       rec.rows.forEach(function (row) { if (row[r.Scope] === "Career" && row[r.Phase] === "Regular") form[row[r.Team]] = { streak: row[r.Streak], last10: row[r["Last 10"]] }; });
     }
     var h = '<div class="tablewrap"><table class="stand"><thead><tr><th>Rank</th><th class="l">Team</th><th>W</th><th>L</th><th>PCT</th><th>RS</th><th>RA</th><th>Diff</th><th>Streak</th><th>Last 10</th>' + (elo ? "<th>Elo</th>" : "") + '</tr></thead><tbody>';
-    st.rows.forEach(function (row) {
+    var ncol = 10 + (elo ? 1 : 0);
+    st.rows.forEach(function (row, n) {
+      // The top 8 make the playoffs: a line under 8th place.
+      if (n === 8) h += '<tr class="cut"><td colspan="' + ncol + '"><span>🎟️ Playoff line</span></td></tr>';
       var t = row[c.Team], f = form[t] || {}, d = row[c.Diff];
       h += "<tr" + (B.isFollowed(t) ? ' class="followed"' : "") + "><td>" + esc(row[c.Rank]) + '</td><td class="l">' + B.label(t) + "</td><td>" + esc(row[c.W]) + "</td><td>" + esc(row[c.L]) + "</td><td>" +
         esc(pct(row[c.W], row[c.L])) + "</td><td>" + esc(row[c.RS]) + "</td><td>" + esc(row[c.RA]) + "</td><td>" + (d > 0 ? "+" + d : esc(d)) + "</td><td>" +

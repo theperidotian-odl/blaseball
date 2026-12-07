@@ -18,7 +18,7 @@ import type { Team } from "./types.js";
 
 // ---- What is recorded for each game ------------------------------------------------------------------------------------
 
-export interface PitchingLine { team: "away" | "home"; name: string; number?: number; decision: "W" | "L" | ""; outs: number; h: number; r: number; k: number; bb: number }
+export interface PitchingLine { team: "away" | "home"; name: string; number?: number; decision: "W" | "L" | ""; outs: number; h: number; r: number; k: number; bb: number; pc?: number }
 export interface FielderLine { team: "away" | "home"; name: string; number?: number; outs: number }
 
 export interface HitterLine { team: "away" | "home"; name: string; number?: number; ab: number; h: number; hr: number; rbi: number }
@@ -92,10 +92,11 @@ function pitchingOf(g: GameRecord, names: Map<string, string>, nums: Map<string,
     let l = lines.get(ev.pitcherId);
     if (!l) {
       const dec: PitchingLine["decision"] = ev.pitcherId === (team === "away" ? g.awayStarterId : g.homeStarterId) && winner !== "" ? (winner === team ? "W" : "L") : "";
-      l = { team, name: names.get(ev.pitcherId) ?? ev.pitcherId, ...(num !== undefined ? { number: num } : {}), decision: dec, outs: 0, h: 0, r: 0, k: 0, bb: 0 };
+      l = { team, name: names.get(ev.pitcherId) ?? ev.pitcherId, ...(num !== undefined ? { number: num } : {}), decision: dec, outs: 0, h: 0, r: 0, k: 0, bb: 0, pc: 0 };
       lines.set(ev.pitcherId, l);
     }
     l.outs += Math.max(0, ev.outsAfter - ev.outsBefore);
+    l.pc = (l.pc ?? 0) + (ev.pitches?.length ?? 0);
     l.r += ev.scored.length;
     if (HITS.has(ev.outcome)) l.h++;
     if (ev.outcome === "K") l.k++;
@@ -366,9 +367,9 @@ export const FIELDS = [
   "awaySeriesWins", "homeSeriesWins", "seriesBestOf", "seriesOver", "link",
   "awayEmoji", "homeEmoji", "emojiLineScore", "awayPitching", "homePitching", "awayFielder", "homeFielder",
 ] as const;
-export const DEFAULT_PITCHER_LINE = "{numbered}{decision}: {ip} IP, {h} H, {r} R, {k} K, {bb} BB";
+export const DEFAULT_PITCHER_LINE = "{numbered}{decision}: {pc} pitches, {h} H, {r} R, {k} K, {bb} BB";
 export const DEFAULT_FIELDER_LINE = "{numbered}: {outs} outs";
-const PITCHER_FIELDS = ["name", "number", "numbered", "team", "emoji", "decision", "ip", "h", "r", "k", "bb"];
+const PITCHER_FIELDS = ["name", "number", "numbered", "team", "emoji", "decision", "ip", "pc", "h", "r", "k", "bb"];
 const FIELDER_FIELDS = ["name", "number", "numbered", "team", "emoji", "outs"];
 const HITTER_FIELDS = ["name", "number", "numbered", "team", "emoji", "ab", "h", "hr", "rbi"];
 /** A name with the jersey number in front ("#13 Ryann Gaines"), or just the name when there is no number. */
@@ -456,7 +457,7 @@ export function fieldsOf(a: Announcement, t: Template): Record<string, string> {
   const teamOf = (side: "away" | "home"): string => (side === "away" ? a.away.name : a.home.name);
   const pit = (side: "away" | "home"): string => (a.pitching ?? []).filter((p) => p.team === side).map((p) =>
     (t.pitcherLine ?? DEFAULT_PITCHER_LINE).replace(PLACEHOLDER, (_, k: string) => ({ name: p.name, number: p.number === undefined ? "" : String(p.number), numbered: numbered(p.name, p.number), team: teamOf(side), emoji: emo(side),
-      decision: p.decision ? ` (${p.decision})` : "", ip: `${Math.floor(p.outs / 3)}.${p.outs % 3}`, h: String(p.h), r: String(p.r), k: String(p.k), bb: String(p.bb) } as Record<string, string>)[k] ?? "")).join("\n");
+      decision: p.decision ? ` (${p.decision})` : "", ip: `${Math.floor(p.outs / 3)}.${p.outs % 3}`, pc: p.pc === undefined ? "" : String(p.pc), h: String(p.h), r: String(p.r), k: String(p.k), bb: String(p.bb) } as Record<string, string>)[k] ?? "")).join("\n");
   const fld = (side: "away" | "home"): string => (a.fielders ?? []).filter((x) => x.team === side).map((x) =>
     (t.fielderLine ?? DEFAULT_FIELDER_LINE).replace(PLACEHOLDER, (_, k: string) => ({ name: x.name, number: x.number === undefined ? "" : String(x.number), numbered: numbered(x.name, x.number), team: teamOf(side), emoji: emo(side), outs: String(x.outs) } as Record<string, string>)[k] ?? "")).join("\n");
   const sp = a.awayStarter.decision === "W" ? a.awayStarter : a.homeStarter.decision === "W" ? a.homeStarter : undefined;
