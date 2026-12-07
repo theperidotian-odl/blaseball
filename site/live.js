@@ -135,9 +135,11 @@
 
   /** The two teams' ratings before first pitch, [away, home], or null. */
   function preElo(g) { return elo && elo.live && elo.live[g.k] ? elo.live[g.k] : null; }
+  // Player Elo is still worked out (data/elo.json) but hidden on the page for now (commissioner's call, 2026-12-07). Set true to show it.
+  var SHOW_PLAYER_ELO = false;
   function playerElo(g, i) {
     var id = g.I && g.I[i];
-    if (!id || !elo || !elo.players) return "";
+    if (!SHOW_PLAYER_ELO || !id || !elo || !elo.players) return "";
     var p = elo.players[id] || [1500, 0];
     return ' <span class="pelo" title="Lifetime Elo, ' + p[1] + ' plate appearances">' + p[0] + "</span>";
   }
