@@ -520,7 +520,8 @@ export async function announce(o: AnnounceOptions): Promise<AnnounceReport> {
   const dueAwards = (f.pendingAwards ?? []).filter((a) => a.endMs <= o.now && !f.posted[a.id]);
   if (!due.length && !dueAwards.length) { log("Nothing to announce."); return report; }
 
-  const chunks = chunkEmbeds(due.map((a) => renderGame(a, o.template)));
+  // One message per game, so each result is its own Discord post (the commissioner's choice), oldest first.
+  const chunks = due.map((a) => [renderGame(a, o.template)]);
   let at = 0;
   let stopped = false; // the webhook itself is refused (deleted, wrong address): do not keep knocking
   for (const chunk of chunks) {

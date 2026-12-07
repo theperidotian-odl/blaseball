@@ -55,6 +55,8 @@ await test("a game is announced exactly once across repeated runs", async () => 
   const r2 = await announce(base(file, LATE, { send: okSend(sent) }));
   assert.equal(r2.posted.length, 0);
   assert.equal(sent.length, r1.payloads.length, "nothing more was sent");
+  assert.equal(r1.payloads.length, day.items.length, "every game is its own message");
+  assert.ok((r1.payloads as { embeds: unknown[] }[]).every((p) => p.embeds.length === 1));
   // the same games recorded again (a retried run) do not come back
   saveAnnounce(file, addPending(loadAnnounce(file), day.items));
   assert.equal(loadAnnounce(file).pending.length, 0);
@@ -125,14 +127,14 @@ await test("a 429 waits for what Discord says, then retries", async () => {
   const send: Send = async () => (++calls === 1 ? { status: 429, text: JSON.stringify({ retry_after: 1.5 }) } : { status: 204, text: "" });
   const r = await announce(base(file, LATE, { send, sleep: async (ms: number) => { waits.push(ms); }, pauseMs: 0 }));
   assert.equal(r.posted.length, 3);
-  assert.equal(calls, 2);
+  assert.equal(calls, 4, "one message per game, plus the one retry");
   assert.ok(waits.includes(1500));
   // endless 429s stop after the cap and leave the games unposted
   const file2 = newFile();
   saveAnnounce(file2, addPending(loadAnnounce(file2), day.items.slice(0, 2)));
   let c2 = 0;
   const r2 = await announce(base(file2, LATE, { send: async () => { c2++; return { status: 429, text: "{}" }; }, maxRetries: 2 }));
-  assert.equal(c2, 3);
+  assert.equal(c2, 6, "each game's message tries three times");
   assert.equal(r2.failed.length, 2);
   assert.equal(loadAnnounce(file2).pending.length, 2);
 });
