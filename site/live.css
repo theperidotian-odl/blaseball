@@ -110,6 +110,8 @@ html.focusmode { font-size: clamp(16px, 1.3vw, 30px); overflow: hidden; }
 #view.focusing .focusbtn { position: fixed; top: calc(2vh + 10px); right: calc(2vw + 10px); width: 2.4rem; height: 2.4rem; font-size: 1.2rem; z-index: 51; }
 #view.focusing .diamond { width: clamp(118px, 17vw, 360px); height: auto; }
 #view.focusing .board { padding: 1.2rem; }
+/* Room above the score bars for the Box and close buttons, so they never sit on the score. */
+#view.focusing .game { padding-top: calc(2.4rem + 20px); }
 @media (min-width: 800px) { #view.focusing .game { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } #view.focusing .teamrow { font-size: 2.1rem; } #view.focusing .linescore { font-size: 1.15rem; } }
 @media (max-width: 799px) { #view.focusing .game { inset: 0; border-radius: 0; } #view.focusing .focusbtn { top: 10px; right: 10px; } }
 
