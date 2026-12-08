@@ -1,8 +1,10 @@
 // Schedule building: who plays whom, on which match day, in which hourly slot. No games are played here.
 //
-// A "round" is a perfect matching: every team plays exactly once. A match day is a few rounds (5 on a full day), each
-// round cut into slots of 5 games. Dealing whole rounds out is what guarantees every team plays exactly 5 games a day
-// and never twice in one slot. The rounds are shuffled, and so are the slots, so the order a team's games fall in is random.
+// A "round" is a perfect matching: every team plays exactly once. A match day is a few rounds (2 on a full day), each
+// round cut into slots of 2 games. Dealing whole rounds out is what guarantees every team plays the same number of games a
+// day and never twice in one slot. The rounds are shuffled, and so are the slots, so the order a team's games fall in is
+// random; on days with room for it, no team plays in two slots in a row, so a team never has two games going at once.
+// (Season 1's first two match days were played at 5 games per team, 5 at a time: see CONFIG.schedule.season1.)
 
 import { CONFIG } from "./config.js";
 import type { Rng } from "./rng.js";
@@ -29,13 +31,9 @@ export function shuffled<T>(items: readonly T[], rng: Rng): T[] {
   return a;
 }
 
-/** Throws unless the league size fits the schedule shape (a round must cut into whole slots). */
+/** Throws unless the league size works: an even number of teams (a round whose game count does not divide by the slot size ends with a smaller slot). */
 export function checkLeagueSize(n: number): void {
-  const { gamesPerSlot } = CONFIG.schedule;
   if (n < 2 || n % 2 !== 0) throw new Error("A league needs an even number of teams (every team plays once per round)");
-  if ((n / 2) % gamesPerSlot !== 0) {
-    throw new Error(`${n} teams: a round has ${n / 2} games, which does not cut into slots of ${gamesPerSlot} games`);
-  }
 }
 
 /** Seconds after midnight (Eastern) that slot `i` starts. */
@@ -86,8 +84,7 @@ export function randomRound(ids: string[], rng: Rng): Fixture[] {
  * Cut each round into slots and put all the slots of the day in random order. With `opening`, the first round goes first: its
  * slots (half the teams each) are the day's first two slots, so every team plays exactly once in the opening two hours.
  */
-export function dayFromRounds(rounds: Fixture[][], rng: Rng, opening = false): DayPlan {
-  const size = CONFIG.schedule.gamesPerSlot;
+export function dayFromRounds(rounds: Fixture[][], rng: Rng, opening = false, size: number = CONFIG.schedule.gamesPerSlot): DayPlan {
   const cut = (round: Fixture[]): Slot[] => {
     const games = shuffled(round, rng);
     const out: Slot[] = [];
@@ -102,15 +99,59 @@ export function dayFromRounds(rounds: Fixture[][], rng: Rng, opening = false): D
   return { slots: shuffled(rounds.flatMap(cut), rng) };
 }
 
+/** True when some team plays in two neighbouring slots. */
+export function hasBackToBack(day: DayPlan): boolean {
+  const teams = day.slots.map((slot) => new Set(slot.flatMap((f) => [f.homeId, f.awayId])));
+  return teams.some((t, i) => i > 0 && [...t].some((id) => teams[i - 1]!.has(id)));
+}
+
 /**
- * Season 1: every match day takes 5 rounds; the last day takes what is left (3 rounds for 20 teams: 38 = 7 x 5 + 3).
+ * The day's slots with no team in two slots in a row (each round cut into slots, all the slots shuffled until that holds).
+ * Only for days where a team plays at most half the slots; 2 games a team in 10 slots finds one in a few tries.
+ */
+export function spacedDayFromRounds(rounds: Fixture[][], rng: Rng): DayPlan {
+  for (let tries = 0; tries < 10000; tries++) {
+    const day = dayFromRounds(rounds, rng);
+    if (!hasBackToBack(day)) return day;
+  }
+  throw new Error("Could not space the day's games so that no team plays two slots in a row");
+}
+
+/** Games per team on each match day of season 1, in order: the legacy days first, then the rest at the current size. */
+export function season1DaySizes(teamCount: number): number[] {
+  const { gamesPerTeamPerDay: per, season1 } = CONFIG.schedule;
+  const sizes: number[] = [];
+  let left = 2 * (teamCount - 1);
+  for (let d = 0; left > 0; d++) {
+    const g = Math.min(left, d < season1.legacyDays ? season1.legacyGamesPerTeamPerDay : per);
+    sizes.push(g);
+    left -= g;
+  }
+  return sizes;
+}
+
+/** Games in each slot on season 1 match day `index` (0-based). */
+export function season1SlotSize(index: number): number {
+  const { gamesPerSlot, season1 } = CONFIG.schedule;
+  return index < season1.legacyDays ? season1.legacyGamesPerSlot : gamesPerSlot;
+}
+
+/**
+ * Season 1: the first match days take 5 rounds each (5 games at a time), as they were played; every later day takes 2 rounds
+ * (2 games at a time, no team in two slots in a row). For 20 teams: 2 x 5 + 14 x 2 = 38 games each, 16 match days.
  * The first match day opens with a full round: half the teams play in the first slot (6am) and the other half in the second (7am).
+ * The random draws for the legacy days come first and are unchanged, so those days are the same as when they were played.
  */
 export function season1Plan(ids: string[], rng: Rng): DayPlan[] {
   const rounds = season1Rounds(ids, rng);
-  const per = CONFIG.schedule.gamesPerTeamPerDay;
   const days: DayPlan[] = [];
-  for (let i = 0; i < rounds.length; i += per) days.push(dayFromRounds(rounds.slice(i, i + per), rng, i === 0));
+  let i = 0;
+  season1DaySizes(ids.length).forEach((g, d) => {
+    const chunk = rounds.slice(i, i + g);
+    const size = season1SlotSize(d);
+    days.push(d < CONFIG.schedule.season1.legacyDays ? dayFromRounds(chunk, rng, i === 0, size) : spacedDayFromRounds(chunk, rng));
+    i += g;
+  });
   validateSeason1(days, ids);
   return days;
 }
@@ -119,7 +160,7 @@ export function season1Plan(ids: string[], rng: Rng): DayPlan[] {
 export function laterDayPlan(ids: string[], rng: Rng): DayPlan {
   checkLeagueSize(ids.length);
   const per = CONFIG.schedule.gamesPerTeamPerDay;
-  const day = dayFromRounds(Array.from({ length: per }, () => randomRound(ids, rng)), rng);
+  const day = spacedDayFromRounds(Array.from({ length: per }, () => randomRound(ids, rng)), rng);
   validateDay(day, ids, per);
   return day;
 }
@@ -127,10 +168,10 @@ export function laterDayPlan(ids: string[], rng: Rng): DayPlan {
 // ---- Validation -------------------------------------------------------------
 
 /** Every team plays exactly `gamesPerTeam` games, never twice in a slot, and every slot is full. */
-export function validateDay(day: DayPlan, ids: string[], gamesPerTeam: number): void {
+export function validateDay(day: DayPlan, ids: string[], gamesPerTeam: number, slotSize: number = CONFIG.schedule.gamesPerSlot): void {
   const count = new Map(ids.map((id) => [id, 0]));
   day.slots.forEach((slot, i) => {
-    if (slot.length !== CONFIG.schedule.gamesPerSlot) throw new Error(`Slot ${i + 1} has ${slot.length} games`);
+    if (slot.length < 1 || slot.length > slotSize) throw new Error(`Slot ${i + 1} has ${slot.length} games`);
     const seen = new Set<string>();
     for (const f of slot) {
       for (const id of [f.homeId, f.awayId]) {
@@ -147,13 +188,14 @@ export function validateDay(day: DayPlan, ids: string[], gamesPerTeam: number): 
 
 /** Season 1 plan: day sizes add up, and every home-vs-away pairing happens exactly once. */
 export function validateSeason1(days: DayPlan[], ids: string[]): void {
-  const per = CONFIG.schedule.gamesPerTeamPerDay;
-  const total = 2 * (ids.length - 1);
-  let left = total;
+  const sizes = season1DaySizes(ids.length);
+  if (days.length !== sizes.length) throw new Error(`Season 1 has ${days.length} match days, expected ${sizes.length}`);
+  let left = 2 * (ids.length - 1);
   const seen = new Set<string>();
-  for (const day of days) {
-    const g = Math.min(per, left);
-    validateDay(day, ids, g);
+  for (const [d, day] of days.entries()) {
+    const g = sizes[d]!;
+    validateDay(day, ids, g, season1SlotSize(d));
+    if (d >= CONFIG.schedule.season1.legacyDays && hasBackToBack(day)) throw new Error(`Season 1 day ${d + 1} has a team in two slots in a row`);
     left -= g;
     for (const slot of day.slots) for (const f of slot) {
       const key = `${f.homeId}>${f.awayId}`;
@@ -162,7 +204,7 @@ export function validateSeason1(days: DayPlan[], ids: string[]): void {
     }
   }
   // The first day opens with a full round: its first slots (two, for 20 teams) hold every team exactly once.
-  const roundSlots = Math.ceil(ids.length / 2 / CONFIG.schedule.gamesPerSlot);
+  const roundSlots = Math.ceil(ids.length / 2 / season1SlotSize(0));
   const opening = (days[0]?.slots.slice(0, roundSlots) ?? []).flat().flatMap((f) => [f.homeId, f.awayId]);
   if (days.length && (opening.length !== ids.length || new Set(opening).size !== ids.length)) throw new Error(`The first day must open with every team playing once in its first ${roundSlots} slot(s)`);
   if (left !== 0 || seen.size !== ids.length * (ids.length - 1)) throw new Error("Season 1 is missing games");

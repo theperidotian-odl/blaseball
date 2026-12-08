@@ -11,6 +11,9 @@ on:
   schedule:
     - cron: "2-57/5 9-23 * * 1-4"
     - cron: "2-57/5 0-1 * * 2-5"
+    # Season 1's playoffs on Friday 2027-01-01 (a one-off the commissioner approved; the job itself plays nothing on other days)
+    - cron: "2-57/5 9-23 1 1 *"
+    - cron: "2-57/5 0-1 2 1 *"
   workflow_dispatch:
     inputs:
       announce_baseline:

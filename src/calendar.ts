@@ -12,7 +12,7 @@ export function weekdayIndex(date: string): number {
 
 export function isMatchDay(date: string): boolean {
   const key = DAY_KEYS[weekdayIndex(date)]!;
-  return (CONFIG.schedule.matchDays as readonly string[]).includes(key);
+  return (CONFIG.schedule.matchDays as readonly string[]).includes(key) && !(CONFIG.schedule.skipDates as readonly string[]).includes(date);
 }
 
 /** The first match day strictly after `date`. */

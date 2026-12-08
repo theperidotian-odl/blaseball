@@ -18,7 +18,7 @@ import { buildDirectory, buildGrid, siteDataFiles, tableSource } from "./publicd
 import { buildTables } from "./export.js";
 import { playersSheetTable, uniqueJerseyNumbers } from "./sheet/template.js";
 import { teamsFromPlayersTable } from "./sheet/roster.js";
-import { League, type DayBuffer, type PublicLeagueState } from "./league.js";
+import { League, season1PlayoffDate, type DayBuffer, type PublicLeagueState } from "./league.js";
 
 let passed = 0;
 function test(name: string, fn: () => void) {
@@ -175,17 +175,18 @@ test("end-of-season roll runs one day at a time, after the last game of the day,
   assert.equal(l.book.seasons.at(-1)!.champion, s2.playoffs.champion);
 });
 
-test("season 1: the playoffs come on the Monday after the last regular day", () => {
-  const l = fresh("s1po"); // 10 teams: 18 rounds = 4 match days (5, 5, 5, 3 rounds), Monday to Thursday
+test("season 1: the playoffs come on the set date, Fri Jan 1 2027", () => {
+  const l = fresh("s1po"); // 10 teams: 18 rounds = 2 days of 5, then 4 days of 2
   playSeasonInPieces(l, "playoffs");
   const next = l.nextDay()!;
   assert.equal(next.kind, "playoff");
-  assert.equal(next.date, "2026-12-14");
-  assert.equal(l.run!.daysDone, 4);
-  const big = fresh("s1po20", 20); // 20 teams: 38 rounds = 8 match days over two weeks
+  assert.equal(next.date, "2027-01-01");
+  assert.equal(l.run!.daysDone, 6);
+  const big = fresh("s1po20", 20); // 20 teams: 38 rounds = 2 days of 5, then 14 days of 2, ending Thu Dec 31
   playSeasonInPieces(big, "playoffs");
-  assert.equal(big.nextDay()!.date, "2026-12-21");
-  assert.equal(big.run!.daysDone, 8);
+  assert.equal(big.nextDay()!.date, "2027-01-01");
+  assert.equal(big.run!.daysDone, 16);
+  assert.equal(season1PlayoffDate("2027-01-05"), "2027-01-06"); // a set date already passed falls back to the next match day
 });
 
 test("recovery: a missed run, a repeated run and a restart in the middle of a day give the same league", () => {
@@ -323,14 +324,14 @@ function toHalf(v: number): number { return Math.round(v * 10) / 2; }
 test("upcoming matches: season 1 in full and the next day of later seasons, exactly the games that will be played", () => {
   const l = fresh("upc");
   const all = l.schedulePreview();
-  assert.equal(all.filter((d) => d.kind === "regular").length, 4, "10 teams: 4 match days");
-  assert.deepStrictEqual(all.map((d) => d.date), ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-14"]);
+  assert.equal(all.filter((d) => d.kind === "regular").length, 6, "10 teams: 6 match days (2 of 5 games, then 4 of 2)");
+  assert.deepStrictEqual(all.map((d) => d.date), ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-14", "2026-12-15", "2027-01-01"]);
   assert.equal(all.at(-1)!.kind, "playoff");
   assert.ok(!json(all).includes("Score") && !json(all).includes("winner"), "no results in it");
   // what is published is what is played, day after day, also in the middle of a day
-  for (let d = 0; d < 4; d++) {
+  for (let d = 0; d < 6; d++) {
     const plan = l.schedulePreview();
-    assert.equal(plan.filter((x) => x.kind === "regular").length, 4 - d);
+    assert.equal(plan.filter((x) => x.kind === "regular").length, 6 - d);
     const buf = l.simulateDay();
     const mine = plan[0]!;
     assert.equal(mine.date, buf.date);
@@ -339,15 +340,15 @@ test("upcoming matches: season 1 in full and the next day of later seasons, exac
     const ends = buf.games.map((g) => instantOf(buf.date, g.endSec));
     l.reveal(buf, Math.min(...ends)); // the day is open now
     const mid = l.schedulePreview();
-    assert.equal(mid.filter((x) => x.kind === "regular").length, 4 - d - 1, "the day being shown is not upcoming");
+    assert.equal(mid.filter((x) => x.kind === "regular").length, 6 - d - 1, "the day being shown is not upcoming");
     l.reveal(buf);
   }
   assert.deepStrictEqual(l.schedulePreview().map((d) => d.kind), ["playoff"]);
-  assert.equal(l.schedulePreview()[0]!.date, "2026-12-14");
+  assert.equal(l.schedulePreview()[0]!.date, "2027-01-01");
   const full = l.schedule();
-  assert.equal(full.filter((d) => d.kind === "regular").length, 4, "played days stay on the schedule page");
-  assert.deepStrictEqual(full.map((d) => d.date), ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-14"]);
-  l.nextSeasonStart = mondayAfter("2026-12-14");
+  assert.equal(full.filter((d) => d.kind === "regular").length, 6, "played days stay on the schedule page");
+  assert.deepStrictEqual(full.map((d) => d.date), ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-14", "2026-12-15", "2027-01-01"]);
+  l.nextSeasonStart = mondayAfter("2027-01-01");
   const po = l.simulateDay();
   l.reveal(po);
   const next = l.schedulePreview();
@@ -466,13 +467,13 @@ test("jersey numbers: read from the Players tab, repeats moved up within a team,
 test("standings page: the grid holds every matchup's last result, and the stats tabs no longer list Standings", () => {
   const l = fresh("grid");
   assert.deepStrictEqual(buildGrid(l).results, [], "nothing played, nothing in the grid");
-  for (let d = 0; d < 4; d++) l.reveal(l.simulateDay());
+  for (let d = 0; d < 6; d++) l.reveal(l.simulateDay());
   const g = buildGrid(l);
   assert.equal(g.teams.length, 10);
   assert.deepStrictEqual(g.teams, l.standings().map((r) => r.teamId), "teams in table order");
   assert.equal(g.results.length, 90, "10 teams: 90 home-vs-away matchups, each played once in season 1");
   assert.equal(new Set(g.results.map((r) => `${r[0]}>${r[1]}`)).size, 90);
-  for (const [h, a, hs, as, season, day] of g.results) { assert.notEqual(h, a); assert.ok(hs >= 0 && as >= 0 && season === 1 && day >= 1 && day <= 4); }
+  for (const [h, a, hs, as, season, day] of g.results) { assert.notEqual(h, a); assert.ok(hs >= 0 && as >= 0 && season === 1 && day >= 1 && day <= 6); }
   // a later result replaces the stored one for that matchup (season 2, same home and away)
   const dir = buildDirectory(l);
   const files = siteDataFiles(buildTables(tableSource(l, dir)), l, new Date());

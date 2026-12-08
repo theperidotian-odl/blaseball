@@ -334,35 +334,35 @@ test("job: a whole season, hour by hour, with edits, missed runs and nothing rev
   state = readState(t.dir);
   assert.equal(state.league.day, 4);
 
-  // Week two, then the playoffs on the Monday after.
-  for (const d of ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"]) {
+  // Weeks two to four at 20 games a day, then the playoffs on Fri Jan 1 (season 1's one-off date).
+  for (const d of ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31"]) {
     await run(d, "06:05");
     await run(d, "23:00");
   }
   state = readState(t.dir);
   assert.equal(state.league.run?.phase, "playoffs");
-  assert.equal(state.league.run?.nextDate, "2026-12-21");
+  assert.equal(state.league.run?.nextDate, "2027-01-01");
   assert.equal(state.league.book.games.length, 38 * 10);
   assert.equal(state.league.book.seasons.length, 0);
 
   assert.equal(state.league.run?.standings?.length, 20);
-  await run("2026-12-21", "08:00");
-  rep = await run("2026-12-22", "03:00"); // everything has ended by the small hours
+  await run("2027-01-01", "08:00");
+  rep = await run("2027-01-02", "03:00"); // everything has ended by the small hours
   state = readState(t.dir);
   assert.ok(state.league.book.games.filter((g) => g.phase === "Playoffs").length >= 2 * 2 + 4 + 2 + 3, "at least the shortest bracket");
   assert.equal(state.league.run, undefined);
   assert.equal(state.league.book.seasons.length, 1);
-  assert.equal(state.league.lastPlayedDate, "2026-12-21");
+  assert.equal(state.league.lastPlayedDate, "2027-01-01");
   assert.match(rep.warnings.join(), /Season 1 is over/);
   assert.equal(settingsValue(sheets, "Season"), "Season 1 is over");
-  assert.equal(sheets.rows("Settings")[3]![1], "2026-12-21", "B4: last playoffs ended");
+  assert.equal(sheets.rows("Settings")[3]![1], "2027-01-01", "B4: last playoffs ended");
   assert.equal(sheets.rows("Settings")[4]![1], "1", "B5: seasons played");
   // The stale start date left in B2 is not used again.
-  assert.match(rep.warnings.join(), /not after 2026-12-21/);
+  assert.match(rep.warnings.join(), /not after 2027-01-01/);
 
   // Season 2 starts on the date the commissioner sets.
   setCell(sheets, "Settings", 1, "value", "2027-01-04");
-  rep = await run("2026-12-30", "09:00");
+  rep = await run("2027-01-02", "09:00");
   assert.deepStrictEqual(rep.simulated, []);
   rep = await run("2027-01-04", "06:05");
   assert.deepStrictEqual(rep.simulated, ["2027-01-04"]);

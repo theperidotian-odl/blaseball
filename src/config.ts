@@ -48,9 +48,16 @@ export const CONFIG = {
   schedule: {
     /** Match days run Monday to Thursday. */
     matchDays: ["mon", "tue", "wed", "thu"],
-    /** Games per team on a full match day, and games in each hourly slot. */
-    gamesPerTeamPerDay: 5,
-    gamesPerSlot: 5,
+    /** Games per team on a full match day, and games in each hourly slot (2 x 10 slots = 20 games a day since 2026-12-09). */
+    gamesPerTeamPerDay: 2,
+    gamesPerSlot: 2,
+    /** Dates with no games even though they fall on a match weekday (YYYY-MM-DD). */
+    skipDates: [] as string[],
+    /**
+     * Season 1 started with 5 games per team a day, 5 at a time. Its first `legacyDays` match days keep that shape (they were
+     * already played); the rest of its games are dealt out with the sizes above. The playoffs are on `playoffDate`.
+     */
+    season1: { legacyDays: 2, legacyGamesPerTeamPerDay: 5, legacyGamesPerSlot: 5, playoffDate: "2027-01-01" as string | undefined },
     /** First pitch of the first slot (Eastern); slot n starts n hours later. */
     firstSlotHour: 6,
     slotMinutes: 60,
@@ -58,10 +65,12 @@ export const CONFIG = {
     regularTickSeconds: 8,
     playoffTickSeconds: 8,
     /** Season 2+: at least this many games per team before the season can end. */
-    minGamesLaterSeason: 20,
+    minGamesLaterSeason: 16,
     /** Season 2+: chance the season ends after each match day once the minimum is met, +step for each failed roll. */
     endChanceStart: 0.1,
     endChanceStep: 0.01,
+    /** Season 2+: the playoffs start this many match days after a roll that ends the season (2 = one last regular day in between). */
+    playoffMatchDaysAfterRoll: 2,
   },
   playoffs: {
     teams: 8,
