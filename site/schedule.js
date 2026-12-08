@@ -4,7 +4,7 @@
   "use strict";
   var view = document.getElementById("view");
   var B = window.Brand;
-  var data = null, rec = {}, elo = null, mode = "day", pickedTeam = null;
+  var data = null, rec = {}, ranked = [], elo = null, mode = "day", pickedTeam = null;
   var ET = "America/New_York";
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
@@ -67,8 +67,9 @@
     var t = todayET(), firstOpen = -1;
     data.days.forEach(function (d, i) { if (firstOpen < 0 && d.date >= t) firstOpen = i; });
     return data.days.map(function (d, i) {
-      var h = '<details class="sday"' + (i === firstOpen ? " open" : "") + "><summary><b>" + esc(dayText(d.date, d.games[0] ? d.games[0].sec : 43200)) + "</b> · " + esc(head(d)) + tag(d) + "</summary>";
-      if (d.kind === "playoff") return h + '<p class="muted">The matchups are set by the standings and appear here when they are known.</p></details>';
+      var open = openDays && d.date in openDays ? openDays[d.date] : i === firstOpen;
+      var h = '<details class="sday" data-date="' + esc(d.date) + '"' + (open ? " open" : "") + "><summary><b>" + esc(dayText(d.date, d.games[0] ? d.games[0].sec : 43200)) + "</b> · " + esc(head(d)) + tag(d) + "</summary>";
+      if (d.kind === "playoff") return h + bracket(d) + "</details>";
       var games = d.games.slice().sort(function (a, b) { return a.sec - b.sec; }), last = -1;
       // the followed team's games are pinned above the rest, with their own start times
       var mine = games.filter(function (g) { return B.isFollowed(g.home, g.away); });
@@ -83,6 +84,61 @@
       });
       return h + "</tbody></table></details>";
     }).join("");
+  }
+
+  // ---- Playoff bracket: projected from the current standings until the regular season is over, then the real one ----
+  var ROUNDS = [["Quarterfinals", 3], ["Semifinals", 5], ["Final", 7]];
+  var FIRST = [[1, 8], [4, 5], [2, 7], [3, 6]];
+  function seasonOver(d) {
+    if (d.season !== 1) return true; // later seasons list their playoff day only once the season has ended
+    if (!log) return false;
+    var want = 0, have = 0, si = log.header.indexOf("Season"), pi = log.header.indexOf("Phase");
+    data.days.forEach(function (x) { if (x.season === d.season && x.kind === "regular") want += x.games.length; });
+    log.rows.forEach(function (r) { if (r[si] === d.season && r[pi] === "Regular") have++; });
+    return want > 0 && have >= want;
+  }
+  // Series results from the game log: wins per team, keyed by round and the two names.
+  function seriesWins(season) {
+    var out = {}, h = log ? log.header : [], c = function (n) { return h.indexOf(n); };
+    (log ? log.rows : []).forEach(function (r) {
+      if (r[c("Season")] !== season || r[c("Phase")] === "Regular") return;
+      var a = r[c("Away")], hm = r[c("Home")], k = r[c("Round")] + "|" + [a, hm].sort().join("|");
+      var w = r[c("Away score")] > r[c("Home score")] ? a : hm;
+      out[k] = out[k] || {}; out[k][w] = (out[k][w] || 0) + 1;
+    });
+    return out;
+  }
+  function seedLine(team, seed, wins, state) {
+    if (!team) return '<div class="bteam tbd"><span class="seed"></span><span class="bn">' + esc(state) + "</span></div>";
+    var r = rec[team];
+    return '<div class="bteam' + (state === "won" ? " won" : state === "lost" ? " lost" : "") + '"><span class="seed">' + seed + '</span><span class="bn">' + B.label(team) +
+      (r ? ' <span class="rec">' + esc(r) + "</span>" : "") + "</span>" + (wins !== null ? '<span class="bw">' + wins + "</span>" : "") + "</div>";
+  }
+  function bracket(d) {
+    if (ranked.length < 8) return '<p class="muted">The matchups are set by the standings and appear here when they are known.</p>';
+    var real = seasonOver(d), wins = real ? seriesWins(d.season) : {}, seedOf = {};
+    ranked.slice(0, 8).forEach(function (t, i) { seedOf[t] = i + 1; });
+    var round = FIRST.map(function (p) { return [ranked[p[0] - 1], ranked[p[1] - 1]]; });
+    var h = '<div class="bracket' + (real ? "" : " projected") + '">' +
+      '<p class="bhead">' + (real ? "<b>Bracket</b> · seeded from the final standings" : "<b>Projected bracket</b> · if the regular season ended now. Updates as games finish.") + "</p><div class=\"bcols\">";
+    ROUNDS.forEach(function (rd, ri) {
+      var need = Math.floor(rd[1] / 2) + 1, next = [];
+      h += '<div class="bcol"><h4>' + rd[0] + ' <span class="muted">· best of ' + rd[1] + '</span></h4><div class="bstack">';
+      round.forEach(function (pair, i) {
+        var a = pair[0], b = pair[1];
+        if (a && b && seedOf[b] < seedOf[a]) { var t = a; a = b; b = t; } // higher seed on top
+        var w = a && b ? wins[rd[0] + "|" + [a, b].sort().join("|")] || {} : {};
+        var wa = w[a] || 0, wb = w[b] || 0, winner = wa >= need ? a : wb >= need ? b : null;
+        var show = real && a && b;
+        h += '<div class="bmatch">' +
+          seedLine(a, a ? seedOf[a] : "", show ? wa : null, winner ? (winner === a ? "won" : "lost") : a ? "" : (ri === 1 ? "Winner of " + FIRST[i * 2].join(" v ") : "Winner of semifinal 1")) +
+          seedLine(b, b ? seedOf[b] : "", show ? wb : null, winner ? (winner === b ? "won" : "lost") : b ? "" : (ri === 1 ? "Winner of " + FIRST[i * 2 + 1].join(" v ") : "Winner of semifinal 2")) + "</div>";
+        if (i % 2 === 0) next.push([winner, null]); else next[next.length - 1][1] = winner;
+      });
+      h += "</div></div>";
+      round = next;
+    });
+    return h + "</div></div>";
   }
 
   function ids() {
@@ -120,8 +176,11 @@
     return DayCards.render(data, log) + '<p class="note">Away team on the left, home team on the right. The winner is in bold on a tint of its own colour; – means the game has not finished yet. Press 🎥 to watch a game again. Hide tucks a day away on this device.</p>';
   }
 
+  var openDays = null; // which match days the viewer has opened or closed, kept across refreshes
   function draw() {
     if (!data || !data.days.length) { view.innerHTML = '<p class="muted">The schedule is not published yet.</p>'; return; }
+    var shown = view.querySelectorAll("details.sday");
+    if (shown.length) { openDays = {}; shown.forEach(function (x) { openDays[x.dataset.date] = x.open; }); }
     var tabs = [["day", "By match day"], ["team", "By team"], ["grid", "Season grid"]];
     view.innerHTML = '<div class="tabs">' + tabs.map(function (t) { return '<button type="button" data-mode="' + t[0] + '" aria-pressed="' + (mode === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
       (mode === "day" ? byDay() : mode === "team" ? byTeam() : grid()) +
@@ -138,12 +197,29 @@
   window.addEventListener("prefs", function () { if (data) draw(); });
 
   function get(f) { return fetch("data/" + f + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(f); return r.json(); }); }
-  B.ready.then(function () {
-    return Promise.all([get("schedule.json"), get("standings.json").catch(function () { return null; }), get("elo.json").catch(function () { return null; })]);
-  }).then(function (r) {
+  function useStandings(st) {
+    if (!st) return;
+    var h = st.header, ti = h.indexOf("Team"), wi = h.indexOf("W"), li = h.indexOf("L"), ri = h.indexOf("Rank");
+    rec = {};
+    st.rows.forEach(function (row) { rec[row[ti]] = row[wi] + "-" + row[li]; });
+    ranked = st.rows.slice().sort(function (a, b) { return a[ri] - b[ri]; }).map(function (row) { return row[ti]; });
+  }
+  function load() {
+    return Promise.all([get("schedule.json"), get("standings.json").catch(function () { return null; }), get("elo.json").catch(function () { return null; }), get("game-log.json").catch(function () { return null; })]);
+  }
+  B.ready.then(load).then(function (r) {
     data = r[0];
     elo = r[2];
-    if (r[1]) { var h = r[1].header, ti = h.indexOf("Team"), wi = h.indexOf("W"), li = h.indexOf("L"); r[1].rows.forEach(function (row) { rec[row[ti]] = row[wi] + "-" + row[li]; }); }
+    if (r[3]) { log = r[3]; logAsked = true; }
+    useStandings(r[1]);
     draw();
+    // The league updates every few minutes while games are on: records and the bracket follow (open days stay open).
+    setInterval(function () {
+      if (document.hidden) return;
+      load().then(function (n) {
+        data = n[0]; elo = n[2]; if (n[3]) log = n[3]; useStandings(n[1]);
+        draw();
+      }).catch(function () { /* keep what is shown */ });
+    }, 60000);
   }).catch(function () { view.innerHTML = '<p class="muted">The schedule is not published yet.</p>'; });
 })();
