@@ -25,6 +25,35 @@
     return '<span title="' + esc(name(fav) + " has a " + p + "% chance to win, by Elo") + '">' + esc(t && t.emoji ? t.emoji : fav) + " " + p + "%</span>";
   }
 
+  // ---- Results (data/game-log.json): a finished game shows its score; one under way shows Live ----
+  function secOf(t) { var p = String(t || "").split(":").map(Number); return (p[0] || 0) * 3600 + (p[1] || 0) * 60 + (p[2] || 0); }
+  function idOf(n) { var t = B.byName ? B.byName(n) : null; return t ? t.id : n; }
+  var results = {};
+  function indexResults() {
+    results = {};
+    if (!log) return;
+    var c = {}; log.header.forEach(function (n, i) { c[n] = i; });
+    log.rows.forEach(function (r) {
+      results[r[c.Date] + "|" + secOf(r[c.Start]) + "|" + idOf(r[c.Away]) + "|" + idOf(r[c.Home])] = { as: r[c["Away score"]], hs: r[c["Home score"]] };
+    });
+  }
+  function resultOf(d, g) { return results[d.date + "|" + g.sec + "|" + g.away + "|" + g.home] || null; }
+  function isLive(d, g) { return !resultOf(d, g) && instant(d.date, g.sec) <= Date.now() && d.date === todayET(); }
+  function replay(d, g, r) {
+    return '<a class="rcam" href="game.html#d=' + encodeURIComponent(d.date) + "&s=" + g.sec + "&a=" + encodeURIComponent(g.away) + "&h=" + encodeURIComponent(g.home) +
+      '" title="' + esc("Watch " + name(g.away) + " at " + name(g.home) + " again: " + r.as + "–" + r.hs) + '" aria-label="' + esc("Replay " + name(g.away) + " at " + name(g.home)) + '">🎥</a>';
+  }
+  function tintOf(id) { var t = B.byId(id); return t && t.primary ? ' style="--tint:' + esc(t.primary) + '"' : ""; }
+  // The cells of one game row: away, the middle (score, Live or @), home, and Favored (with the replay link once final).
+  function gameCells(d, g) {
+    var r = resultOf(d, g), live = isLive(d, g);
+    var aw = r && r.as > r.hs, hw = r && r.hs > r.as;
+    return '<td class="aw' + (aw ? ' won"' + tintOf(g.away) : '"') + ">" + label(g.away) + record(g.away) + "</td>" +
+      '<td class="at' + (r ? " final" : live ? " live" : "") + '">' + (r ? '<span class="score">' + r.as + " – " + r.hs + "</span>" : live ? '<a href="live.html" class="livetag">Live</a>' : "@") + "</td>" +
+      '<td class="hm' + (hw ? ' won"' + tintOf(g.home) : '"') + ">" + label(g.home) + record(g.home) + "</td>" +
+      (elo ? '<td class="fv">' + favored(g) + (r ? " " + replay(d, g, r) : "") + "</td>" : r ? '<td class="fv">' + replay(d, g, r) + "</td>" : "");
+  }
+
   // Eastern wall-clock (date + seconds after midnight) to a real instant.
   function offsetAt(ms) {
     var p = {}; new Intl.DateTimeFormat("en-US", { timeZone: ET, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" })
@@ -74,12 +103,12 @@
       // the followed team's games are pinned above the rest, with their own start times
       var mine = games.filter(function (g) { return B.isFollowed(g.home, g.away); });
       var rest = games.filter(function (g) { return !B.isFollowed(g.home, g.away); });
-      h += '<table class="daytbl"><thead><tr><th class="st">Start</th><th class="aw">Away</th><th class="at" aria-hidden="true"></th><th class="hm">Home</th>' + (elo ? '<th class="fv">Favored</th>' : "") + "</tr></thead><tbody>";
+      h += '<table class="daytbl"><thead><tr><th class="st">Start</th><th class="aw">Away</th><th class="at" aria-hidden="true"></th><th class="hm">Home</th>' + (elo ? '<th class="fv">Favored</th>' : '<th class="fv"></th>') + "</tr></thead><tbody>";
       mine.forEach(function (g) {
-        h += '<tr class="followed"><td class="st star-follow">' + esc(timeText(d.date, g.sec)) + "</td><td class=\"aw\">" + label(g.away) + record(g.away) + '</td><td class="at">@</td><td class="hm">' + label(g.home) + record(g.home) + "</td>" + (elo ? '<td class="fv">' + favored(g) + "</td>" : "") + "</tr>";
+        h += '<tr class="followed"><td class="st star-follow">' + esc(timeText(d.date, g.sec)) + "</td>" + gameCells(d, g) + "</tr>";
       });
       rest.forEach(function (g) {
-        h += '<tr><td class="st">' + (g.sec !== last ? esc(timeText(d.date, g.sec)) : "") + "</td><td class=\"aw\">" + label(g.away) + record(g.away) + '</td><td class="at">@</td><td class="hm">' + label(g.home) + record(g.home) + "</td>" + (elo ? '<td class="fv">' + favored(g) + "</td>" : "") + "</tr>";
+        h += '<tr><td class="st">' + (g.sec !== last ? esc(timeText(d.date, g.sec)) : "") + "</td>" + gameCells(d, g) + "</tr>";
         last = g.sec;
       });
       return h + "</tbody></table></details>";
@@ -161,7 +190,12 @@
     h += "<h2>" + label(pickedTeam) + record(pickedTeam) + "</h2><table><thead><tr><th>Date</th><th>Start</th><th></th><th>Opponent</th></tr></thead><tbody>";
     gamesOf(pickedTeam).forEach(function (x) {
       var home = x.g.home === pickedTeam, opp = home ? x.g.away : x.g.home;
-      h += "<tr><td>" + esc(dayText(x.d.date, x.g.sec)) + (status(x.d) === "played" ? ' <span class="tag played">Played</span>' : "") + "</td><td>" + esc(timeText(x.d.date, x.g.sec)) + "</td><td>" + (home ? "vs" : "@") + "</td><td>" + label(opp) + record(opp) + "</td></tr>";
+      var r = resultOf(x.d, x.g), live = isLive(x.d, x.g), res = "";
+      if (r) {
+        var mine = home ? r.hs : r.as, theirs = home ? r.as : r.hs, won = mine > theirs;
+        res = '<span class="res' + (won ? ' won"' + tintOf(pickedTeam) : '"') + "><b>" + (won ? "W" : "L") + "</b> " + mine + "–" + theirs + "</span> " + replay(x.d, x.g, r);
+      } else if (live) res = '<a href="live.html" class="livetag">Live</a>';
+      h += "<tr><td>" + esc(dayText(x.d.date, x.g.sec)) + "</td><td>" + esc(timeText(x.d.date, x.g.sec)) + "</td><td>" + (home ? "vs" : "@") + "</td><td>" + label(opp) + record(opp) + (res ? " " + res : "") + "</td></tr>";
     });
     return h + "</tbody></table>";
   }
@@ -178,6 +212,7 @@
 
   var openDays = null; // which match days the viewer has opened or closed, kept across refreshes
   function draw() {
+    indexResults();
     if (!data || !data.days.length) { view.innerHTML = '<p class="muted">The schedule is not published yet.</p>'; return; }
     var shown = view.querySelectorAll("details.sday");
     if (shown.length) { openDays = {}; shown.forEach(function (x) { openDays[x.dataset.date] = x.open; }); }

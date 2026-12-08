@@ -28,17 +28,17 @@
 .daytbl .st { width: 9em; text-align: left; }
 .daytbl .aw { text-align: right; }
 .daytbl .hm { text-align: left; }
-.daytbl .at { width: 2.2em; text-align: center; color: var(--muted); padding-left: 0; padding-right: 0; }
-.daytbl .fv { width: 6.5em; text-align: right; }
+.daytbl .at { width: 4.6em; text-align: center; color: var(--muted); padding-left: 0; padding-right: 0; }
+.daytbl .fv { width: 7em; text-align: right; white-space: nowrap; }
 .daytbl td.aw, .daytbl td.hm { white-space: normal; }
 @media (max-width: 700px) {
   .daytbl { font-size: .85rem; }
   .daytbl th, .daytbl td { padding: 6px 4px; }
   .daytbl .st { width: 4.6em; }
-  .daytbl .fv { width: 4.4em; }
+  .daytbl .fv { width: 4.4em; white-space: normal; }
   .daytbl td.st, .daytbl th { white-space: normal; }
   .daytbl th.fv { font-size: .8em; }
-  .daytbl .at { width: 1.4em; }
+  .daytbl .at { width: 3.4em; }
   .daytbl .elo, .daytbl .rec { display: none; } /* phones: names only; records and Elo are on the standings */
 }
 
@@ -60,3 +60,14 @@
 .bteam.won { font-weight: 700; }
 .bteam.lost { opacity: .6; }
 @media (max-width: 700px) { .bcols { grid-template-columns: 1fr; } .bstack { gap: 8px; } }
+
+/* Results: the score takes the "@" place, the winner is bold on a tint of its own colour (with W/L letters on By team) */
+.daytbl td.won { background: color-mix(in srgb, var(--tint) 22%, var(--panel)); font-weight: 800; }
+.daytbl td.aw.won { box-shadow: inset 4px 0 0 var(--tint); }
+.daytbl td.hm.won { box-shadow: inset -4px 0 0 var(--tint); }
+.daytbl td.at.final, .daytbl td.at.live { color: inherit; }
+.daytbl .at .score { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.livetag { display: inline-block; padding: 0 7px; border-radius: 999px; background: #c62828; color: #fff; font-size: .75rem; font-weight: 700; text-decoration: none; letter-spacing: .04em; }
+.rcam { text-decoration: none; margin-left: 4px; display: inline; }
+.res { padding: 1px 6px; border-radius: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.res.won { background: color-mix(in srgb, var(--tint) 22%, var(--panel)); }
