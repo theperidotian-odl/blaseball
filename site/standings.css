@@ -17,3 +17,36 @@ html.cb .trend.down { color: #d55e00; }
 /* Playoff cutoff: the top 8 make the playoffs */
 .stand tr.cut td { padding: 0; height: 0; border-bottom: 0; text-align: center; background: var(--panel); }
 .stand tr.cut td span { display: block; margin: 2px 0; padding: 3px 0; border-top: 3px dashed var(--accent); border-bottom: 3px dashed var(--accent); font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); }
+
+/* Elo by games played (elograph.js) */
+.egtabs { display: flex; gap: 6px; margin: 0 0 8px; flex-wrap: wrap; }
+.egtabs button { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 999px; padding: 4px 14px; font: inherit; cursor: pointer; }
+.egtabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.egwrap { position: relative; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; }
+.egwrap svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.eggrid line { stroke: var(--line); stroke-width: 1; }
+.eggrid line.base { stroke: var(--muted); stroke-dasharray: 5 4; }
+.eggrid text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.egline polyline { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.egline .halo { stroke: var(--panel); stroke-width: 4; }
+.egline .ln { stroke: var(--c); stroke-width: 1.8; opacity: .85; }
+.egline.dim .ln { opacity: .25; }
+.egline.dim .halo { stroke-width: 0; }
+.egline.on .ln, .egline.hov .ln { stroke-width: 3.2; opacity: 1; }
+.egline.on .halo, .egline.hov .halo { stroke-width: 6; }
+.eglabels text { font-size: 10.5px; font-weight: 700; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
+.eglabels text.dim { opacity: .35; }
+.eglabels text.on { font-size: 12px; }
+.egdot { stroke: var(--panel); stroke-width: 2; pointer-events: none; }
+.egtip { position: absolute; z-index: 2; pointer-events: none; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: .8rem; line-height: 1.35; box-shadow: 0 4px 14px rgba(0,0,0,.18); white-space: nowrap; }
+.egtip .up { color: #2e9d57; } .egtip .down { color: #d64545; }
+html.cb .egtip .up { color: #0072b2; } html.cb .egtip .down { color: #d55e00; }
+.eglegend { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.eglegend button { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 999px; padding: 3px 10px; font: inherit; font-size: .8rem; cursor: pointer; font-variant-numeric: tabular-nums; }
+.eglegend button i { width: 14px; height: 4px; border-radius: 2px; background: var(--c); }
+.eglegend button[aria-pressed="true"] { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); font-weight: 700; }
+.eglabels text { fill: var(--c); }
+/* Dark mode: dark team colours (navy, purple, forest green) are lifted toward the text colour so labels and lines stay readable. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .eglabels text { fill: color-mix(in srgb, var(--c) 55%, var(--ink)); } :root:not([data-theme="light"]) .egline .ln { stroke: color-mix(in srgb, var(--c) 75%, var(--ink)); } }
+:root[data-theme="dark"] .eglabels text { fill: color-mix(in srgb, var(--c) 55%, var(--ink)); }
+:root[data-theme="dark"] .egline .ln { stroke: color-mix(in srgb, var(--c) 75%, var(--ink)); }

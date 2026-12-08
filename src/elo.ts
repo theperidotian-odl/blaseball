@@ -34,7 +34,7 @@ export const expected = (r: number, opp: number): number => 1 / (1 + 10 ** ((opp
 /** A game's key in the published ratings: the same as its play-by-play file (see playsPath in live.ts), without ".json". */
 export const gameKey = (date: string, startSec: number, awayId: string, homeId: string): string => `${date}/${startSec}-${awayId}-${homeId}`;
 
-export interface TeamGameElo { key: string; away: string; home: string; awayPre: number; homePre: number; awayPost: number; homePost: number }
+export interface TeamGameElo { key: string; season: number; date: string; phase: string; awayScore: number; homeScore: number; away: string; home: string; awayPre: number; homePre: number; awayPost: number; homePost: number }
 
 export interface EloResult {
   teams: Record<string, number>;
@@ -63,7 +63,7 @@ export function computeElo(teamIds: string[], games: GameLogRow[], plays: PlaysI
     const d = ELO.teamK * (sa - expected(a, h));
     teams[g.away] = a + d;
     teams[g.home] = h - d;
-    out.push({ key: gameKey(g.date, g.startSec, g.away, g.home), away: g.away, home: g.home, awayPre: a, homePre: h, awayPost: a + d, homePost: h - d });
+    out.push({ key: gameKey(g.date, g.startSec, g.away, g.home), season: g.season, date: g.date, phase: g.phase, awayScore: g.awayScore, homeScore: g.homeScore, away: g.away, home: g.home, awayPre: a, homePre: h, awayPost: a + d, homePost: h - d });
   }
 
   const players: Record<string, { r: number; pa: number }> = {};
@@ -164,6 +164,8 @@ export interface EloSite {
   live: Record<string, [number, number]>;
   /** The games on the live page, by the live game's key: the head to head before first pitch (see headToHead). */
   h2h?: Record<string, HeadToHead>;
+  /** Every game in order, for the Standings Elo graph: [season, date, phase, away, home, away score, home score, away Elo after, home Elo after]. */
+  games?: [number, string, string, string, string, number, number, number, number][];
 }
 
 export function eloSite(res: EloResult, liveGames: { k: string; away: string; home: string; key: string }[]): EloSite {
@@ -184,5 +186,6 @@ export function eloSite(res: EloResult, liveGames: { k: string; away: string; ho
     const g = pre.get(l.key);
     live[l.k] = g ? [round(g.awayPre), round(g.homePre)] : [teams[l.away] ?? ELO.start, teams[l.home] ?? ELO.start];
   }
-  return { v: 1, teams, week, players, live };
+  const games: NonNullable<EloSite["games"]> = res.games.map((g) => [g.season, g.date, g.phase, g.away, g.home, g.awayScore, g.homeScore, round(g.awayPost), round(g.homePost)]);
+  return { v: 1, teams, week, players, live, games };
 }

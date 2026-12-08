@@ -1,5 +1,5 @@
 // Standings page: the table as it stands (data/standings.json plus streak and last 10 from data/team-records.json) and one
-// card of results per match day (data/schedule.json for the games, data/game-log.json for the scores). Nothing here is computed from anything that is not already public.
+// graph of every team's Elo by games played (data/elo.json, see elograph.js). Nothing here is computed from anything that is not already public.
 (function () {
   "use strict";
   var view = document.getElementById("view");
@@ -44,13 +44,14 @@
     view.innerHTML = "<h2>Standings</h2>" + table(r[0], r[1], r[3]) +
       '<p class="note">Standings carry over between seasons: each home-versus-away matchup keeps its most recent result. Streak and last 10 count every regular-season game played.' +
       (r[3] ? " Elo is a lifetime rating that never resets: every team started at 1500, and every game, playoffs included, moves the winner up and the loser down by up to 20 points, more for beating a stronger team. The arrow is the change over the team’s last 7 games." : "") + "</p>" +
-      "<h2>Results by match day</h2>" + DayCards.render(r[2], r[4]) +
-      '<p class="note">Away team on the left, home team on the right. The winner is in bold on a tint of its own colour; – means the game has not finished yet. Press 🎥 to watch a game again: final score, line score and every play. Hide tucks a day away on this device.</p>';
+      '<h2>Elo by games played</h2><div id="elograph"></div>' +
+      '<p class="note">One line per team, in its own colours: its Elo after each game of the season. The dashed line is 1500, where every team started. Hover or tap the graph to see a game; press a team below to bring its line forward (your team is highlighted).</p>';
+    EloGraph.render(document.getElementById("elograph"), r[3]);
   }
   window.addEventListener("prefs", function () { if (loaded) show(loaded); });
 
   B.ready.then(function () {
-    return Promise.all([get("standings.json"), get("team-records.json").catch(function () { return null; }), get("schedule.json"), get("elo.json").catch(function () { return null; }), get("game-log.json").catch(function () { return null; })]);
+    return Promise.all([get("standings.json"), get("team-records.json").catch(function () { return null; }), null, get("elo.json").catch(function () { return null; })]);
   }).then(function (r) {
     loaded = r;
     show(r);
