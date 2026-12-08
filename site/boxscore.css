@@ -4,7 +4,9 @@
   box-shadow: 0 2px 0 var(--line), 0 3px 8px rgba(0, 0, 0, .18); display: inline-flex; align-items: center; gap: 4px; }
 .boxbtn:hover { background: var(--hover); }
 .boxbtn:focus-visible, .boxopen:focus-visible, .bxtabs button:focus-visible, .bxclose:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-#view.focusing .boxbtn { position: fixed; top: calc(2vh + 10px); right: calc(2vw + 3.4rem); height: 2.4rem; font-size: 1rem; z-index: 51; }
+#view.focusing .boxbtn { position: fixed; top: calc(2vh + 10px); right: calc(2vw + 10px + 2.4rem + 8px); height: 2.4rem; font-size: 1rem; z-index: 51; }
+/* Phones: the focus view fills the screen and the close button moves to 10px from the corner; the Box button follows it. */
+@media (max-width: 799px) { #view.focusing .boxbtn { top: 10px; right: calc(10px + 2.4rem + 8px); } }
 .boxopen { font: 600 .95rem/1 system-ui, sans-serif; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
 .boxopen:hover { background: var(--hover); }
 
