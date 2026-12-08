@@ -342,7 +342,7 @@ export interface AwardsTemplate {
   title: string;
   /** Opening line (may use {season}). */
   intro: string;
-  /** One per major award (MVP, Cy Young, Rookie of the Year): fields {award} {name} {numbered} {team} {pos} {line} {finalists}. */
+  /** One per major award (MVP, Bly Bloung, Rookie of the Year): fields {award} {name} {numbered} {team} {pos} {line} {finalists}. */
   majorLine: string;
   /** One per Silver Slugger and per Gold Glove: fields {award} {pos} {name} {numbered} {team}. */
   positionLine: string;

@@ -1,4 +1,4 @@
-// The end-of-season awards, modelled on MLB's: Most Valuable Player, Cy Young, Rookie of the Year, a Silver Slugger at each fielding
+// The end-of-season awards, modelled on MLB's: Most Valuable Player, Bly Bloung, Rookie of the Year, a Silver Slugger at each fielding
 // position and a Gold Glove at each position (the pitcher too). The league has no AL/NL, so every award is league-wide.
 //
 // Everything is worked out by a fixed formula from the regular-season stats, once, at the moment the Final's last game is revealed
@@ -165,7 +165,7 @@ export function awardRace(input: AwardsInput): SeasonAwards {
 
   const awards: Award[] = [];
   awards.push({ key: "mvp", label: "Most Valuable Player", columns: hitCols, race: race(rank(q.filter(hitter), (c) => hitValue(c.bat!)), asHitter) });
-  awards.push({ key: "cy", label: "Cy Young Award", columns: cyCols,
+  awards.push({ key: "cy", label: "Bly Bloung Award", columns: cyCols,
     race: race(rank(q.filter(pitcher), (c) => pitValue(c.pit!) + WIN_LOSS_WEIGHT * (c.pit!.w - c.pit!.l)), (c) => person(c, pitchingLine(c.pit!), cyVals(c))) });
   // No Rookie of the Year in season 1: everyone is new, so there is nobody to single out. From season 2 on, only players with no earlier games.
   if (season > 1) {

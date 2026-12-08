@@ -145,3 +145,12 @@ tr.followed > :first-child { box-shadow: inset 4px 0 0 var(--accent); }
   .titlebar .prefs { order: 2; }
   .titlebar .todbar { order: 3; flex-basis: 100%; max-width: none; }
 }
+
+/* Stat glossary tooltip (glossary.js): full name, meaning and formula of a stat header */
+.stattip { position: absolute; z-index: 100; display: none; max-width: 300px; padding: 8px 11px; border-radius: 8px; background: var(--panel); color: var(--ink, inherit);
+  border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0, 0, 0, .22); font-size: .82rem; line-height: 1.35; text-align: left; text-transform: none; letter-spacing: 0; pointer-events: none; white-space: normal; }
+.stattip .st-name { font-weight: 700; }
+.stattip .st-what { margin-top: 3px; }
+.stattip .st-formula { margin-top: 5px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; }
+th[data-tip="1"] { cursor: help; }
+th[data-tip="1"] button { cursor: pointer; }

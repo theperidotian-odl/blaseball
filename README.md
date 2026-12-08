@@ -140,11 +140,11 @@ before it is used in games (edits play from the next match day).
 
 ## Awards
 
-When the last game of a season's Final is revealed, the league hands out its awards, modelled on MLB's, all league-wide: **Most Valuable Player**, **Cy Young**, **Rookie of the Year** (from season 2), a **Silver Slugger** at each of the eight fielding positions and a **Gold Glove** at each position including pitcher. Winners (and, for the three major awards, a runner-up and a finalist) are worked out by a fixed formula from the **regular season only**, so there is no vote and nothing to edit. The rules, in words, are on the Awards page (`awards.html`) and in `src/awards.ts`.
+When the last game of a season's Final is revealed, the league hands out its awards, modelled on MLB's, all league-wide: **Most Valuable Player**, **Bly Bloung**, **Rookie of the Year** (from season 2), a **Silver Slugger** at each of the eight fielding positions and a **Gold Glove** at each position including pitcher. Winners (and the next five for every award) are worked out by a fixed formula from the **regular season only**, so there is no vote and nothing to edit. The rules, in words, are on the Awards page (`awards.html`) and in `src/awards.ts`.
 
 - **Qualifying:** hitters need 3.1 plate appearances per team game, pitchers one inning per team game.
 - **MVP and Rookie of the Year:** runs above an average player (hitters by runs created, pitchers by runs saved); the MVP adds 3 for a player on a playoff team. There is **no Rookie of the Year in season 1**; from season 2 on, a rookie is a player with no games in an earlier season.
-- **Cy Young:** a pitcher's runs saved plus 0.3 for each win over his losses.
+- **Bly Bloung:** a pitcher's runs saved plus 0.3 for each win over his losses.
 - **Silver Slugger:** best OPS at each position, then home runs, then RBI.
 - **Gold Glove:** the sim keeps no fielding record (no errors, putouts or assists), so it goes to the best defender at each position by his **hidden defensive ratings**. Only the winner's name is ever published, never the ratings and never runners-up.
 

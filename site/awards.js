@@ -9,7 +9,7 @@
   function jn(n) { return n === null || n === undefined || n === "" ? "" : '<span class="jn">#' + esc(n) + "</span>"; }
   function team(name) { return B && B.label ? B.label(name) : esc(name); }
   var POS = ["C", "1B", "2B", "SS", "3B", "LF", "CF", "RF", "P"];
-  var MAJOR = ["Most Valuable Player", "Cy Young Award", "Rookie of the Year"];
+  var MAJOR = ["Most Valuable Player", "Bly Bloung Award", "Rookie of the Year"];
 
   function load(t) {
     var c = {}; t.header.forEach(function (n, i) { c[n] = i; });
@@ -61,7 +61,7 @@
     var rows = Object.keys(tally).map(function (k) { var t = tally[k]; t.total = t.mvp + t.cy + t.roy + t.ss + t.gg; return t; })
       .sort(function (a, b) { return b.total - a.total || b.mvp - a.mvp || b.cy - a.cy || a.player.localeCompare(b.player); }).slice(0, 15);
     if (!rows.length) return "";
-    var h = '<h2>Most decorated</h2><div class="tablewrap"><table class="aw"><thead><tr><th>Player</th><th>Team</th><th class="n">MVP</th><th class="n">Cy Young</th><th class="n">ROY</th><th class="n">Silver Slugger</th><th class="n">Gold Glove</th><th class="n">Total</th></tr></thead><tbody>';
+    var h = '<h2>Most decorated</h2><div class="tablewrap"><table class="aw"><thead><tr><th>Player</th><th>Team</th><th class="n">MVP</th><th class="n">Bly Bloung</th><th class="n">ROY</th><th class="n">Silver Slugger</th><th class="n">Gold Glove</th><th class="n">Total</th></tr></thead><tbody>';
     rows.forEach(function (t) { h += "<tr><td>" + jn(t.num) + esc(t.player) + "</td><td>" + team(t.team) + '</td><td class="n">' + t.mvp + '</td><td class="n">' + t.cy + '</td><td class="n">' + t.roy + '</td><td class="n">' + t.ss + '</td><td class="n">' + t.gg + '</td><td class="n"><b>' + t.total + "</b></td></tr>"; });
     return h + "</tbody></table></div>";
   }
@@ -78,7 +78,7 @@
     h += "<h2>Season " + pick + " awards</h2>" + majorCards(rows);
     h += "<h3>Silver Sluggers</h3>" + byPosition(rows, "Silver Slugger", true);
     h += "<h3>Gold Gloves</h3>" + byPosition(rows, "Gold Glove", false);
-    h += '<p class="note">Awards use the regular season only. Hitters need 3.1 plate appearances per team game and pitchers one inning per team game. The MVP counts runs above an average hitter (hitting only, no playoff bonus); Rookie of the Year counts runs above an average player; the Cy Young adds 0.3 per win over losses; Silver Sluggers go to the best OPS at each position; Gold Gloves go to the best share of balls in play turned into outs (counted from Dec 9). There is no Rookie of the Year in season 1; after that only players with no earlier games are rookies.</p>';
+    h += '<p class="note">Awards use the regular season only. Hitters need 3.1 plate appearances per team game and pitchers one inning per team game. The MVP counts runs above an average hitter (hitting only, no playoff bonus); Rookie of the Year counts runs above an average player; the Bly Bloung adds 0.3 per win over losses; Silver Sluggers go to the best OPS at each position; Gold Gloves go to the best share of balls in play turned into outs (counted from Dec 9). There is no Rookie of the Year in season 1; after that only players with no earlier games are rookies.</p>';
     h += decorated(bySeason);
     view.innerHTML = h;
   }
