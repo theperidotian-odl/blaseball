@@ -6,6 +6,11 @@ export const CONFIG = {
 
   /** Each boon that matches today's game adds this to the player's multiplier; each matching bane subtracts it (so x1.1 / x0.9 for one). */
   boonStep: 0.1,
+  /**
+   * Park factors for OPS+ and ERA+ on the League stats page, by team id (1 = neutral; 1.05 = a park that adds 5% to
+   * scoring). Parks don't change play yet, so every team is neutral; set a value here once a park does. Missing = 1.
+   */
+  parkFactors: {} as Record<string, number>,
   /** Time-of-day boons and banes count this many times over: night picks count triple, dawn picks one and a half times. Blocks not listed count once. */
   timeWeight: { night: 3, dawn: 1.5 } as Record<string, number>,
 

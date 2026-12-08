@@ -1,3 +1,4 @@
+import { CONFIG } from "./config.js";
 // What the public repository and the website hold: results only. No seed, no attributes, no boons or banes, no batting orders.
 //
 // data/state.json carries the league from run to run (the ledger, the stats book, where the season stands) plus a directory
@@ -57,7 +58,7 @@ export function tableSource(league: League, dir: Directory): TableSource {
 // ---- Website data -----------------------------------------------------------------
 
 /** Columns the page works out itself from the counts next to them (see site/app.js). The published tables leave them empty. */
-export const RATE_COLUMNS = new Set(["AVG", "OBP", "SLG", "OPS", "ERA", "WHIP", "K/9", "BB/9", "H/9", "K/BB", "Opp AVG", "PCT", "RS/G", "RA/G"]);
+export const RATE_COLUMNS = new Set(["AVG", "OBP", "SLG", "OPS", "OPS+", "ERA", "ERA+", "WHIP", "K/9", "BB/9", "H/9", "K/BB", "Opp AVG", "PCT", "RS/G", "RA/G"]);
 
 export const slug = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
@@ -66,6 +67,8 @@ export interface SiteIndex {
   seasons: number;
   lastPlayed: string;
   tables: { name: string; file: string; rows: number }[];
+  /** Park factors by team id for OPS+ and ERA+ (CONFIG.parkFactors); absent or 1 = neutral. */
+  parkFactors?: Record<string, number>;
 }
 
 /** The files of the site's data folder: index.json and one JSON file per table. Rates are left for the page to compute. */
@@ -76,7 +79,7 @@ export function siteDataFiles(tables: Table[], league: League, updated: Date): {
     return { path: `${slug(t.name)}.json`, content: JSON.stringify({ name: t.name, header: t.header, rows }) };
   });
   const index: SiteIndex = {
-    updated: updated.toISOString(), seasons: league.season, lastPlayed: league.lastPlayed,
+    updated: updated.toISOString(), seasons: league.season, lastPlayed: league.lastPlayed, parkFactors: CONFIG.parkFactors,
     // The current standings have their own page (standings.html); the stats page does not list them as a tab. The data file is still written.
     tables: tables.filter((t) => t.name !== "Standings" && t.name !== "Awards").map((t) => ({ name: t.name, file: `${slug(t.name)}.json`, rows: t.rows.length })),
   };

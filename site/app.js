@@ -16,7 +16,7 @@
 
   // ---- Rates ---------------------------------------------------------------------------------
 
-  var DEC = { AVG: 3, OBP: 3, SLG: 3, OPS: 3, PCT: 3, "Opp AVG": 3, ERA: 2, WHIP: 2, "K/9": 2, "BB/9": 2, "H/9": 2, "K/BB": 2, "RS/G": 2, "RA/G": 2, IP: 1 };
+  var DEC = { "OPS+": 0, "ERA+": 0, AVG: 3, OBP: 3, SLG: 3, OPS: 3, PCT: 3, "Opp AVG": 3, ERA: 2, WHIP: 2, "K/9": 2, "BB/9": 2, "H/9": 2, "K/BB": 2, "RS/G": 2, "RA/G": 2, IP: 1 };
 
   function num(v) { return typeof v === "number" ? v : 0; }
   function ratio(a, b) { return b > 0 ? a / b : null; }
@@ -46,6 +46,44 @@
     }
   }
 
+  // ---- OPS+ and ERA+ ------------------------------------------------------------------------------
+  // Compared with the league in the same Scope and Phase (every row of the table counts, pitchers' batting included),
+  // then adjusted for the player's team park (index.json parkFactors, by team id; 1 = neutral, which every park is for now).
+  //   OPS+ = 100 x (OBP / league OBP + SLG / league SLG - 1) / park factor
+  //   ERA+ = 100 x league ERA / ERA x park factor   (a 0.00 ERA shows a dash)
+
+  function parkFactor(team) {
+    var pf = index && index.parkFactors, t = window.Brand && window.Brand.byName(team), id = t ? t.id : team;
+    return pf && typeof pf[id] === "number" && pf[id] > 0 ? pf[id] : 1;
+  }
+
+  function fillPlus(header, rows) {
+    var at = {};
+    header.forEach(function (h, i) { at[h] = i; });
+    var bat = "OPS+" in at, pit = "ERA+" in at;
+    if (!bat && !pit) return;
+    var key = function (r) { return r[at.Scope] + "|" + r[at.Phase]; };
+    var c = function (r, h) { return num(r[at[h]]); };
+    var outsOf = function (r) { var ip = c(r, "IP"), w = Math.trunc(ip); return w * 3 + Math.round((ip - w) * 10); };
+    var lg = {};
+    rows.forEach(function (r) {
+      var L = lg[key(r)] || (lg[key(r)] = { pa: 0, ob: 0, ab: 0, tb: 0, er: 0, outs: 0 });
+      if (bat) { L.pa += c(r, "PA"); L.ob += c(r, "H") + c(r, "BB"); L.ab += c(r, "AB"); L.tb += c(r, "H") + c(r, "2B") + 2 * c(r, "3B") + 3 * c(r, "HR"); }
+      if (pit) { L.er += c(r, "ER"); L.outs += outsOf(r); }
+    });
+    rows.forEach(function (r) {
+      var L = lg[key(r)], pf = parkFactor(r[at.Team]);
+      if (bat) {
+        var lobp = ratio(L.ob, L.pa), lslg = ratio(L.tb, L.ab), obp = r[at.OBP], slg = r[at.SLG];
+        r[at["OPS+"]] = lobp && lslg && c(r, "PA") > 0 ? Math.round(100 * ((obp || 0) / lobp + (slg || 0) / lslg - 1) / pf) : null;
+      }
+      if (pit) {
+        var lera = ratio(27 * L.er, L.outs), era = r[at.ERA];
+        r[at["ERA+"]] = era === null || era === undefined || lera === null ? null : era === 0 ? Infinity : Math.round(100 * lera / era * pf);
+      }
+    });
+  }
+
   // ---- Small helpers ---------------------------------------------------------------------------
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
@@ -54,6 +92,7 @@
 
   function fmt(header, v) {
     if (v === null || v === undefined || v === "") return "";
+    if (v === Infinity) return "–";
     if (typeof v !== "number") return window.Brand ? window.Brand.label(v) : esc(v);
     var d = DEC[header];
     return d === undefined ? String(v) : v.toFixed(d);
@@ -84,6 +123,7 @@
   function showTable(t) {
     var header = t.header, rows = t.rows;
     rows.forEach(function (r) { fillRates(header, r); });
+    fillPlus(header, rows);
     var col = {};
     header.forEach(function (h, i) { col[h] = i; });
     // The column that stays in view when scrolling sideways: the player or team name.
@@ -155,6 +195,7 @@
         var i = state.sort, d = state.dir;
         out = out.slice().sort(function (a, b) {
           var x = a[i], y = b[i];
+          if (x === y) return 0;
           if (x === null || x === "") return (y === null || y === "") ? 0 : 1;
           if (y === null || y === "") return -1;
           if (typeof x === "number" && typeof y === "number") return (x - y) * d;
@@ -220,9 +261,9 @@
       "<p>Head to Head and Batter vs Pitcher are all-time totals. Head to Head has one row per team per opponent, so filter either column to see a team’s record against everyone.</p>" +
       "<p>Standings carry over between seasons: each home-versus-away matchup keeps its most recent result. Standings History holds each season’s final table.</p>" +
       "<h2>Definitions</h2>" +
-      "<p>PA = plate appearances. AB = PA minus walks. AVG = H / AB. OBP = (H + BB) / PA. SLG = total bases / AB. OPS = OBP + SLG.</p>" +
+      "<p>PA = plate appearances. AB = PA minus walks. AVG = H / AB. OBP = (H + BB) / PA. SLG = total bases / AB. OPS = OBP + SLG. OPS+ compares a hitter's OPS with the league's in the same season and phase: 100 is league average, 120 is 20% better. OPS+ = 100 × (OBP ÷ league OBP + SLG ÷ league SLG − 1), divided by the park factor (every park is neutral for now).</p>" +
       "<p>RBI = runs that scored on the play (none on a double play). The sim has no errors, hit-by-pitch or sacrifices.</p>" +
-      "<p>IP is written the baseball way: 6.2 means six and two thirds innings. ERA = 9 x ER / IP. Every run allowed is earned. WHIP = (BB + H) / IP.</p>" +
+      "<p>IP is written the baseball way: 6.2 means six and two thirds innings. ERA = 9 x ER / IP. Every run allowed is earned. WHIP = (BB + H) / IP. ERA+ = 100 × league ERA ÷ ERA, times the park factor: 100 is league average and higher is better. A pitcher who has allowed no runs shows a dash.</p>" +
       "<p>W and L go to the two starting pitchers. Pitchers also bat, so they appear on the Batting tables.</p>" +
       "<p>Streak is the current run of wins (W) or losses (L). Last 10 is the record in the final ten games of that scope.</p>" +
       "<p>A player’s Team is the team they play for now.</p>" +
