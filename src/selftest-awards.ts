@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { addPendingAwards, announce, loadAnnounce, loadTemplate, renderAwards, LIMITS, type Send } from "./announce.js";
-import { AWARD_RULES, computeAwards } from "./awards.js";
+import { AWARD_RULES, awardRace, computeAwards } from "./awards.js";
 import { makeSampleLeague } from "./data/sample.js";
 import { buildTables } from "./export.js";
 import { League } from "./league.js";
@@ -59,15 +59,21 @@ await test("winners are qualified, finalists follow the winner, and the same lea
     const w = a.winner!;
     if (w.pos !== "P") assert.ok(league.book.bat[`1|Regular|${w.id}`]!.pa >= 3.1 * games(w.teamId), `${w.name} qualifies`);
   }
-  for (const k of ["mvp", "cy"]) assert.equal(awards.awards.find((a) => a.key === k)!.finalists!.length, 2);
+  for (const a of awards.awards) assert.equal(a.finalists!.length, 5, `${a.key}: the winner and the next five`);
+  assert.ok(awards.awards.find((a) => a.key === "mvp")!.winner!.pos !== "P", "the MVP counts hitting only");
   const again = season1("awards").league.book.seasons[0]!.awards!;
   assert.deepStrictEqual(again, awards);
 });
 
-await test("the Gold Glove has no stat line and no runners-up, and the public state shows no ratings", () => {
+await test("the Gold Glove goes by plays made in games (share of chances turned into outs), and the public state shows no ratings", () => {
   for (const a of awards.awards.filter((x) => x.key.startsWith("gg-"))) {
-    assert.equal(a.winner!.line, "");
-    assert.equal(a.finalists, undefined);
+    assert.match(a.winner!.line, /plays made, \d+ of \d+ chances/);
+    const rate = (p: { values?: string[] }) => Number(p.values![0]);
+    const list = [a.winner!, ...a.finalists!];
+    for (let i = 1; i < list.length; i++) assert.ok(rate(list[i - 1]!) >= rate(list[i]!), `${a.key} in order`);
+    const f = league.book.fld![`1|Regular|${a.winner!.id}`]!;
+    assert.equal(a.winner!.values![1], String(f.ch));
+    assert.equal(a.winner!.values![2], String(f.pm));
   }
   const dump = JSON.stringify(league.toPublicState());
   for (const k of ["anticapitalism", "chasiness", "omniscience", "tenaciousness", "watchfulness", "buoyancy"]) assert.ok(!dump.includes(k), k);
@@ -92,8 +98,8 @@ await test("the Awards table lists the winner, runner-up and finalist", () => {
   const tables = buildTables(tableSource(league, buildDirectory(league)));
   const t = tables.find((x) => x.name === "Awards")!;
   const mvp = t.rows.filter((r) => r[1] === "Most Valuable Player").map((r) => r[3]);
-  assert.deepStrictEqual(mvp, ["Winner", "Runner-up", "Finalist"]);
-  assert.equal(t.rows.filter((r) => r[1] === "Gold Glove").length, 9);
+  assert.deepStrictEqual(mvp, ["Winner", "Runner-up", "Finalist", "Finalist", "Finalist", "Finalist"]);
+  assert.equal(t.rows.filter((r) => r[1] === "Gold Glove").length, 9 * 6);
 });
 
 await test("the ceremony is queued once, posts after the games exactly once, and fits Discord's limits", async () => {
@@ -133,6 +139,18 @@ await test("a refused webhook leaves the ceremony waiting, and a baseline run ma
   assert.equal(sent.length, 0);
   assert.equal(loadAnnounce(file).pendingAwards, undefined);
   assert.ok(loadAnnounce(file).posted["awards|s1"]);
+});
+
+await test("the race: every award's top 10 so far, qualified only, best first; nothing about ratings", () => {
+  const standings = league.book.seasons[0]!.standings.map((r) => ({ teamId: r.teamId, w: r.w, l: r.l, t: r.t }));
+  const race = awardRace({ season: 1, book: league.book, teams, standings });
+  for (const a of race.awards) {
+    assert.ok(a.race!.length <= 10 && a.race!.length > 0, a.key);
+    assert.equal(a.race![0]!.id, awards.awards.find((x) => x.key === a.key)!.winner!.id, `${a.key}: the race leader is the winner`);
+    for (const p of a.race!) assert.equal(p.values!.length, a.columns!.length);
+  }
+  assert.ok(race.awards.find((a) => a.key === "mvp")!.race!.every((p) => p.pos !== "P"));
+  assert.ok(!/anticapitalism|chasiness|omniscience|tenaciousness|watchfulness/.test(JSON.stringify(race)));
 });
 
 console.log(`\n${passed} awards tests passed`);

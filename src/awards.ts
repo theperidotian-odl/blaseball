@@ -3,11 +3,15 @@
 //
 // Everything is worked out by a fixed formula from the regular-season stats, once, at the moment the Final's last game is revealed
 // (see League.finishDay). The playoffs do not count, as with MLB's ballots. The result is stored in the public state, so it
-// only ever holds what is public: names, teams, positions and stat lines. The one exception to "stats only" is the Gold Glove: the
-// sim keeps no fielding record (no errors, putouts or assists), so it goes to the best defender by defensive ratings. Those ratings
-// are private and are never published: only the winner's name is, and no runners-up are named for it.
+// only ever holds what is public: names, teams, positions and stat lines.
+//
+// The same ranking runs on every job run as the "race" (awardRace): the top 10 qualified players for every award so far, published
+// to the awards page. At the end of the season each award keeps its winner and the next five.
+//
+// Decided by the commissioner 2026-12-08: the MVP counts hitting only (MLB-style, no playoff bonus, as MLB has none); the Gold
+// Glove goes by fielding in games: the share of balls hit to a fielder that he turned into outs (recorded from 2026-12-09).
 
-import { batRates, blankBat, blankPit, type BatLine, type Book, type PitLine } from "./stats.js";
+import { batRates, blankBat, blankPit, type BatLine, type Book, type FldLine, type PitLine } from "./stats.js";
 import { FIELD_POSITIONS, type Player, type Team } from "./types.js";
 
 export interface AwardPerson {
@@ -18,8 +22,10 @@ export interface AwardPerson {
   team: string;
   /** C, 1B, 2B, 3B, SS, LF, CF, RF or P. */
   pos: string;
-  /** The stat line behind the vote (empty for the Gold Glove). */
+  /** The stat line behind the vote. */
   line: string;
+  /** The numbers shown in the award's columns (see Award.columns), as text. Absent in awards given before 2026-12-08. */
+  values?: string[];
 }
 
 export interface Award {
@@ -28,39 +34,43 @@ export interface Award {
   label: string;
   pos?: string;
   winner?: AwardPerson;
-  /** The next best, first the runner-up (MVP, Cy Young and Rookie of the Year only). */
+  /** The next best, first the runner-up: five of them at the season's end (two before 2026-12-08, major awards only). */
   finalists?: AwardPerson[];
+  /** Column names for AwardPerson.values. */
+  columns?: string[];
+  /** The race: the top 10 qualified players so far, best first (only in awardRace's result). */
+  race?: AwardPerson[];
 }
 
 export interface SeasonAwards { season: number; awards: Award[] }
 
 /** The rules, in words, for the awards page. */
 export const AWARD_RULES = {
-  qualify: "A hitter needs 3.1 plate appearances per team game, a pitcher one inning per team game (a fielder needs to have played half his team's games for the Gold Glove).",
-  mvp: "Runs above an average player (a hitter's runs created over the league rate, or a pitcher's runs saved against the league rate), plus 3 for a player on a playoff team.",
+  qualify: "To qualify, a hitter needs 3.1 plate appearances per team game and a pitcher one inning per team game.",
+  mvp: "Hitting only: runs above an average hitter (runs created over the league rate). No bonus for a playoff team.",
   cy: "A pitcher's runs saved against the league rate, plus 0.3 for each win over his losses.",
-  roy: "The same value as the MVP without the playoff bonus, among rookies: players with no games in an earlier season. There is no Rookie of the Year in season 1.",
-  ss: "The best OPS at each fielding position, then home runs, then RBI.",
-  gg: "The sim keeps no fielding record, so the Gold Glove goes to the best defender by his defensive ratings. The ratings are never shown.",
+  roy: "Runs above an average player (a hitter's runs created over the league rate, or a pitcher's runs saved against it), among rookies: players with no games in an earlier season. There is no Rookie of the Year in season 1.",
+  ss: "The best hitter at each fielding position: highest OPS, then home runs, then RBI.",
+  gg: "Out rate: the share of balls hit to a fielder (chances) that he turned into outs (plays made), then the most plays made. Counted from 2026-12-09; a fielder needs half his team's games and one chance per team game (a pitcher: the pitching qualifier and one chance per five team games).",
 } as const;
 
 const POSITIONS = [...FIELD_POSITIONS, "P"] as const;
 const POSITION_ORDER = ["C", "1B", "2B", "SS", "3B", "LF", "CF", "RF", "P"];
 export const positionOrder = (p: string): number => POSITION_ORDER.indexOf(p);
 
-const DEFENSE = ["anticapitalism", "chasiness", "omniscience", "tenaciousness", "watchfulness"] as const;
-const PLAYOFF_BONUS = 3;
 const WIN_LOSS_WEIGHT = 0.3;
+const RACE_SIZE = 10;
+const FINALISTS = 5;
 const PA_PER_GAME = 3.1;
 
 export interface AwardsInput {
   season: number;
   book: Book;
   teams: Team[];
-  /** The final regular-season table. */
+  /** The regular-season table (final, or as it stands for the race). */
   standings: { teamId: string; w: number; l: number; t: number }[];
-  /** The playoff teams. */
-  seeds: string[];
+  /** The playoff teams (not used in any vote; kept for callers). */
+  seeds?: string[];
 }
 
 const three = (x: number | null): string => (x === null ? "---" : x.toFixed(3).replace(/^0(?=\.)/, ""));
@@ -70,19 +80,28 @@ function battingLine(l: BatLine): string {
   const r = batRates(l);
   return `${three(r.avg)}/${three(r.obp)}/${three(r.slg)}, ${l.hr} HR, ${l.rbi} RBI`;
 }
+const eraOf = (l: PitLine): string => (l.outs > 0 ? ((9 * l.r) / (l.outs / 3)).toFixed(2) : "---");
 function pitchingLine(l: PitLine): string {
-  const era = l.outs > 0 ? ((9 * l.r) / (l.outs / 3)).toFixed(2) : "---";
-  return `${l.w}-${l.l}, ${era} ERA, ${l.k} K in ${ipText(l.outs)} IP`;
+  return `${l.w}-${l.l}, ${eraOf(l)} ERA, ${l.k} K in ${ipText(l.outs)} IP`;
+}
+const pct = (l: FldLine): number => (l.ch > 0 ? l.pm / l.ch : 0);
+function fieldingLine(l: FldLine): string {
+  return `${three(pct(l))} plays made, ${l.pm} of ${l.ch} chances`;
 }
 
-interface Cand { player: Player; team: Team; pos: string; bat?: BatLine; pit?: PitLine; games: number }
+interface Cand { player: Player; team: Team; pos: string; bat?: BatLine; pit?: PitLine; fld?: FldLine; games: number; fldGames: number }
 
-export function computeAwards(input: AwardsInput): SeasonAwards {
+/** Every award ranked: each award's top 10 qualified players so far (the race), best first. */
+export function awardRace(input: AwardsInput): SeasonAwards {
   const { season, book, teams } = input;
-  const games = new Map(input.standings.map((s) => [s.teamId, s.w + s.l + s.t]));
-  const playoff = new Set(input.seeds);
+  // Team games this season (the standings carry stored results over from earlier seasons, so they are only a fallback).
+  const games = new Map(input.standings.map((s) => {
+    const t = book.teamSplit[`${season}|Regular|${s.teamId}|All|All`];
+    return [s.teamId, t ? t.w + t.l + t.t : s.w + s.l + s.t];
+  }));
   const bat = (id: string): BatLine | undefined => book.bat[`${season}|Regular|${id}`];
   const pit = (id: string): PitLine | undefined => book.pit[`${season}|Regular|${id}`];
+  const fld = (id: string): FldLine | undefined => book.fld?.[`${season}|Regular|${id}`];
 
   // The league's rates (every regular-season line of the season).
   const all = blankBat(), allP = blankPit();
@@ -104,46 +123,77 @@ export function computeAwards(input: AwardsInput): SeasonAwards {
   const cands: Cand[] = [];
   for (const team of teams) {
     const g = games.get(team.id) ?? 0;
+    const fg = book.fld?.[`${season}|Regular|team:${team.id}`]?.g ?? 0;
     for (const p of team.players) {
       const pos = team.rotation.includes(p.id) ? "P" : team.positions?.[p.id];
       if (!pos) continue;
-      cands.push({ player: p, team, pos, ...(pos === "P" ? { pit: pit(p.id) } : { bat: bat(p.id) }), games: g });
+      const f = fld(p.id);
+      cands.push({ player: p, team, pos, ...(pos === "P" ? { pit: pit(p.id) } : { bat: bat(p.id) }), ...(f ? { fld: f } : {}), games: g, fldGames: fg });
     }
   }
-  const qualified = (c: Cand): boolean => c.pos === "P" ? (c.pit?.outs ?? 0) >= 3 * c.games && c.games > 0 : (c.bat?.pa ?? 0) >= PA_PER_GAME * c.games && c.games > 0;
-  const q = cands.filter(qualified);
+  const hitter = (c: Cand): boolean => c.pos !== "P" && (c.bat?.pa ?? 0) >= PA_PER_GAME * c.games && c.games > 0;
+  const pitcher = (c: Cand): boolean => c.pos === "P" && (c.pit?.outs ?? 0) >= 3 * c.games && c.games > 0;
+  // Fielders need half their team's games (with fielding recorded) and a chance per team game; pitchers start one game in
+  // five, so they need the pitching qualifier and a chance per five team games instead.
+  const fielder = (c: Cand): boolean => c.fldGames > 0 && !!c.fld && (c.pos === "P"
+    ? pitcher(c) && c.fld.ch * 5 >= c.fldGames
+    : c.fld.g * 2 >= c.fldGames && c.fld.ch >= c.fldGames);
+  const q = cands.filter((c) => hitter(c) || pitcher(c));
 
-  const person = (c: Cand, line = true): AwardPerson => ({
+  const one = (x: number): string => (x >= 0 ? "+" : "") + x.toFixed(1);
+  const hitCols = ["Value", "PA", "AVG", "OBP", "SLG", "HR", "RBI", "R", "SB"];
+  const hitVals = (c: Cand): string[] => {
+    const l = c.bat!, r = batRates(l);
+    return [one(hitValue(l)), String(l.pa), three(r.avg), three(r.obp), three(r.slg), String(l.hr), String(l.rbi), String(l.r), String(l.sb)];
+  };
+  const cyCols = ["Value", "W", "L", "ERA", "IP", "K", "BB"];
+  const cyVals = (c: Cand): string[] => { const l = c.pit!; return [one(pitValue(l) + WIN_LOSS_WEIGHT * (l.w - l.l)), String(l.w), String(l.l), eraOf(l), ipText(l.outs), String(l.k), String(l.bb)]; };
+  const ssCols = ["OPS", "AVG", "OBP", "SLG", "HR", "RBI", "PA"];
+  const ssVals = (c: Cand): string[] => { const l = c.bat!, r = batRates(l); return [three(r.ops), three(r.avg), three(r.obp), three(r.slg), String(l.hr), String(l.rbi), String(l.pa)]; };
+  const ggCols = ["Out rate", "Chances", "Plays made", "G"];
+  const ggVals = (c: Cand): string[] => { const l = c.fld!; return [three(pct(l)), String(l.ch), String(l.pm), String(l.g)]; };
+
+  const person = (c: Cand, line: string, values: string[]): AwardPerson => ({
     id: c.player.id, name: c.player.name, ...(c.player.number !== undefined ? { number: c.player.number } : {}),
-    teamId: c.team.id, team: c.team.name, pos: c.pos,
-    line: !line ? "" : c.pos === "P" ? pitchingLine(c.pit!) : battingLine(c.bat!),
+    teamId: c.team.id, team: c.team.name, pos: c.pos, line, values,
   });
-  const value = (c: Cand): number => (c.pos === "P" ? pitValue(c.pit!) : hitValue(c.bat!));
   const rank = (list: Cand[], score: (c: Cand) => number, ...ties: ((c: Cand) => number)[]): Cand[] =>
     [...list].sort((a, b) => score(b) - score(a) || ties.reduce((d, t) => d || t(b) - t(a), 0) || (a.player.id < b.player.id ? -1 : 1));
-  const top3 = (list: Cand[], score: (c: Cand) => number): Pick<Award, "winner" | "finalists"> => {
-    const r = rank(list, score);
-    return r.length ? { winner: person(r[0]!), finalists: r.slice(1, 3).map((c) => person(c)) } : {};
-  };
+  const race = (list: Cand[], toPerson: (c: Cand) => AwardPerson): AwardPerson[] => list.slice(0, RACE_SIZE).map(toPerson);
+  const asHitter = (c: Cand): AwardPerson => person(c, battingLine(c.bat!), hitVals(c));
+  const anyValue = (c: Cand): number => (c.pos === "P" ? pitValue(c.pit!) : hitValue(c.bat!));
 
   const awards: Award[] = [];
-  awards.push({ key: "mvp", label: "Most Valuable Player", ...top3(q, (c) => value(c) + (playoff.has(c.team.id) ? PLAYOFF_BONUS : 0)) });
-  awards.push({ key: "cy", label: "Cy Young Award", ...top3(q.filter((c) => c.pos === "P"), (c) => pitValue(c.pit!) + WIN_LOSS_WEIGHT * (c.pit!.w - c.pit!.l)) });
+  awards.push({ key: "mvp", label: "Most Valuable Player", columns: hitCols, race: race(rank(q.filter(hitter), (c) => hitValue(c.bat!)), asHitter) });
+  awards.push({ key: "cy", label: "Cy Young Award", columns: cyCols,
+    race: race(rank(q.filter(pitcher), (c) => pitValue(c.pit!) + WIN_LOSS_WEIGHT * (c.pit!.w - c.pit!.l)), (c) => person(c, pitchingLine(c.pit!), cyVals(c))) });
   // No Rookie of the Year in season 1: everyone is new, so there is nobody to single out. From season 2 on, only players with no earlier games.
-  if (season > 1) awards.push({ key: "roy", label: "Rookie of the Year", ...top3(q.filter((c) => !veteran.has(c.player.id)), value) });
-
+  if (season > 1) {
+    awards.push({ key: "roy", label: "Rookie of the Year", columns: ["Value", "Line"],
+      race: race(rank(q.filter((c) => !veteran.has(c.player.id)), anyValue), (c) => {
+        const line = c.pos === "P" ? pitchingLine(c.pit!) : battingLine(c.bat!);
+        return person(c, line, [one(anyValue(c)), line]);
+      }) });
+  }
   for (const pos of FIELD_POSITIONS) {
-    const r = rank(q.filter((c) => c.pos === pos), (c) => batRates(c.bat!).ops ?? 0, (c) => c.bat!.hr, (c) => c.bat!.rbi);
-    awards.push({ key: `ss-${pos}`, label: "Silver Slugger", pos, ...(r.length ? { winner: person(r[0]!) } : {}) });
+    const r = rank(q.filter((c) => c.pos === pos && hitter(c)), (c) => batRates(c.bat!).ops ?? 0, (c) => c.bat!.hr, (c) => c.bat!.rbi);
+    awards.push({ key: `ss-${pos}`, label: "Silver Slugger", pos, columns: ssCols, race: race(r, (c) => person(c, battingLine(c.bat!), ssVals(c))) });
   }
   for (const pos of POSITIONS) {
-    const pool = cands.filter((c) => c.pos === pos && (pos === "P" ? qualified(c) : (c.bat?.g ?? 0) * 2 >= c.games && c.games > 0));
-    const defence = (c: Cand): number => DEFENSE.reduce((s, k) => s + c.player.stats[k], 0) / DEFENSE.length;
-    const r = rank(pool, defence);
-    awards.push({ key: `gg-${pos}`, label: "Gold Glove", pos, ...(r.length ? { winner: person(r[0]!, false) } : {}) });
+    const r = rank(cands.filter((c) => c.pos === pos && fielder(c)), (c) => pct(c.fld!), (c) => c.fld!.pm);
+    awards.push({ key: `gg-${pos}`, label: "Gold Glove", pos, columns: ggCols, race: race(r, (c) => person(c, fieldingLine(c.fld!), ggVals(c))) });
   }
   awards.sort((a, b) => order(a) - order(b));
   return { season, awards };
+}
+
+/** The season's awards: each award's winner and the next five, from the final regular-season stats. */
+export function computeAwards(input: AwardsInput): SeasonAwards {
+  const race = awardRace(input);
+  return {
+    season: race.season,
+    awards: race.awards.map(({ race: r, ...a }) => ({ ...a, ...(r && r.length ? { winner: r[0]!, finalists: r.slice(1, 1 + FINALISTS) } : {}) })),
+  };
 }
 
 const KIND_ORDER = ["mvp", "cy", "roy", "ss", "gg"];

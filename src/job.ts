@@ -21,6 +21,8 @@ import { applySettingsCsv, SETTING_NEXT_START } from "./commandcenter.js";
 import { packDayBuffer, unpackDayBuffer } from "./daybuffer.js";
 import { needsRename, renameDeep, renamePackedDay, renamePlayFiles, reorderHeadToHead } from "./rename.js";
 import { buildTables } from "./export.js";
+import { AWARD_RULES, awardRace, type Award } from "./awards.js";
+import type { Team } from "./types.js";
 import { buildRosterPage } from "./rosterpage.js";
 import { computeElo, eloSite, gameKey, headToHead, idsOf, type PlaysInput } from "./elo.js";
 import { buildLiveDay, encodeLive, PLAYS_DIR, playsPath, type LiveGame } from "./live.js";
@@ -53,6 +55,8 @@ export const ROSTER_FILE = "roster.json";
 export const GRID_FILE = "grid.json";
 /** Lifetime Elo of every team and player (published to the website only; worked out again on every run, see elo.ts). */
 export const ELO_FILE = "elo.json";
+/** The awards race: the top 10 for every award so far, or the last finished season's winners (published to the website only). */
+export const RACE_FILE = "award-race.json";
 
 export interface JobReport {
   /** False when something needs the commissioner's attention before the league can go on (the sheet is wrong, or a saved day is missing). */
@@ -333,6 +337,7 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
       for (const f of siteDataFiles(tables, league, opts.now)) writeAtomic(join(opts.siteDataDir, f.path), f.content);
       writeAtomic(join(opts.siteDataDir, ROSTER_FILE), JSON.stringify(buildRosterPage(teams, league.book, tables, league.schedule())));
       writeAtomic(join(opts.siteDataDir, GRID_FILE), JSON.stringify(buildGrid(league)));
+      writeAtomic(join(opts.siteDataDir, RACE_FILE), JSON.stringify(raceSite(league, teams, opts.now)));
       writeAtomic(join(opts.siteDataDir, ELO_FILE), JSON.stringify(eloSiteOf(eloRes(), liveBuf && (liveBuf.date === today || league.open) ? liveBuf : undefined)));
     }
     if (opts.siteDataDir) {
@@ -360,4 +365,20 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
       log(`Could not write the status area: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
+}
+
+/**
+ * What the awards page shows above the past seasons: while a season is on (playoffs included), every award's top 10 so far; once
+ * its Final is over, that season's winners and the next five, until the next season starts.
+ */
+export function raceSite(league: League, teams: Team[], now: Date): { v: 1; at: string; season: number; final: boolean; rules: typeof AWARD_RULES; awards: Award[] } | { v: 1; at: string; season: 0; final: false; rules: typeof AWARD_RULES; awards: [] } {
+  const at = now.toISOString();
+  const run = league.run;
+  if (run) {
+    const race = awardRace({ season: run.season, book: league.book, teams, standings: league.standings() });
+    return { v: 1, at, season: run.season, final: false, rules: AWARD_RULES, awards: race.awards };
+  }
+  const last = [...league.book.seasons].reverse().find((s) => s.awards);
+  if (last?.awards) return { v: 1, at, season: last.season, final: true, rules: AWARD_RULES, awards: last.awards.awards };
+  return { v: 1, at, season: 0, final: false, rules: AWARD_RULES, awards: [] };
 }

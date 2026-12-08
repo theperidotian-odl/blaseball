@@ -15,10 +15,13 @@ export type PhaseName = "Regular" | "Playoffs";
 export interface BatLine { g: number; pa: number; ab: number; h: number; d2: number; d3: number; hr: number; bb: number; k: number; rbi: number; r: number; sb: number; cs: number; gdp: number }
 export interface PitLine { g: number; w: number; l: number; outs: number; bf: number; h: number; r: number; bb: number; k: number; hr: number }
 export interface TeamLine { w: number; l: number; t: number; rs: number; ra: number }
+/** Fielding, from games that record where each ball in play went (2026-12-09 on): games, chances (balls hit to him) and plays made (chances turned into outs). */
+export interface FldLine { g: number; ch: number; pm: number }
 
 export const blankBat = (): BatLine => ({ g: 0, pa: 0, ab: 0, h: 0, d2: 0, d3: 0, hr: 0, bb: 0, k: 0, rbi: 0, r: 0, sb: 0, cs: 0, gdp: 0 });
 export const blankPit = (): PitLine => ({ g: 0, w: 0, l: 0, outs: 0, bf: 0, h: 0, r: 0, bb: 0, k: 0, hr: 0 });
 export const blankTeam = (): TeamLine => ({ w: 0, l: 0, t: 0, rs: 0, ra: 0 });
+export const blankFld = (): FldLine => ({ g: 0, ch: 0, pm: 0 });
 
 export function addInto<T extends object>(target: T, src: T): void {
   for (const k of Object.keys(src) as (keyof T)[]) (target[k] as number) += src[k] as number;
@@ -107,6 +110,8 @@ export interface Book {
   teamH2H: Record<string, TeamLine>;
   /** Batter vs pitcher, keyed "phase|batterId|pitcherId". */
   bvp: Record<string, BatLine>;
+  /** Fielding, keyed "season|phase|playerId", plus "season|phase|team:<teamId>" for the team's games that recorded fielding. Absent before 2026-12-09. */
+  fld?: Record<string, FldLine>;
   games: GameLogRow[];
   seasons: SeasonSummary[];
 }
@@ -195,6 +200,22 @@ export function addGame(book: Book, g: GameInput, teams: Map<string, Team>): voi
   for (const [k, line] of bvp) {
     const [b, p] = k.split("|") as [string, string];
     bump(book.bvp, `${phase}|${b}|${p}`, blankBat, line);
+  }
+
+  // Fielding: only games that record where each ball in play went count (from 2026-12-09).
+  if (g.result.events.some((ev) => ev.chanceFielderId)) {
+    const fld = new Map<string, FldLine>();
+    for (const id of side.keys()) fld.set(id, { ...blankFld(), g: 1 });
+    for (const ev of g.result.events) {
+      if (!ev.chanceFielderId) continue;
+      const l = fld.get(ev.chanceFielderId) ?? { ...blankFld(), g: 1 };
+      fld.set(ev.chanceFielderId, l);
+      l.ch++;
+      if (ev.outsAfter > ev.outsBefore) l.pm++;
+    }
+    book.fld ??= {};
+    for (const [id, line] of fld) bump(book.fld, `${g.season}|${phase}|${id}`, blankFld, line);
+    for (const t of [g.homeId, g.awayId]) bump(book.fld, `${g.season}|${phase}|team:${t}`, blankFld, { ...blankFld(), g: 1 });
   }
 
   const result = { home: g.homeScore, away: g.awayScore };

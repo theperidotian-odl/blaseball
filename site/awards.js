@@ -69,7 +69,7 @@
   function render(bySeason) {
     var seasons = Object.keys(bySeason).map(Number).sort(function (a, b) { return b - a; });
     if (!seasons.length) {
-      view.innerHTML = '<p class="muted">No awards yet. They are announced right after each season\'s Final.</p>';
+      view.innerHTML = '<h2>Past seasons</h2><p class="muted">No awards yet. They are announced right after each season\'s Final.</p>';
       return;
     }
     var m = /s=(\d+)/.exec(location.hash), pick = m && bySeason[+m[1]] ? +m[1] : seasons[0];
@@ -78,11 +78,67 @@
     h += "<h2>Season " + pick + " awards</h2>" + majorCards(rows);
     h += "<h3>Silver Sluggers</h3>" + byPosition(rows, "Silver Slugger", true);
     h += "<h3>Gold Gloves</h3>" + byPosition(rows, "Gold Glove", false);
-    h += '<p class="note">Awards use the regular season only. Hitters need 3.1 plate appearances per team game and pitchers one inning per team game. MVP and Rookie of the Year count runs above an average player (plus 3 for a playoff team in the MVP vote); the Cy Young adds 0.3 per win over losses; Silver Sluggers go to the best OPS at each position. The sim keeps no fielding record, so Gold Gloves are decided by hidden defensive ratings, and neither those nor any runners-up are shown. There is no Rookie of the Year in season 1; after that only players with no earlier games are rookies.</p>';
+    h += '<p class="note">Awards use the regular season only. Hitters need 3.1 plate appearances per team game and pitchers one inning per team game. The MVP counts runs above an average hitter (hitting only, no playoff bonus); Rookie of the Year counts runs above an average player; the Cy Young adds 0.3 per win over losses; Silver Sluggers go to the best OPS at each position; Gold Gloves go to the best share of balls in play turned into outs (counted from Dec 9). There is no Rookie of the Year in season 1; after that only players with no earlier games are rookies.</p>';
     h += decorated(bySeason);
     view.innerHTML = h;
   }
 
-  get("awards.json").then(function (t) { render(load(t)); window.addEventListener("hashchange", function () { render(load(t)); }); })
-    .catch(function () { view.innerHTML = '<p class="muted">The awards could not be loaded.</p>'; });
+  // ---- The race (data/award-race.json): every award's top 10 so far, or the finished season's winners and the next five ----
+  var raceEl = document.createElement("section"), histEl = document.createElement("section");
+  raceEl.id = "race"; view.innerHTML = ""; view.appendChild(raceEl); view.appendChild(histEl);
+  var race = null, ssPos = "C", ggPos = "C";
+  function raceTable(a, final) {
+    var list = final ? (a.winner ? [a.winner].concat(a.finalists || []) : []) : (a.race || []);
+    if (!list.length) return '<p class="muted">' + (a.key.indexOf("gg") === 0 && !final ? "Nobody qualifies yet. Fielding is counted from Dec 9." : "Nobody qualifies yet.") + "</p>";
+    var cols = a.columns || [];
+    var h = '<div class="tablewrap"><table class="aw race"><thead><tr><th class="n">#</th><th>Player</th><th>Team</th><th>Pos</th>' +
+      cols.map(function (c, i) { return '<th class="n' + (i === 0 ? " key" : "") + '">' + esc(c) + "</th>"; }).join("") + "</tr></thead><tbody>";
+    list.forEach(function (p, i) {
+      var win = final && i === 0;
+      h += "<tr" + (win ? ' class="winner"' : "") + '><td class="n">' + (win ? "🏆" : i + 1) + "</td><td>" + jn(p.number) + esc(p.name) + "</td><td>" + team(p.team) + "</td><td>" + esc(p.pos) + "</td>" +
+        (p.values || []).map(function (v, k) { return '<td class="n' + (k === 0 ? " key" : "") + '">' + esc(v) + "</td>"; }).join("") + "</tr>";
+    });
+    return h + "</tbody></table></div>";
+  }
+  function posTabs(kind, picked, list) {
+    return '<div class="seasons postabs" data-kind="' + kind + '">' + list.map(function (a) {
+      return '<button type="button" data-pos="' + esc(a.pos) + '"' + (a.pos === picked ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + ">" + esc(a.pos) + "</button>";
+    }).join("") + "</div>";
+  }
+  function drawRace() {
+    if (!race || !race.season) { raceEl.innerHTML = ""; return; }
+    var final = race.final, byKey = {};
+    race.awards.forEach(function (a) { byKey[a.key] = a; });
+    var h = "<h2>Season " + race.season + (final ? " awards" : " award race") + "</h2>" +
+      '<p class="note">' + (final ? "The winners, with the next five in each race." : "The top 10 qualified players for each award so far, from the regular season. Updates as games finish.") + "</p>";
+    [["mvp", race.rules.mvp], ["cy", race.rules.cy], ["roy", race.rules.roy]].forEach(function (k) {
+      var a = byKey[k[0]]; if (!a) return;
+      h += "<h3>" + esc(a.label) + "</h3>" + raceTable(a, final) + '<p class="note">' + esc(k[1]) + "</p>";
+    });
+    var ss = race.awards.filter(function (a) { return a.key.indexOf("ss-") === 0; }), gg = race.awards.filter(function (a) { return a.key.indexOf("gg-") === 0; });
+    if (ss.length) {
+      var s1 = ss.filter(function (a) { return a.pos === ssPos; })[0] || ss[0];
+      h += "<h3>Silver Slugger</h3>" + posTabs("ss", s1.pos, ss) + raceTable(s1, final) + '<p class="note">' + esc(race.rules.ss) + "</p>";
+    }
+    if (gg.length) {
+      var g1 = gg.filter(function (a) { return a.pos === ggPos; })[0] || gg[0];
+      h += "<h3>Gold Glove</h3>" + posTabs("gg", g1.pos, gg) + raceTable(g1, final) + '<p class="note">' + esc(race.rules.gg) + "</p>";
+    }
+    h += '<p class="note">' + esc(race.rules.qualify) + "</p>";
+    raceEl.innerHTML = h;
+  }
+  raceEl.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".postabs button");
+    if (!b) return;
+    if (b.parentNode.dataset.kind === "ss") ssPos = b.dataset.pos; else ggPos = b.dataset.pos;
+    drawRace();
+  });
+  function loadRace() { return get("award-race.json").then(function (r) { race = r; drawRace(); }).catch(function () { /* keep what is shown */ }); }
+  loadRace();
+  setInterval(function () { if (!document.hidden) loadRace(); }, 60000);
+
+  // ---- Past seasons (data/awards.json) ----
+  function renderHist(bySeason) { var keep = view; view = histEl; render(bySeason); view = keep; }
+  get("awards.json").then(function (t) { renderHist(load(t)); window.addEventListener("hashchange", function () { renderHist(load(t)); }); })
+    .catch(function () { histEl.innerHTML = '<p class="muted">The awards could not be loaded.</p>'; });
 })();

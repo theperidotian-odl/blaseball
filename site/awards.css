@@ -13,7 +13,14 @@ h3 { font-size: 1rem; margin: 18px 0 8px; color: var(--muted); text-transform: u
 .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 table.aw { border-collapse: collapse; width: 100%; min-width: 520px; }
 table.aw th, table.aw td { padding: 7px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
-table.aw thead th { color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
+table.aw thead th { color: var(--accent-ink); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
 table.aw tbody tr:nth-child(even) { background: var(--stripe); }
 table.aw td.n, table.aw th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .note { color: var(--muted); font-size: .85rem; margin-top: 8px; }
+/* The race: position tabs, the score column and the winner's row */
+.postabs button { font: inherit; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
+.postabs button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.postabs { margin-bottom: 8px; }
+table.race td.key { font-weight: 700; }
+table.race tr.winner td { font-weight: 700; background: var(--follow); }
+#race h3:first-of-type { margin-top: 10px; }

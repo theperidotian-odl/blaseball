@@ -421,6 +421,7 @@ export function simulateGame(
         showPlayer(pitcherId, "pitcher");
         let play: PlayOutcome | undefined;
         let fielderId: string | undefined;
+        let chanceFielderId: string | undefined;
         let aborted = false;
 
         for (let pitch = 0; pitch < CONFIG.maxPitchesPerPA && !play; pitch++) {
@@ -480,6 +481,7 @@ export function simulateGame(
           // Ball in play. The fielder it goes to feeds the hit-or-out roll.
           mark("X");
           const outFielder = pickFielder();
+          chanceFielderId = outFielder; // recorded for the fielding stats (no random draw)
           const mp = matchup(outFielder);
           T?.(`      ball in play; fielder drawn for the hit check: ${nameOf(outFielder)}`);
           showPlayer(outFielder, "fielder");
@@ -525,6 +527,7 @@ export function simulateGame(
             outcome: play.outcome,
             ...(pitchCodes !== "" ? { pitches: pitchCodes, pt: pitchTicks } : {}),
             ...(fielderId !== undefined ? { fielderId } : {}),
+            ...(chanceFielderId !== undefined ? { chanceFielderId } : {}),
           },
           play.scored,
         );

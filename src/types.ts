@@ -187,8 +187,10 @@ export interface PlayEvent {
   outcome: PAOutcome | RunnerOutcome;
   /** For steals: the runner involved. */
   runnerId?: string;
-  /** For outs: the fielder who made the play. */
+  /** For outs: the fielder who made the play (drawn at random from the nine, so it says nothing about skill). */
   fielderId?: string;
+  /** Balls in play: the fielder the ball went to, whose defense decided hit or out (a fielding chance). Recorded from 2026-12-09. */
+  chanceFielderId?: string;
   /** For "EVENT": what happened (written by the mod). */
   note?: string;
   /** The game tick this was recorded on (a tick is one pass of the pitch loop). For the live view. */
