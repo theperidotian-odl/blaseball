@@ -26,7 +26,8 @@
   function controls() {
     var top = document.querySelector("header.top");
     if (!top || !window.Prefs || document.getElementById("prefs")) return;
-    var teams = Object.keys(byId).map(function (k) { return byId[k]; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+    // One row per team: byId also holds each renamed team's old codes, which point at the same team.
+    var teams = Object.keys(byId).filter(function (k) { return byId[k].id === k; }).map(function (k) { return byId[k]; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
     var bar = document.createElement("div");
     bar.id = "prefs";
     bar.className = "prefs";
