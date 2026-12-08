@@ -14,7 +14,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { clockAt, fmtClock, isMatchDay, mondayAfter, nextMatchDay, nextMonday, weekdayIndex } from "./calendar.js";
 import { playBracket } from "./playoffs.js";
 import { makeRng } from "./rng.js";
-import { checkLeagueSize, laterDayPlan, peakConcurrent, season1Plan, teamOverlaps, validateDay } from "./schedule.js";
+import { checkLeagueSize, hasBackToBack, laterDayPlan, peakConcurrent, season1Plan, teamOverlaps, validateDay } from "./schedule.js";
 import { buildStandings } from "./standings.js";
 import { effectiveStats, validatePlayer } from "./modifiers.js";
 import { CONFIG, HOME_PATTERNS } from "./config.js";
@@ -559,26 +559,27 @@ test("calendar: match days are Monday to Thursday, clock times roll past midnigh
   assert.equal(fmtClock(25 * 3600), "25:00:00");
 });
 
-test("league size: a round must cut into slots of 5 games", () => {
+test("league size: an even number of teams", () => {
   checkLeagueSize(20);
   checkLeagueSize(10);
   assert.throws(() => checkLeagueSize(7), /even number/);
-  assert.throws(() => checkLeagueSize(12), /does not cut into slots/);
 });
 
-test("season 1 plan (20 teams): 38 games each, 7 full days then 3 rounds, every home/away pairing once", () => {
-  for (const seed of ["a", "b", "c"]) {
+test("season 1 plan (20 teams): 38 games each, 2 days of 5 (5 at a time) then 14 days of 2 (2 at a time), every home/away pairing once", () => {
+  for (const seed of ["a", "b", "c", "d", "e", "f"]) {
     const plan = season1Plan(ids20, makeRng(seed)); // validates internally too
-    assert.deepEqual(plan.map((d) => d.slots.length), [10, 10, 10, 10, 10, 10, 10, 6]);
+    assert.deepEqual(plan.map((d) => d.slots.length), [10, 10, ...Array(14).fill(10)]);
+    assert.deepEqual(plan.map((d) => d.slots[0]!.length), [5, 5, ...Array(14).fill(2)]);
     const all = plan.flatMap((d) => d.slots.flat());
     assert.equal(all.length, 380);
     assert.equal(new Set(all.map((f) => `${f.homeId}>${f.awayId}`)).size, 380);
     plan.forEach((day, i) => {
-      const want = i < 7 ? 5 : 3;
+      const want = i < 2 ? 5 : 2;
       for (const id of ids20) {
         assert.equal(day.slots.flat().filter((f) => f.homeId === id || f.awayId === id).length, want, `${id} on day ${i + 1}`);
       }
-      for (const slot of day.slots) assert.equal(new Set(slot.flatMap((f) => [f.homeId, f.awayId])).size, 10);
+      for (const slot of day.slots) assert.equal(new Set(slot.flatMap((f) => [f.homeId, f.awayId])).size, i < 2 ? 10 : 4);
+      if (i >= 2) assert.ok(!hasBackToBack(day), `day ${i + 1}: a team plays two slots in a row`);
     });
     for (const id of ids20) {
       assert.equal(all.filter((f) => f.homeId === id).length, 19);
@@ -592,23 +593,25 @@ test("season 1 plan (20 teams): 38 games each, 7 full days then 3 rounds, every 
 
 test("plan validation catches a team playing twice in a slot and wrong game counts", () => {
   const day = laterDayPlan(ids20, makeRng("v"));
-  validateDay(day, ids20, 5);
-  assert.throws(() => validateDay(day, ids20, 4), /expected 4/);
+  validateDay(day, ids20, 2);
+  assert.throws(() => validateDay(day, ids20, 1), /expected 1/);
   const bad = structuredClone(day);
   bad.slots[0]![1] = bad.slots[0]![0]!;
-  assert.throws(() => validateDay(bad, ids20, 5), /twice in slot 1/);
+  assert.throws(() => validateDay(bad, ids20, 2), /twice in slot 1/);
 });
 
-test("season 2+ day plan: 10 slots of 5, every team exactly 5 games, pairings random", () => {
+test("season 2+ day plan: 10 slots of 2, every team exactly 2 games never in back-to-back slots, pairings random", () => {
   const rng = makeRng("later");
   const pairs = new Set<string>();
-  for (let d = 0; d < 40; d++) {
+  for (let d = 0; d < 100; d++) {
     const day = laterDayPlan(ids20, rng);
     assert.equal(day.slots.length, 10);
-    for (const id of ids20) assert.equal(day.slots.flat().filter((f) => f.homeId === id || f.awayId === id).length, 5);
+    for (const slot of day.slots) assert.equal(slot.length, 2);
+    for (const id of ids20) assert.equal(day.slots.flat().filter((f) => f.homeId === id || f.awayId === id).length, 2);
+    assert.ok(!hasBackToBack(day));
     for (const f of day.slots.flat()) pairs.add(`${f.homeId}>${f.awayId}`);
   }
-  assert.ok(pairs.size > 300, `only ${pairs.size} distinct fixtures in 40 days`); // 380 possible; nothing is remembered
+  assert.ok(pairs.size > 300, `only ${pairs.size} distinct fixtures in 100 days`); // 380 possible; nothing is remembered
 });
 
 test("overlap helpers: games running past the hour", () => {
@@ -772,27 +775,30 @@ test("jersey: league asks the chooser for every team in every game and records t
 test("league setup is validated", () => {
   const t = (n: number) => makeSampleLeague(n, "v");
   assert.throws(() => new League(t(7), { seed: "v", startDate: "2026-12-07" }), /even number/);
-  assert.throws(() => new League(t(12), { seed: "v", startDate: "2026-12-07" }), /does not cut into slots/);
   assert.throws(() => new League(t(10), { seed: "v", startDate: "2026-12-08" }), /must start on a Monday/);
   const dup = t(10);
   dup[1]!.id = dup[0]!.id;
   assert.throws(() => new League(dup, { seed: "v", startDate: "2026-12-07" }), /Duplicate team id/);
 });
 
-test("season 1 (20 teams): dates, slots, first-pitch hours, 38 games each, playoffs two weeks after the start", () => {
+test("season 1 (20 teams): 2 days of 50 games then 20 a day to Dec 31, 38 games each, playoffs Fri Jan 1", () => {
   const league = played(20, "s1", 1);
   const s1 = league.games.filter((g) => g.season === 1 && g.phase === "regular");
   assert.equal(s1.length, 380);
   const days = [...new Set(s1.map((g) => g.date))];
-  assert.deepEqual(days, ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"]);
-  for (const date of days) {
+  assert.deepEqual(days, [
+    "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17",
+    "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31",
+  ]);
+  for (const [i, date] of days.entries()) {
     const day = s1.filter((g) => g.date === date);
-    const lastDay = date === "2026-12-17";
-    assert.equal(day.length, lastDay ? 30 : 50);
+    const legacy = i < 2;
+    assert.equal(day.length, legacy ? 50 : 20);
     const hours = [...new Set(day.map((g) => g.hour))].sort((a, b) => a - b);
-    assert.deepEqual(hours, lastDay ? [6, 7, 8, 9, 10, 11] : [6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
-    for (const h of hours) assert.equal(day.filter((g) => g.hour === h).length, 5); // 5 games per hourly slot
+    assert.deepEqual(hours, [6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+    for (const h of hours) assert.equal(day.filter((g) => g.hour === h).length, legacy ? 5 : 2); // games per hourly slot
     for (const g of day) assert.equal(g.startSec, (6 + g.slot!) * 3600);
+    if (!legacy) assert.equal(teamOverlaps(spansOf(day)), 0);
   }
   for (const t of league.teams) {
     assert.equal(s1.filter((g) => g.homeId === t.id || g.awayId === t.id).length, 38);
@@ -802,7 +808,7 @@ test("season 1 (20 teams): dates, slots, first-pitch hours, 38 games each, playo
     }
   }
   const po = league.games.filter((g) => g.season === 1 && g.phase === "playoff");
-  assert.ok(po.every((g) => g.date === "2026-12-21")); // the Monday exactly two weeks after the start
+  assert.ok(po.every((g) => g.date === "2027-01-01")); // the commissioner's one-off Friday
   assert.equal(po[0]!.startSec, 8 * 3600);
 });
 
@@ -832,7 +838,7 @@ test("overflow lane: matchday stats match the games, and a long game never delay
       const spans = spansOf(day);
       peak = Math.max(peak, peakConcurrent(spans));
       mostOverlap = Math.max(mostOverlap, teamOverlaps(spans));
-      assert.ok(peakConcurrent(spans) >= 5);
+      assert.ok(peakConcurrent(spans) >= 2);
     }
   }
   console.log(`    peak games at once ${peak}, most team overlaps in a day ${mostOverlap}`);
@@ -918,26 +924,30 @@ test("starters: random from the 5-man rotation, back-to-back allowed", () => {
   }
 });
 
-test("season 2+: 20-game minimum, then a 10% roll after each match day, +1% per failure", () => {
+test("season 2+: 16-game minimum, a 10% roll after each match day (+1% per failure), playoffs two match days after the ending roll", () => {
   const lens: number[] = [];
   for (const seed of ["a", "b", "c", "d", "e", "f"]) {
     const league = new League(makeSampleLeague(20, seed), { seed, startDate: "2026-12-07" });
     league.playSeason1();
-    const rep = league.playLaterSeason("2026-12-28");
+    const rep = league.playLaterSeason("2027-01-04");
     lens.push(rep.matchdays.length);
-    assert.ok(rep.matchdays.length >= 4);
-    assert.equal(rep.endRolls.length, rep.matchdays.length - 3); // first roll after match day 4
+    assert.ok(rep.matchdays.length >= 9);
+    assert.equal(rep.endRolls.length, rep.matchdays.length - 8); // first roll after match day 8, none on the last regular day
     rep.endRolls.forEach((r, i) => {
-      assert.equal(r.afterDay, i + 4);
+      assert.equal(r.afterDay, i + 8);
       assert.ok(Math.abs(r.chance - (0.1 + 0.01 * i)) < 1e-12);
       assert.equal(r.ended, i === rep.endRolls.length - 1);
     });
+    const roll = rep.endRolls.at(-1)!;
+    assert.equal(rep.matchdays.length, roll.afterDay + 1); // one last regular day after the roll
+    const rollDate = rep.matchdays[roll.afterDay - 1]!.date;
+    assert.equal(rep.playoffs.date, nextMatchDay(nextMatchDay(rollDate))); // two match days from the roll
     for (const md of rep.matchdays) {
-      assert.equal(md.games.length, 50);
+      assert.equal(md.games.length, 20);
       assert.equal(md.slots, 10);
     }
     for (const r of rep.standings) assert.equal(r.gp, 38);
-    assert.equal(rep.matchdays[0]!.date, "2026-12-28"); // the commissioner's date
+    assert.equal(rep.matchdays[0]!.date, "2027-01-04"); // the commissioner's date
   }
   console.log(`    season-2 lengths in match days: ${lens.join(", ")}`);
 });
@@ -946,21 +956,21 @@ test("commissioner sets each later season's start: a Monday after the last playo
   const league = new League(makeSampleLeague(20, "loop"), { seed: "loop", startDate: "2026-12-07" });
   const s1 = league.playNextSeason();
   assert.equal(s1.matchdays[0]!.date, "2026-12-07");
-  assert.equal(s1.playoffs.date, "2026-12-21");
+  assert.equal(s1.playoffs.date, "2027-01-01");
   assert.throws(() => league.playNextSeason(), /need a start date/); // no date, no season
-  assert.throws(() => league.playNextSeason("2026-12-29"), /must start on a Monday/); // a Tuesday
-  assert.throws(() => league.playNextSeason("2026-12-21"), /must start after 2026-12-21/); // the playoff day itself
-  const s2 = league.playNextSeason("2026-12-28"); // the very next Monday
-  assert.equal(s2.matchdays[0]!.date, "2026-12-28");
-  assert.equal(s2.startDate, "2026-12-28");
+  assert.throws(() => league.playNextSeason("2027-01-05"), /must start on a Monday/); // a Tuesday
+  assert.throws(() => league.playNextSeason("2026-12-28"), /must start after 2027-01-01/); // before the playoffs
+  const s2 = league.playNextSeason("2027-01-04"); // the very next Monday
+  assert.equal(s2.matchdays[0]!.date, "2027-01-04");
+  assert.equal(s2.startDate, "2027-01-04");
   const s3start = mondayAfter(s2.playoffs.endDate, 2); // two weeks of rest, the commissioner's call
   const s3 = league.playNextSeason(s3start);
   assert.equal(s3.matchdays[0]!.date, s3start);
   assert.ok(s3start > nextMonday(s2.playoffs.endDate));
   const s4 = league.playNextSeason(mondayAfter(s3.playoffs.endDate));
   assert.deepEqual([s1, s2, s3, s4].map((r) => r.season), [1, 2, 3, 4]);
-  // every game falls on a match day, the playoffs follow the last regular day, and match day numbers have no gaps
-  for (const g of league.games) assert.ok(isMatchDay(g.date), g.date);
+  // every game falls on a match day (but season 1's one-off Friday playoffs), the playoffs follow the last regular day, and match day numbers have no gaps
+  for (const g of league.games) assert.ok(isMatchDay(g.date) || (g.season === 1 && g.phase === "playoff"), g.date);
   for (const season of [2, 3, 4]) {
     const games = league.games.filter((g) => g.season === season);
     const lastRegular = games.filter((g) => g.phase === "regular").reduce((m, g) => (g.date > m ? g.date : m), "");
@@ -1159,8 +1169,8 @@ test("command center: edits apply by ID, bad rows change nothing, start date mus
   assert.throws(() => applyPlayersCsv(league, csv(badId)), /no player with ID/);
 
   assert.throws(() => applySettingsCsv(league, "next_season_start,2027-01-12\n"), /not a Monday/);
-  assert.equal(weekdayIndex(league.lastPlayed), 0, "season 1 playoffs are on a Monday");
-  assert.throws(() => applySettingsCsv(league, `next_season_start,${league.lastPlayed}\n`), /not after/);
+  assert.equal(league.lastPlayed, "2027-01-01", "season 1 playoffs are on Fri Jan 1");
+  assert.throws(() => applySettingsCsv(league, "next_season_start,2026-12-28\n"), /not after/);
   assert.throws(() => applySettingsCsv(league, "next_season_start,not a date\n"), /not a date/);
   const start = mondayAfter(league.lastPlayed, 1);
   assert.deepStrictEqual(applySettingsCsv(league, `next_season_start,${start}\n`), [`next season starts ${start}`]);

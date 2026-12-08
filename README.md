@@ -24,7 +24,8 @@ your own computer.
 2. **Every hour.** The job shows the games whose end time (start time + game length) has passed, in the order they finished.
    The standings, stats and game log on the website include only those games.
 3. **After the last regular-season game of a day** is shown, the standings update. From season 2 on, the end-of-season roll is
-   made then (see the sim rules); if the season ends, the playoffs are set for the next match day.
+   made then (see the sim rules); if the season ends, one more regular match day is played and the playoffs come on the match
+   day after it (two match days from the roll).
 
 **When edits take effect:** an edit to a player or a batting order applies from the **next match day**. The games of a day are
 fixed when that day's first run happens; changing the sheet later that day does not change them.
@@ -103,7 +104,7 @@ npm run schedule-check -- --teams 20 --seed league-seed
 ```
 
 Audits the schedules without playing anything and without private data (team ids and a seed only). Season 1 is checked in full:
-structure (5 games a team a day, no double-booking in a slot, every pairing once, and the opening: **season 1's first match day starts with a full round, so every team plays exactly once in the first two slots, half the teams at 6am and the other half at 7am**), then balance (home games, first and last
+structure (2 games a team a day after season 1's first two days of 5, no double-booking in a slot, no team in back-to-back slots, every pairing once, and the opening: **season 1's first match day starts with a full round, so every team plays exactly once in the first two slots, half the teams at 6am and the other half at 7am**), then balance (home games, first and last
 slots). Later seasons are random day by day, so they are sampled (`--trials`, `--days`; the length of a later season is not set
 by the rules, so `--days` is an assumption). Later seasons are random by design: the only rule is that every team plays the
 same number of games each day, whoever the opponent is and wherever the game is played. The report shows the resulting
@@ -214,8 +215,10 @@ Anyone with edit access to the sheet can unhide it and would see games before th
 
 ## Schedule
 
-GitHub starts the job a few minutes past each hour, Monday to Thursday, covering both summer and winter clocks (the workflow file
-explains the hours). Hours with nothing to do finish quickly and change nothing. GitHub sometimes delays scheduled runs by many
+GitHub starts the job every few minutes, Monday to Thursday, covering both summer and winter clocks (the workflow file
+explains the hours). **No games are played Friday to Sunday** unless the commissioner approves a date: the only one so far is
+season 1's playoffs on Friday 2027-01-01 (`CONFIG.schedule.season1.playoffDate`, plus that date in `ticker.yml`'s
+`EXTRA_GAME_DATES` and the Jan 1 lines in both workflows' schedules). Hours with nothing to do finish quickly and change nothing. GitHub sometimes delays scheduled runs by many
 minutes; games are shown by their end time, so a late run simply shows more at once.
 
 **GitHub switches off scheduled workflows after about 60 days with no activity in the repository.** If the site stops updating

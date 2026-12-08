@@ -15,14 +15,14 @@
 // are the total of the stored results, so they carry from season to season: a new game replaces the stored result of
 // its matchup. The head-to-head tiebreaker is the more recent of a pair's two stored matchups. Playoff games are not stored.
 
-import { clockAt, nextMatchDay, nextMonday, weekdayIndex } from "./calendar.js";
+import { clockAt, nextMatchDay, weekdayIndex } from "./calendar.js";
 import { instantOf } from "./clock.js";
 import { CONFIG } from "./config.js";
 import { simulateGame, validateTeam } from "./engine.js";
 import { makeRng } from "./rng.js";
 import { playBracket, type Bracket, type TimedGame } from "./playoffs.js";
 import {
-  checkLeagueSize, laterDayPlan, peakConcurrent, season1Plan, slotStartSec, teamOverlaps,
+  checkLeagueSize, laterDayPlan, peakConcurrent, season1DaySizes, season1Plan, slotStartSec, teamOverlaps,
   type DayPlan,
 } from "./schedule.js";
 import { buildStandings, type StandingRow } from "./standings.js";
@@ -106,6 +106,8 @@ export interface SeasonReport {
   standings: StandingRow[];
   /** Season 2+: the roll after each match day from the minimum onward. */
   endRolls: EndRoll[];
+  /** Season 2+: set by the roll that ends the season: the last regular match day (the playoffs come on the match day after it). */
+  lastDay?: number;
   playoffs: PlayoffReport;
 }
 
@@ -132,6 +134,8 @@ export interface SeasonRun {
   nextDate: string;
   /** Season 2+: the roll after each match day from the minimum onward. */
   endRolls: EndRoll[];
+  /** Season 2+: set by the roll that ends the season: the last regular match day (the playoffs come on the match day after it). */
+  lastDay?: number;
   /** Set when the regular season ends: the standings the playoffs are seeded from. */
   standings?: StandingRow[];
 }
@@ -436,14 +440,14 @@ export class League {
       return [{ season: cursor.season, kind: "regular", seasonDay: cursor.seasonDay, date: cursor.date, games: fixtures(plan) }];
     }
     const plans = season1Plan(this.ids, makeRng(`${this.seed}|season1`));
-    if (cursor.seasonDay > plans.length) return [{ season: 1, kind: "playoff", seasonDay: 0, date: nextMonday(this.open?.date ?? cursor.date), games: [] }];
+    if (cursor.seasonDay > plans.length) return [{ season: 1, kind: "playoff", seasonDay: 0, date: season1PlayoffDate(this.open?.date ?? cursor.date), games: [] }];
     const out: UpcomingDay[] = [];
     let date = cursor.date;
     for (let d = cursor.seasonDay; d <= plans.length; d++) {
       out.push({ season: 1, kind: "regular", seasonDay: d, date, games: fixtures(plans[d - 1]!) });
       if (d < plans.length) date = nextMatchDay(date);
     }
-    out.push({ season: 1, kind: "playoff", seasonDay: 0, date: nextMonday(date), games: [] });
+    out.push({ season: 1, kind: "playoff", seasonDay: 0, date: season1PlayoffDate(date), games: [] });
     return out;
   }
 
@@ -461,10 +465,10 @@ export class League {
       out.push({ season: 1, kind: "regular", seasonDay: i + 1, date, games: plan.slots.flatMap((slot, k) => slot.map((f) => ({ home: f.homeId, away: f.awayId, sec: slotStartSec(k) }))) });
       date = nextMatchDay(date);
     });
-    // the playoffs come on the Monday after the last regular day
+    // the playoffs come on the set date (or the match day after the last regular day)
     let last = start;
     for (let i = 1; i < plans.length; i++) last = nextMatchDay(last);
-    out.push({ season: 1, kind: "playoff", seasonDay: 0, date: nextMonday(last), games: [] });
+    out.push({ season: 1, kind: "playoff", seasonDay: 0, date: season1PlayoffDate(last), games: [] });
     return out;
   }
 
@@ -564,23 +568,27 @@ export class League {
     }
 
     run.daysDone++;
-    const { gamesPerTeamPerDay: per, minGamesLaterSeason: min, endChanceStart, endChanceStep } = CONFIG.schedule;
+    const { gamesPerTeamPerDay: per, minGamesLaterSeason: min, endChanceStart, endChanceStep, playoffMatchDaysAfterRoll } = CONFIG.schedule;
     let over: boolean;
     if (run.season === 1) {
-      over = run.daysDone >= Math.ceil((2 * (this.teams.length - 1)) / per);
+      over = run.daysDone >= season1DaySizes(this.teams.length).length;
+    } else if (run.lastDay !== undefined) {
+      over = run.daysDone >= run.lastDay;
     } else if (run.daysDone * per >= min) {
       const failures = run.endRolls.filter((r) => !r.ended).length;
       const chance = Math.min(1, endChanceStart + endChanceStep * failures);
       const ended = makeRng(`${this.seed}|season${run.season}|end|${run.daysDone}`)() < chance;
       run.endRolls.push({ afterDay: run.daysDone, chance, ended });
-      over = ended;
+      // The playoffs start `playoffMatchDaysAfterRoll` match days after the roll: the days in between are the last regular days.
+      if (ended) run.lastDay = run.daysDone + Math.max(0, playoffMatchDaysAfterRoll - 1);
+      over = ended && run.daysDone >= run.lastDay!;
     } else {
       over = false;
     }
     if (over) {
       run.phase = "playoffs";
       run.standings = this.standings();
-      run.nextDate = run.season === 1 ? nextMonday(buf.date) : nextMatchDay(buf.date);
+      run.nextDate = run.season === 1 ? season1PlayoffDate(buf.date) : nextMatchDay(buf.date);
     } else {
       run.nextDate = nextMatchDay(buf.date);
     }
@@ -607,8 +615,8 @@ export class League {
   }
 
   /**
-   * Season 1: a double round robin (38 games for 20 teams), 5 games per team on each match day Monday to Thursday,
-   * the last match day taking what is left. The playoffs are on the Monday after the final game.
+   * Season 1: a double round robin (38 games for 20 teams) on match days Monday to Thursday: 5 games per team on the first
+   * two days, then 2 per team. The playoffs are on CONFIG.schedule.season1.playoffDate (Fri 2027-01-01).
    */
   playSeason1(): SeasonReport {
     if (this.season !== 0) throw new Error("Season 1 has already been played");
@@ -618,7 +626,7 @@ export class League {
   /**
    * Season 2 and beyond: random pairings every match day, ignoring earlier results. Once every team has the minimum
    * number of games, there is a chance after each match day that the season ends (rising with each failed roll).
-   * The playoffs run on the next match day. The commissioner picks the start date: a Monday after the last season's
+   * A roll that ends the season leaves one last regular match day; the playoffs run on the match day after it. The commissioner picks the start date: a Monday after the last season's
    * playoffs, a week or more later if they like.
    */
   playLaterSeason(startDate: string): SeasonReport {
@@ -680,4 +688,10 @@ export class League {
     league.book = s.book;
     return league;
   }
+}
+
+/** Season 1's playoff date: the set date in CONFIG (if it is after the last regular day), else the match day after that day. */
+export function season1PlayoffDate(lastRegular: string): string {
+  const set = CONFIG.schedule.season1.playoffDate;
+  return set && set > lastRegular ? set : nextMatchDay(lastRegular);
 }

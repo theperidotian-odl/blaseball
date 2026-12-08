@@ -11,6 +11,9 @@ on:
   schedule:
     - cron: "7 9-23 * * 1-4"
     - cron: "7 0-1 * * 2-5"
+    # Season 1's playoffs on Friday 2027-01-01, a one-off the commissioner approved (no games Fri-Sun otherwise)
+    - cron: "7 9-23 1 1 *"
+    - cron: "7 0-1 2 1 *"
   workflow_dispatch:
 
 concurrency:
@@ -28,12 +31,16 @@ jobs:
       - name: Start the Daily sim every 5 minutes
         env:
           GH_TOKEN: ${{ github.token }}
+          # Game days outside Monday-Thursday, each approved by the commissioner (space separated, YYYY-MM-DD, Eastern)
+          EXTRA_GAME_DATES: "2027-01-01"
         run: |
           started=$(date +%s)
           while [ $(( $(date +%s) - started )) -lt $(( 340 * 60 )) ]; do
             hour=$(TZ=America/New_York date +%-H)
             dow=$(TZ=America/New_York date +%u)   # 1 = Monday
-            if [ "$dow" -gt 4 ] || [ "$hour" -ge 21 ]; then echo "No more games today"; exit 0; fi
+            today=$(TZ=America/New_York date +%F)
+            if [ "$dow" -gt 4 ] && [[ " $EXTRA_GAME_DATES " != *" $today "* ]]; then echo "No games on $today"; exit 0; fi
+            if [ "$hour" -ge 21 ]; then echo "No more games today"; exit 0; fi
             if [ "$hour" -ge 5 ]; then
               gh api -X POST "repos/${{ github.repository }}/actions/workflows/sim.yml/dispatches" -f ref=main \
                 && echo "$(TZ=America/New_York date +%H:%M) ET: started the Daily sim" \
