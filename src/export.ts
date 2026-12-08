@@ -65,6 +65,10 @@ function pitCells(l: PitLine): Cell[] {
   return [l.g, l.w, l.l, ipText(l.outs), l.bf, l.h, l.r, l.r, l.hr, l.bb, l.k, r2(r.era), r2(r.whip), r2(r.k9), r2(r.bb9), r2(r.h9), r2(r.kbb), r3(r.oppAvg)];
 }
 
+/** OPS+ and ERA+ (Batting and Pitching tables only): an empty column after OPS / ERA. The page works them out from the league's totals in the same table. */
+const plusCols = (cols: string[], after: string, name: string): string[] => { const i = cols.indexOf(after) + 1; return [...cols.slice(0, i), name, ...cols.slice(i)]; };
+const plusCells = (cols: string[], after: string, cells: Cell[]): Cell[] => { const i = cols.indexOf(after) + 1; return [...cells.slice(0, i), null, ...cells.slice(i)]; };
+
 export function buildTables(league: TableSource): Table[] {
   const book = league.book;
   const teamName = new Map(league.teams.map((t) => [t.id, t.name]));
@@ -79,16 +83,16 @@ export function buildTables(league: TableSource): Table[] {
   const bat = group(book.bat, blankBat);
   tables.push({
     name: "Batting",
-    header: ["Scope", "Phase", "Player", "#", "Team", ...BAT_COLS],
+    header: ["Scope", "Phase", "Player", "#", "Team", ...plusCols(BAT_COLS, "OPS", "OPS+")],
     rows: [...bat].map(([k, l]) => ({ k: k.split("|") as [string, string, string], l })).filter((x) => x.l.pa > 0)
-      .sort(byScopeThen((x) => x.k)).map(({ k, l }) => [k[0], k[1], pn(k[2]), jn(k[2]), pt(k[2]), ...batCells(l)]),
+      .sort(byScopeThen((x) => x.k)).map(({ k, l }) => [k[0], k[1], pn(k[2]), jn(k[2]), pt(k[2]), ...plusCells(BAT_COLS, "OPS", batCells(l))]),
   });
   const pit = group(book.pit, blankPit);
   tables.push({
     name: "Pitching",
-    header: ["Scope", "Phase", "Player", "#", "Team", ...PIT_COLS],
+    header: ["Scope", "Phase", "Player", "#", "Team", ...plusCols(PIT_COLS, "ERA", "ERA+")],
     rows: [...pit].map(([k, l]) => ({ k: k.split("|") as [string, string, string], l })).filter((x) => x.l.bf > 0)
-      .sort(byScopeThen((x) => x.k)).map(({ k, l }) => [k[0], k[1], pn(k[2]), jn(k[2]), pt(k[2]), ...pitCells(l)]),
+      .sort(byScopeThen((x) => x.k)).map(({ k, l }) => [k[0], k[1], pn(k[2]), jn(k[2]), pt(k[2]), ...plusCells(PIT_COLS, "ERA", pitCells(l))]),
   });
 
   // ---- Splits by game condition ----
