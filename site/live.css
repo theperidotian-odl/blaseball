@@ -128,3 +128,8 @@ html.focusmode { font-size: clamp(16px, 1.3vw, 30px); overflow: hidden; }
 .game.finished::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(0, 0, 0, .5); pointer-events: none; z-index: 3; }
 /* sticky table headers sit at z-index 2, so the shade goes above them; the Box and focus buttons stay above the shade */
 .game.finished .focusbtn, .game.finished .boxbtn { z-index: 4; }
+/* A run scores: home plate pulses gently in the scoring team's colour, four times (site/live.js plateFlash) */
+@keyframes plateflash { 0%, 100% { fill: var(--lamp-off); } 50% { fill: var(--flash); } }
+.diamond .base.plate.flash { animation: plateflash .6s ease-in-out 4 both; stroke-width: 2; }
+html.cb .diamond .base.plate.flash { --flash: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .diamond .base.plate.flash { animation: none; fill: var(--flash); } }

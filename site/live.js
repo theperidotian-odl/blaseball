@@ -131,12 +131,26 @@
 
   // Occupied bases take the batting team's primary colour (`color`). The view box leaves room around the outer bases so their
   // corners and outlines are never cut off.
-  function diamond(bs, color) {
-    function base(x, y, on) { return '<rect class="base' + (on ? " on" : "") + '" x="' + (x - 9) + '" y="' + (y - 9) + '" width="18" height="18" transform="rotate(45 ' + x + " " + y + ')"/>'; }
+  // Home plate flashes softly in the scoring team's colour for a few seconds after a run scores (any number of runs).
+  var FLASH_SEC = 2.4; // four gentle pulses of 0.6 s
+  function plateFlash(g, st, now) {
+    for (var i = st.done.length - 1; i >= 0; i--) {
+      var e = st.done[i];
+      if (!e.sc) continue;
+      var ago = (now - (g.s + e.t * g.d)) / 1000;
+      if (ago < 0 || ago >= FLASH_SEC) return null;
+      var t = B.byId(e.b === 0 ? g.away.id : g.home.id);
+      return { ago: ago, color: t && t.primary ? t.primary : "" };
+    }
+    return null;
+  }
+  function diamond(bs, color, flash) {
+    function base(x, y, on, extra) { return '<rect class="base' + (on ? " on" : "") + (extra || "") + '" x="' + (x - 9) + '" y="' + (y - 9) + '" width="18" height="18" transform="rotate(45 ' + x + " " + y + ')"/>'; }
     var n = bs.filter(function (v) { return v >= 0; }).length;
     return '<svg class="diamond" viewBox="-4 -2 118 106"' + (color ? ' style="--runner:' + esc(color) + '"' : "") + ' role="img" aria-label="Runners on base: ' + (n || "none") + '">' +
       '<polygon class="field" points="55,8 102,52 55,92 8,52"/>' +
-      base(98, 52, bs[0] >= 0) + base(55, 14, bs[1] >= 0) + base(12, 52, bs[2] >= 0) + base(55, 88, false) + "</svg>";
+      base(98, 52, bs[0] >= 0) + base(55, 14, bs[1] >= 0) + base(12, 52, bs[2] >= 0) +
+      (flash ? base(55, 88, false, ' plate flash" style="--flash:' + esc(flash.color || "var(--lamp-on)") + ";animation-delay:-" + flash.ago.toFixed(2) + 's') : base(55, 88, false, " plate")) + "</svg>";
   }
 
   // ---- Elo and the upset alert ------------------------------------------------------------------------
@@ -228,7 +242,7 @@
       '<div class="inning' + (sx.live ? " tag-live" : "") + '">' + esc(sx.text) + "</div></div></div>";
     if (cur) {
       var c = countAt(cur.pc, cur.pt, st.tick);
-      h += '<div class="sit">' + diamond(cur.bs, batT && batT.primary) +
+      h += '<div class="sit">' + diamond(cur.bs, batT && batT.primary, plateFlash(g, st, now)) +
         '<div class="counts"><span>Balls</span>' + lamps(3, c.b) + "<span>Strikes</span>" + lamps(2, c.s) + "<span>Outs</span>" + lamps(2, cur.o, "out") + "</div>" +
         '<div class="matchup"><span class="lbl">🏏 Batting</span><b>' + emo(batId) + esc(pn(g, cur.h)) + playerElo(g, cur.h) + '</b><span class="lbl">⚾ Pitching</span><b>' + emo(cur.b === 0 ? g.home.id : g.away.id) + esc(pn(g, cur.p)) + playerElo(g, cur.p) + "</b></div>" + headToHead(g, st, cur) + "</div>";
     }
