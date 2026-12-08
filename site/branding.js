@@ -36,7 +36,8 @@
       '<li role="none"><button type="button" role="menuitemradio" data-id="">No team</button></li>' +
       teams.map(function (t) { return '<li role="none"><button type="button" role="menuitemradio" data-id="' + esc(t.id) + '">' + esc(t.name) + (t.emoji ? " " + esc(t.emoji) : "") + "</button></li>"; }).join("") +
       "</ul></div>" +
-      '<button type="button" class="pill" id="cbbtn" aria-pressed="false">Colorblind</button></div>';
+      '<button type="button" class="pill" id="cbbtn" aria-pressed="false">Colorblind</button>' +
+      '<button type="button" class="pill" id="themebtn" aria-pressed="false"></button></div>';
     // the title and these controls share the title strip, a deeper shade than the rest of the header
     var strip = document.createElement("div");
     strip.className = "titlebar";
@@ -52,13 +53,17 @@
     strip.appendChild(track);
     strip.appendChild(bar);
     if (window.Prefs && window.Prefs.tick) window.Prefs.tick();
-    var btn = bar.querySelector("#followbtn"), menu = bar.querySelector("#followmenu"), cbb = bar.querySelector("#cbbtn");
+    var btn = bar.querySelector("#followbtn"), menu = bar.querySelector("#followmenu"), cbb = bar.querySelector("#cbbtn"), thb = bar.querySelector("#themebtn");
     function sync() {
       var t = byId[window.Prefs.followed()];
       btn.innerHTML = "Your team" + (t && t.emoji ? " " + esc(t.emoji) : "") + ' <span aria-hidden="true">▾</span>';
       btn.title = t ? "Following " + t.name : "Follow a team";
       Array.prototype.forEach.call(menu.querySelectorAll("button"), function (b) { b.setAttribute("aria-checked", String(b.getAttribute("data-id") === (t ? t.id : ""))); });
       cbb.setAttribute("aria-pressed", String(cb()));
+      var dark = window.Prefs.scheme && window.Prefs.scheme() === "dark";
+      thb.textContent = dark ? "🌙 Dark" : "☀️ Light";
+      thb.setAttribute("aria-pressed", String(dark));
+      thb.title = dark ? "Dark mode is on. Switch to light mode" : "Light mode is on. Switch to dark mode";
     }
     function open(on) { menu.hidden = !on; btn.setAttribute("aria-expanded", String(on)); if (on) { var c = menu.querySelector('[aria-checked="true"]') || menu.querySelector("button"); c.focus(); } }
     btn.addEventListener("click", function () { open(menu.hidden); });
@@ -76,6 +81,7 @@
     });
     document.addEventListener("click", function (e) { if (!menu.hidden && !e.target.closest(".follow")) open(false); });
     cbb.addEventListener("click", function () { window.Prefs.setColorblind(!cb()); });
+    thb.addEventListener("click", function () { window.Prefs.setScheme(window.Prefs.scheme() === "dark" ? "light" : "dark"); });
     window.addEventListener("prefs", sync);
     sync();
     if (window.Prefs.tick) window.Prefs.tick();

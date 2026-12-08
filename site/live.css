@@ -1,5 +1,6 @@
 .livepage { --live: #e0392b; --lamp-off: #3a424b; --lamp-on: #ffc233; --out-on: #e0392b; --field: #1d3a2c; }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .livepage { --lamp-off: #c4cad1; --field: #cfe3d4; } }
+:root[data-theme="light"] .livepage { --lamp-off: #c4cad1; --field: #cfe3d4; }
 .glist { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 10px 0; }
 .gcard { display: block; text-align: left; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer; width: 100%; }
 .gcard:hover { background: var(--hover); }

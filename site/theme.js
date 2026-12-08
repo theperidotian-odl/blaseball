@@ -80,7 +80,12 @@
   }
 
   var darkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-  function scheme() { return darkQuery && darkQuery.matches ? "dark" : "light"; }
+  // Light or dark: the viewer's own pick (the header's toggle, saved on this device) or else the device's setting.
+  function scheme() { return prefs.theme === "dark" || prefs.theme === "light" ? prefs.theme : darkQuery && darkQuery.matches ? "dark" : "light"; }
+  function applyTheme() {
+    if (prefs.theme) root.setAttribute("data-theme", prefs.theme); else root.removeAttribute("data-theme");
+    root.style.colorScheme = scheme();
+  }
 
   var root = document.documentElement, current = "";
   function apply() {
@@ -148,7 +153,7 @@
 
   function read(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
   function write(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* private mode: keep it for this page only */ } }
-  var prefs = { follow: read("odl.follow"), cb: read("odl.colorblind") === "1" };
+  var prefs = { follow: read("odl.follow"), cb: read("odl.colorblind") === "1", theme: read("odl.theme") };
   function applyCb() { root.classList.toggle("cb", prefs.cb); }
 
   window.Prefs = {
@@ -156,6 +161,10 @@
     setFollowed: function (id) { prefs.follow = id || ""; write("odl.follow", prefs.follow); changed(); },
     colorblind: function () { return prefs.cb; },
     setColorblind: function (on) { prefs.cb = !!on; write("odl.colorblind", on ? "1" : ""); applyCb(); changed(); },
+    /** "light" or "dark", as the page is showing now. */
+    scheme: function () { return scheme(); },
+    /** Switches between light and dark and remembers it on this device. */
+    setScheme: function (s) { prefs.theme = s === "dark" || s === "light" ? s : ""; write("odl.theme", prefs.theme); applyTheme(); current = ""; apply(); changed(); },
     block: function () { return phaseAt(Date.now()).block; },
     tick: function () { clock(); tracker(); },
     label: LABEL,
@@ -166,9 +175,10 @@
   function changed() { window.dispatchEvent(new CustomEvent("prefs")); }
 
   applyCb();
+  applyTheme();
   apply();
   setInterval(apply, 5000);
   setInterval(tracker, 1000); // the bar's own transition fills in between, so it glides
-  if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener("change", apply);
+  if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener("change", function () { applyTheme(); current = ""; apply(); changed(); });
   document.addEventListener("DOMContentLoaded", apply);
 })();
