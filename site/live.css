@@ -136,3 +136,7 @@ html.focusmode { font-size: clamp(16px, 1.3vw, 30px); overflow: hidden; }
 .diamond .base.plate.flash { animation: plateflash .6s ease-in-out 4 both; stroke-width: 2; }
 html.cb .diamond .base.plate.flash { --flash: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .diamond .base.plate.flash { animation: none; fill: var(--flash); } }
+
+/* The score sits centred in the secondary-colour band at the right of each team bar (the last 12% of the bar; see Brand.cardStyle). */
+.teamrow { position: relative; padding-right: calc(12% + 10px); }
+.teamrow > span:last-child { position: absolute; top: 0; right: 0; bottom: 0; width: 12%; min-width: 0; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; }
