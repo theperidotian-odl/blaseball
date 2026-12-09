@@ -300,12 +300,23 @@
     // ...and both teams' emoji tiled faintly, in grey, behind the scoreboard and plays: diagonal stripes, away and home in turn,
     // each emoji tilted, as an SVG background.
     var awayT = B.byId(g.away.id), ea = awayT && awayT.emoji, eh = homeT && homeT.emoji;
-    function glyph(e, x, y) { return '<text x="' + x + '" y="' + y + '" transform="rotate(-30 ' + x + " " + y + ')">' + e + "</text>"; }
-    // Two strengths: light mode needs the grey emoji darker to show up (live.css picks --tile-l or --tile-d).
+    function glyph(e, x, y, r, z) { return '<text x="' + x + '" y="' + y + '" font-size="' + z + '" transform="rotate(' + r + " " + x + " " + y + ')">' + e + "</text>"; }
+    // A checkerboard of the two teams, turned askew: a square lattice tilted about 18° (steps of (3,1) and (-1,3) units), so it
+    // still repeats seamlessly on a 250px tile; away and home alternate like the squares of a checkerboard. Each emoji is drawn
+    // with its copies one tile over, so the ones near an edge join up across tiles.
+    var U = 25, P = 10 * U, CELLS = [];
+    for (var ci = -4; ci <= 4; ci++) for (var cj = -4; cj <= 4; cj++) {
+      var px = ((3 * ci - cj) * U % P + P) % P, py = ((ci + 3 * cj) * U % P + P) % P;
+      if (!CELLS.some(function (c) { return c[0] === px && c[1] === py; })) CELLS.push([px, py, ((ci + cj) % 2 + 2) % 2]);
+    }
     function tileOf(op) {
-      return "url(&quot;data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="224" height="224"><filter id="g"><feColorMatrix type="saturate" values="0"/></filter>' +
-        '<g filter="url(#g)" opacity="' + op + '" font-size="48" text-anchor="middle" dominant-baseline="central">' +
-        glyph(ea || eh, 56, 56) + glyph(ea || eh, 168, 168) + glyph(eh || ea, 168, 56) + glyph(eh || ea, 56, 168) + "</g></svg>").replace(/'/g, "%27") + "&quot;)";
+      var body = "";
+      CELLS.forEach(function (c) {
+        var e = c[2] ? eh || ea : ea || eh;
+        for (var dx = -P; dx <= P; dx += P) for (var dy = -P; dy <= P; dy += P) body += glyph(e, c[0] + dx + U / 2, c[1] + dy + U / 2, c[2] ? -18 : 14, 44);
+      });
+      return "url(&quot;data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + P + '" height="' + P + '"><filter id="g"><feColorMatrix type="saturate" values="0"/></filter>' +
+        '<g filter="url(#g)" opacity="' + op + '" text-anchor="middle" dominant-baseline="central">' + body + "</g></svg>").replace(/'/g, "%27") + "&quot;)";
     }
     var tile = ea || eh ? "--tile-l:" + tileOf(0.2) + ";--tile-d:" + tileOf(0.08) : "";
     var tint = homeT && homeT.primary ? ' style="--tint:' + esc(homeT.primary) + (tile ? ";" + tile : "") + '"' : "";

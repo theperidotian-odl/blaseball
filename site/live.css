@@ -81,7 +81,7 @@ html.cb .feed li.run { border-left-color: var(--ink); background: var(--panel); 
 .game.tinted { --tile: var(--tile-l, none); }
 :root[data-theme="dark"] .game.tinted { --tile: var(--tile-d, none); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .game.tinted { --tile: var(--tile-d, none); } }
-.game.tinted .board, .game.tinted .feed { background: var(--tile, none) center / 224px 224px repeat, var(--tpanel); background-color: var(--tpanel); border-color: color-mix(in srgb, var(--tint) 15%, var(--line)); }
+.game.tinted .board, .game.tinted .feed { background: var(--tile, none) 0 0 / 250px 250px repeat, var(--tpanel); background-color: var(--tpanel); border-color: color-mix(in srgb, var(--tint) 15%, var(--line)); }
 .game.tinted .board tbody tr:nth-child(even) td { background: var(--tstripe); }
 .game.tinted .feed li.run { background: var(--rc, var(--tpanel)); }
 html.cb .game.tinted .feed li.run { background: var(--tpanel); }
