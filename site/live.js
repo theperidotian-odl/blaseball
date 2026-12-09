@@ -176,6 +176,60 @@
     var lead = awayLeads ? g.away : g.home, trail = awayLeads ? g.home : g.away;
     return { final: st.final, lead: lead, trail: trail, gap: gap, leadElo: awayLeads ? pre[0] : pre[1], trailElo: awayLeads ? pre[1] : pre[0] };
   }
+  // ---- Win chance ---------------------------------------------------------------------------------------------------
+  // Runs in a half-inning follow a zero-heavy curve (about 73% of halves are scoreless): P(0) = 1 - a, then each extra run is
+  // RHO times as likely as the one before. Both teams' remaining runs are added up half by half (the half in progress starts
+  // from the bases and outs right now, using MLB run expectancy), and each side's scoring is nudged so that, before first
+  // pitch, the chance matches the Elo odds. A tie after the last inning goes to extras, where the favourite keeps a small edge.
+  var RHO = 0.4375, A0 = 0.27, MAXR = 30;
+  // Runs expected for the rest of a half-inning by bases (1st, 2nd, 3rd as bits) and outs.
+  var RE = [[0.48, 0.25, 0.10], [0.86, 0.51, 0.22], [1.10, 0.66, 0.32], [1.44, 0.88, 0.43], [1.35, 0.95, 0.35], [1.78, 1.13, 0.48], [1.96, 1.35, 0.57], [2.29, 1.54, 0.75]];
+  function halfDist(mean) {
+    var a = Math.min(0.9, mean * (1 - RHO)), rho = a > 0 ? Math.max(RHO, 1 - a / Math.max(mean, 1e-6)) : RHO, d = [1 - a];
+    for (var k = 1; k <= MAXR; k++) d.push(a * (1 - rho) * Math.pow(rho, k - 1));
+    return d;
+  }
+  function conv(x, y) { var o = []; for (var i = 0; i <= MAXR; i++) o.push(0); for (var i2 = 0; i2 <= MAXR; i2++) if (x[i2]) for (var j = 0; j + i2 <= MAXR; j++) o[i2 + j] += x[i2] * y[j]; return o; }
+  function runsDist(halves, mean, now) { var d = now === null ? [1] : halfDist(now); while (d.length <= MAXR) d.push(0); var h = halfDist(mean); for (var k = 0; k < halves; k++) d = conv(d, h); return d; }
+  function awayWins(lead, aw, hm, extras) {
+    var p = 0, tie = 0;
+    for (var i = 0; i <= MAXR; i++) for (var j = 0; j <= MAXR; j++) { var q = aw[i] * hm[j]; if (!q) continue; var d = lead + i - j; if (d > 0) p += q; else if (d === 0) tie += q; }
+    return p + tie * extras;
+  }
+  function preOdds(g) { var pre = preElo(g); return pre ? 1 / (1 + Math.pow(10, (pre[1] - pre[0]) / 400)) : 0.5; }
+  var edgeCache = {};
+  // The scoring nudge e (away scores x(1+e), home x(1-e)) that makes a fresh nine-inning game match the Elo odds p0.
+  function edgeFor(p0) {
+    var key = p0.toFixed(3);
+    if (edgeCache[key] !== undefined) return edgeCache[key];
+    var lo = -0.6, hi = 0.6, ex = 0.5 + (p0 - 0.5) * 0.3;
+    for (var k = 0; k < 18; k++) { var m = (lo + hi) / 2; if (awayWins(0, runsDist(9, HALF * (1 + m), null), runsDist(9, HALF * (1 - m), null), ex) < p0) lo = m; else hi = m; }
+    return (edgeCache[key] = (lo + hi) / 2);
+  }
+  var HALF = A0 / (1 - RHO);
+  /** The away team's chance of winning, 0..1. */
+  function winChance(g, st) {
+    var p0 = preOdds(g), cur = st.current;
+    if (!st.started || !cur) return p0;
+    var e = edgeFor(p0), ex = 0.5 + (p0 - 0.5) * 0.3, last = Math.max(9, cur.i);
+    var bits = (cur.bs[0] >= 0 ? 1 : 0) + (cur.bs[1] >= 0 ? 2 : 0) + (cur.bs[2] >= 0 ? 4 : 0), re = RE[bits][Math.min(2, cur.o)] / 0.48 * HALF;
+    var awayFull = last - cur.i, homeFull = last - cur.i + (cur.b === 0 ? 1 : 0);
+    var aw = runsDist(awayFull, HALF * (1 + e), cur.b === 0 ? re * (1 + e) : null), hm = runsDist(homeFull, HALF * (1 - e), cur.b === 1 ? re * (1 - e) : null);
+    return Math.min(0.995, Math.max(0.005, awayWins(st.away - st.home, aw, hm, ex)));
+  }
+  function winBar(g, st) {
+    if (!preElo(g)) return "";
+    var p = st.final ? preOdds(g) : winChance(g, st), a = Math.round(p * 100), A = B.byId(g.away.id), H = B.byId(g.home.id);
+    var aw = st.final && st.away > st.home, hw = st.final && st.home > st.away;
+    function side(t, id, pct, won, right) {
+      var code = esc(t ? t.code : id), emo = t && t.emoji ? esc(t.emoji) : "", ck = won ? " ✅" : "";
+      return '<span class="wside' + (right ? " r" : "") + '">' + (right ? pct + "% " + code + " " + emo + ck : ck.trim() + (ck ? " " : "") + emo + " " + code + " " + pct + "%") + "</span>";
+    }
+    return '<div class="winbar' + (st.final ? " pre" : "") + '" title="' + (st.final ? "Pre-game odds (Elo)" : "Win chance") + '">' + side(A, g.away.id, a, aw, false) +
+      '<span class="wtrack"><i style="width:' + a + "%;background:" + esc(A && A.primary || "var(--muted)") + '"></i><i style="background:' + esc(H && H.primary || "var(--line)") + '"></i></span>' +
+      side(H, g.home.id, 100 - a, hw, true) + "</div>";
+  }
+
   function upsetBanner(u, st) {
     if (!u) return "";
     var who = esc(u.lead.n) + " (" + u.leadElo + ")", them = esc(u.trail.n) + " (" + u.trailElo + ")";
@@ -302,7 +356,7 @@
     }
     if (st.final) lines.push({ k: "final", t: "Game over. " + g.away.n + " " + st.away + ", " + g.home.n + " " + st.home + "." });
     if (!st.started) lines.push({ k: "final", t: "The game starts at " + etTime(g.s) + "." });
-    h += '<div class="plays"><ul class="feed">' + lines.reverse().map(function (l) { return '<li class="' + l.k + '"' + (l.c ? ' style="--rc:' + esc(l.c) + ";--rci:" + esc(B.textOn(l.c)) + '"' : "") + ">" + esc(l.t) + "</li>"; }).join("") + "</ul></div></section>";
+    h += '<div class="plays">' + winBar(g, st) + '<ul class="feed">' + lines.reverse().map(function (l) { return '<li class="' + l.k + '"' + (l.c ? ' style="--rc:' + esc(l.c) + ";--rci:" + esc(B.textOn(l.c)) + '"' : "") + ">" + esc(l.t) + "</li>"; }).join("") + "</ul></div></section>";
     return h;
   }
 

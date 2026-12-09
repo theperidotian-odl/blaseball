@@ -160,3 +160,16 @@ html.cb .diamond .base.plate.flash { --flash: var(--ink); }
   html #view.focusing .boxbtn { top: calc(2vh + 1.2rem + 6px); right: calc(2vw + 1.2rem + 6px + 2.4rem + 8px); }
   #view.focusing .game .feed { top: calc(2.4rem + 12px); }
 }
+
+/* Win chance: a bar in the two teams' colours above the plays (pre-game odds and ✅ once the game is over) */
+.winbar { display: flex; align-items: center; gap: 8px; font-size: .85rem; font-weight: 700; font-variant-numeric: tabular-nums; margin: 0 0 8px; white-space: nowrap; }
+.winbar .wtrack { flex: 1 1 auto; display: flex; height: 12px; border-radius: 999px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); min-width: 60px; }
+.winbar .wtrack i { display: block; height: 100%; transition: width .8s ease; }
+.winbar .wtrack i:last-child { flex: 1 1 auto; }
+.winbar.pre { opacity: .85; }
+@media (min-width: 800px) {
+  .game .plays { display: flex; flex-direction: column; }
+  .game .winbar { padding-right: 5.6rem; min-height: 24px; }
+  .game .winbar + .feed { top: 32px; }
+  #view.focusing .game .winbar { position: absolute; top: 0; left: 0; right: 0; height: calc(2.4rem + 4px); margin: 0; padding-right: calc(2.4rem + 8px + 6.2rem); font-size: 1rem; }
+}
