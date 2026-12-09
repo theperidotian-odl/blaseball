@@ -297,8 +297,13 @@
     var batId = cur ? (cur.b === 0 ? g.away.id : g.home.id) : "", batT = batId && B.byId(batId);
     // The card is tinted with the home team's colour (its ballpark), for the whole game.
     var homeT = B.byId(g.home.id);
-    // ...and the home team's emoji, tiled faintly and uncoloured (grey) behind the scoreboard and plays (a staggered pattern, as an SVG background).
-    var tile = homeT && homeT.emoji ? "url(&quot;data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><filter id="g"><feColorMatrix type="saturate" values="0"/></filter><g filter="url(#g)" opacity="0.10" font-size="26" text-anchor="middle" dominant-baseline="central"><text x="24" y="24">' + homeT.emoji + '</text><text x="72" y="72">' + homeT.emoji + "</text></g></svg>").replace(/'/g, "%27") + "&quot;)" : "";
+    // ...and both teams' emoji tiled faintly, in grey, behind the scoreboard and plays: diagonal stripes, away and home in turn,
+    // each emoji tilted, as an SVG background.
+    var awayT = B.byId(g.away.id), ea = awayT && awayT.emoji, eh = homeT && homeT.emoji;
+    function glyph(e, x, y) { return '<text x="' + x + '" y="' + y + '" transform="rotate(-30 ' + x + " " + y + ')">' + e + "</text>"; }
+    var tile = ea || eh ? "url(&quot;data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112"><filter id="g"><feColorMatrix type="saturate" values="0"/></filter>' +
+      '<g filter="url(#g)" opacity="0.06" font-size="24" text-anchor="middle" dominant-baseline="central">' +
+      glyph(ea || eh, 28, 28) + glyph(ea || eh, 84, 84) + glyph(eh || ea, 84, 28) + glyph(eh || ea, 28, 84) + "</g></svg>").replace(/'/g, "%27") + "&quot;)" : "";
     var tint = homeT && homeT.primary ? ' style="--tint:' + esc(homeT.primary) + (tile ? ";--tile:" + tile : "") + '"' : "";
     // The team's emoji sits in a small box of its secondary colour, so it stands out on the primary-coloured bar.
     function named(id, n) {
