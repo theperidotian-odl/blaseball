@@ -78,7 +78,7 @@ html.cb .feed li.run { border-left-color: var(--ink); background: var(--panel); 
    (the panels used to stay plain white/dark, which hid the tint everywhere but a thin rim). */
 .game.tinted { --tpanel: color-mix(in srgb, var(--tint) 6%, var(--panel)); --tstripe: color-mix(in srgb, var(--tint) 10%, var(--panel));
   background: color-mix(in srgb, var(--tint) 15%, var(--stripe)); border-color: color-mix(in srgb, var(--tint) 28%, var(--line)); }
-.game.tinted .board, .game.tinted .feed { background: var(--tile, none) center / 112px 112px repeat, var(--tpanel); background-color: var(--tpanel); border-color: color-mix(in srgb, var(--tint) 15%, var(--line)); }
+.game.tinted .board, .game.tinted .feed { background: var(--tile, none) center / 224px 224px repeat, var(--tpanel); background-color: var(--tpanel); border-color: color-mix(in srgb, var(--tint) 15%, var(--line)); }
 .game.tinted .board tbody tr:nth-child(even) td { background: var(--tstripe); }
 .game.tinted .feed li.run { background: var(--rc, var(--tpanel)); }
 html.cb .game.tinted .feed li.run { background: var(--tpanel); }

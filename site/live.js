@@ -301,9 +301,9 @@
     // each emoji tilted, as an SVG background.
     var awayT = B.byId(g.away.id), ea = awayT && awayT.emoji, eh = homeT && homeT.emoji;
     function glyph(e, x, y) { return '<text x="' + x + '" y="' + y + '" transform="rotate(-30 ' + x + " " + y + ')">' + e + "</text>"; }
-    var tile = ea || eh ? "url(&quot;data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112"><filter id="g"><feColorMatrix type="saturate" values="0"/></filter>' +
-      '<g filter="url(#g)" opacity="0.08" font-size="24" text-anchor="middle" dominant-baseline="central">' +
-      glyph(ea || eh, 28, 28) + glyph(ea || eh, 84, 84) + glyph(eh || ea, 84, 28) + glyph(eh || ea, 28, 84) + "</g></svg>").replace(/'/g, "%27") + "&quot;)" : "";
+    var tile = ea || eh ? "url(&quot;data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="224" height="224"><filter id="g"><feColorMatrix type="saturate" values="0"/></filter>' +
+      '<g filter="url(#g)" opacity="0.08" font-size="48" text-anchor="middle" dominant-baseline="central">' +
+      glyph(ea || eh, 56, 56) + glyph(ea || eh, 168, 168) + glyph(eh || ea, 168, 56) + glyph(eh || ea, 56, 168) + "</g></svg>").replace(/'/g, "%27") + "&quot;)" : "";
     var tint = homeT && homeT.primary ? ' style="--tint:' + esc(homeT.primary) + (tile ? ";--tile:" + tile : "") + '"' : "";
     // The team's emoji sits in a small box of its secondary colour, so it stands out on the primary-coloured bar.
     function named(id, n) {
