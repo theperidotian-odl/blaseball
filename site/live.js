@@ -350,14 +350,35 @@
     Array.prototype.forEach.call(view.querySelectorAll(".game"), function (el) { var f = el.querySelector(".feed"); if (f) tops[el.getAttribute("data-k")] = f.scrollTop; });
     view.innerHTML = h;
     Array.prototype.forEach.call(view.querySelectorAll(".game"), function (el) { var f = el.querySelector(".feed"), t = tops[el.getAttribute("data-k")]; if (f && t) f.scrollTop = t; });
+    fitFocus();
   }
+
+  // Focus view on a computer: the scoreboard side shrinks (CSS zoom on its parts) until all of it fits the window, whatever
+  // the browser's bars, taskbar and display scaling leave; only the play-by-play scrolls.
+  var fitZoom = 1;
+  function fitFocus() {
+    var board = focusK !== null && window.innerWidth >= 800 && view.querySelector(".game .board");
+    if (!board) return;
+    var parts = Array.prototype.slice.call(board.children), set = function (z) { parts.forEach(function (c) { c.style.zoom = z === 1 ? "" : String(z); }); };
+    set(fitZoom);
+    var have = board.clientHeight, need = board.scrollHeight;
+    if (need > have + 1 || (fitZoom < 1 && need < have * 0.97)) {
+      set(1);
+      need = board.scrollHeight; have = board.clientHeight;
+      fitZoom = need > have ? Math.max(0.45, Math.floor((have / need) * 100) / 100) : 1;
+      set(fitZoom);
+      // Zoomed text can wrap differently: step down until it really fits.
+      while (fitZoom > 0.45 && board.scrollHeight > board.clientHeight + 1) { fitZoom = Math.round((fitZoom - 0.03) * 100) / 100; set(fitZoom); }
+    }
+  }
+  window.addEventListener("resize", function () { fitZoom = 1; fitFocus(); });
 
   // The game page (game.html) borrows the game card to replay a finished game as it stood at the final out.
   window.LiveView = { watch: watch };
   if (document.body.classList.contains("replaypage")) return;
 
   window.addEventListener("prefs", function () { lastHtml = ""; draw(); });
-  function setFocus(k) { focusK = k; lastHtml = ""; draw(); window.scrollTo(0, 0); var b = view.querySelector(".focusbtn"); if (b) b.focus(); }
+  function setFocus(k) { focusK = k; fitZoom = 1; lastHtml = ""; draw(); window.scrollTo(0, 0); var b = view.querySelector(".focusbtn"); if (b) b.focus(); }
   view.addEventListener("click", function (e) {
     // A click on the dimmed area around the focused game (the page itself, not the card) closes the focus view.
     if (focusK !== null && e.target === view) { setFocus(null); return; }

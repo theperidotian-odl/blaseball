@@ -153,3 +153,10 @@ html.cb .diamond .base.plate.flash { --flash: var(--ink); }
   #view.focusing .teamrow { font-size: clamp(1.3rem, 4.6vh, 2.1rem); }
   #view.focusing .sit { margin: clamp(4px, 1.2vh, 12px) 0; }
 }
+/* Focus view on computers: the Box and ✕ buttons sit tucked into the top of the play-by-play column, not in a band of their own. */
+@media (min-width: 800px) {
+  #view.focusing .game { padding-top: 1.2rem; }
+  #view.focusing .focusbtn { top: calc(2vh + 1.2rem + 6px); right: calc(2vw + 1.2rem + 6px); }
+  html #view.focusing .boxbtn { top: calc(2vh + 1.2rem + 6px); right: calc(2vw + 1.2rem + 6px + 2.4rem + 8px); }
+  #view.focusing .game .feed { top: calc(2.4rem + 12px); }
+}
