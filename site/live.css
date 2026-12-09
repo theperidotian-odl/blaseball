@@ -102,13 +102,13 @@ html.cb .game.upset-card { box-shadow: 0 0 0 3px #000; }
 .focusbtn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .focusbtn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 /* Focus view fills the screen like a second display: the whole page's type scales with the window, the card covers it. */
-html.focusmode { font-size: clamp(16px, 1.3vw, 30px); overflow: hidden; }
+html.focusmode { font-size: clamp(14px, min(1.3vw, 2.3vh), 30px); overflow: hidden; }
 #view.focusing::before { content: ""; position: fixed; inset: 0; z-index: 49; background: rgba(0, 0, 0, .6); }
 #view.focusing .game { position: fixed; inset: 2vh 2vw; z-index: 50; margin: 0; overflow: auto; padding: 1.2rem; font-size: 1.05rem;
   box-shadow: 0 20px 60px rgba(0, 0, 0, .5); background-color: var(--stripe); }
 #view.focusing .game.tinted { background: color-mix(in srgb, var(--tint) 14%, var(--stripe)); }
 #view.focusing .focusbtn { position: fixed; top: calc(2vh + 10px); right: calc(2vw + 10px); width: 2.4rem; height: 2.4rem; font-size: 1.2rem; z-index: 51; }
-#view.focusing .diamond { width: clamp(118px, 17vw, 360px); height: auto; }
+#view.focusing .diamond { width: clamp(100px, min(17vw, 26vh), 360px); height: auto; }
 #view.focusing .board { padding: 1.2rem; }
 /* Room above the score bars for the Box and close buttons, so they never sit on the score. */
 #view.focusing .game { padding-top: calc(2.4rem + 20px); }
@@ -142,3 +142,14 @@ html.cb .diamond .base.plate.flash { --flash: var(--ink); }
 .teamrow > span:last-child { position: absolute; top: 0; right: 0; bottom: 0; width: 12%; min-width: 0; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; }
 /* The All-Star game and the Toilet Bowl: a name tag above the score */
 .evtag { font-weight: 700; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+
+/* A finished game: its two pitchers and their lines, in the head-to-head spot */
+.finalsit .pitfinal { flex: 1 1 100%; border-left: 3px solid var(--line); }
+.finalsit .pitfinal .h2hk { font-size: .95rem; color: var(--ink); font-weight: 600; }
+/* Focus view on computers: everything on the scoreboard side fits the window; only the play-by-play scrolls. */
+@media (min-width: 800px) {
+  #view.focusing .game { overflow: hidden; grid-template-rows: minmax(0, 1fr); }
+  #view.focusing .board { overflow: hidden; min-height: 0; }
+  #view.focusing .teamrow { font-size: clamp(1.3rem, 4.6vh, 2.1rem); }
+  #view.focusing .sit { margin: clamp(4px, 1.2vh, 12px) 0; }
+}
