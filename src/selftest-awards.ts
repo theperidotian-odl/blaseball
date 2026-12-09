@@ -7,7 +7,7 @@ import { addPendingAwards, announce, loadAnnounce, loadTemplate, renderAwards, L
 import { AWARD_RULES, awardRace, computeAwards } from "./awards.js";
 import { makeSampleLeague } from "./data/sample.js";
 import { buildTables } from "./export.js";
-import { League } from "./league.js";
+import { League, matchdayOf } from "./league.js";
 import { tableSource } from "./publicdata.js";
 import { buildDirectory } from "./publicdata.js";
 import { blankPit, type Book } from "./stats.js";
@@ -151,6 +151,47 @@ await test("the race: every award's top 10 so far, qualified only, best first; n
   }
   assert.ok(race.awards.find((a) => a.key === "mvp")!.race!.every((p) => p.pos !== "P"));
   assert.ok(!/anticapitalism|chasiness|omniscience|tenaciousness|watchfulness/.test(JSON.stringify(race)));
+});
+
+await test("All-Star and Toilet Bowl: 18-player pools (two per position, nobody in both), a snake draft into full teams, played after the last regular day's games and counted nowhere", () => {
+  const ts = makeSampleLeague(20, "events");
+  for (const t of ts) { t.positions = Object.fromEntries(t.lineup.map((id, i) => [id, POS[i]!])); t.players.forEach((p, i) => { p.number = i + 1; }); }
+  const l = new League(ts, { seed: "events", startDate: "2026-12-07" });
+  const days = l.schedule().filter((d) => d.kind === "regular").length;
+  for (let d = 1; d < days; d++) l.reveal(l.simulateDay());
+  const last = l.schedule().find((d) => d.kind === "regular" && d.seasonDay === days)!;
+  assert.deepStrictEqual(last.games.filter((g) => g.ev).map((g) => [g.ev, g.tbd]), [["Toilet Bowl", 1], ["All-Star Game", 1]], "placeholders before the draft");
+  const before = awardRace({ season: 1, book: l.book, teams: ts, standings: l.standings() }).events!;
+  assert.equal(before.allStar.length, 18); assert.equal(before.toiletBowl.length, 18);
+  const both = new Set(before.allStar.map((p) => p.id));
+  assert.ok(before.toiletBowl.every((p) => !both.has(p.id)), "nobody is in both pools");
+  const statsBefore = JSON.stringify(l.book.bat).length;
+  const buf = l.simulateDay();
+  assert.equal(buf.events!.length, 2);
+  for (const ev of buf.events!) {
+    const pool = ev.key === "allStar" ? before.allStar : before.toiletBowl;
+    for (const side of ev.sides) {
+      assert.equal(side.picks.length, 9, `${side.id} has 9 players`);
+      assert.equal(new Set(side.picks.map((p) => p.pos)).size, 9, `${side.id} has one per position`);
+      for (const p of side.picks) assert.ok(pool.some((x) => x.id === p.id), "picked from the pool");
+    }
+    assert.equal(ev.homeId, ev.sides[1].id, "the team that picked second is at home");
+    const vals = ev.sides[0].picks.concat(ev.sides[1].picks);
+    assert.equal(vals.length, 18);
+  }
+  const ex = buf.games.filter((g) => g.phase === "exhibition");
+  assert.deepStrictEqual(ex.map((g) => [g.round, g.startSec]).sort(), [["All-Star Game", 61200], ["Toilet Bowl", 57600]]);
+  assert.equal(buf.games.length, 22);
+  l.setEvents(buf.events!);
+  l.reveal(buf);
+  assert.equal(l.run!.phase, "playoffs", "the regular season is over");
+  for (const g of ex) assert.ok(!l.book.games.some((x) => x.home === g.homeId || x.away === g.homeId), "not in the game log");
+  assert.ok(!Object.keys(l.book.bat).some((k) => k.includes("Exhibition")));
+  assert.ok(JSON.stringify(l.book.bat).length >= statsBefore);
+  assert.ok(!l.standings().some((r) => ["AUR", "GLD", "PEE", "POO"].includes(r.teamId)));
+  const sched = l.schedule().find((d) => d.kind === "regular" && d.seasonDay === days)!.games.filter((g) => g.ev);
+  assert.ok(sched.every((g) => !g.tbd && typeof g.as === "number" && typeof g.hs === "number"), "the schedule carries the drafted teams and the scores");
+  assert.equal(matchdayOf(buf).games.length, 20, "the match day summary counts regular games only");
 });
 
 console.log(`\n${passed} awards tests passed`);

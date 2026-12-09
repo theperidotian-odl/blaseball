@@ -12,11 +12,13 @@
   function label(id) { return B.label(name(id)); }
   function rating(id) { return elo && elo.teams[id] !== undefined ? elo.teams[id] : null; }
   function record(id) {
+    if (B.byId(id) && B.byId(id).event) return "";
     var r = rec[name(id)], e = rating(id);
     return (r ? ' <span class="rec">(' + r + ")</span>" : "") + (e !== null ? ' <span class="elo" title="Lifetime Elo">' + e + "</span>" : "");
   }
   // The favourite by Elo and its chance of winning (no home-field edge).
   function favored(g) {
+    if (g.ev) return '<span class="evname">' + (g.ev === "Toilet Bowl" ? "🚽 " : "🌟 ") + esc(g.ev) + "</span>" + (g.tbd ? ' <span class="muted" title="A coin flip at the 1 AM draft decides who bats first; the team that picks second is at home">· drafted at 1 AM ET</span>' : "");
     var a = rating(g.away), h = rating(g.home);
     if (a === null || h === null) return "";
     var pa = 1 / (1 + Math.pow(10, (h - a) / 400)), fav = pa >= 0.5 ? g.away : g.home, p = Math.round(Math.max(pa, 1 - pa) * 100);
@@ -37,7 +39,9 @@
       results[r[c.Date] + "|" + secOf(r[c.Start]) + "|" + idOf(r[c.Away]) + "|" + idOf(r[c.Home])] = { as: r[c["Away score"]], hs: r[c["Home score"]] };
     });
   }
-  function resultOf(d, g) { return results[d.date + "|" + g.sec + "|" + g.away + "|" + g.home] || null; }
+  function resultOf(d, g) {
+    if (g.ev) return typeof g.as === "number" ? { as: g.as, hs: g.hs } : null; // the All-Star game and the Toilet Bowl carry their own score
+    return results[d.date + "|" + g.sec + "|" + g.away + "|" + g.home] || null; }
   function isLive(d, g) { return !resultOf(d, g) && instant(d.date, g.sec) <= Date.now() && d.date === todayET(); }
   function replay(d, g, r) {
     return '<a class="rcam" href="game.html#d=' + encodeURIComponent(d.date) + "&s=" + g.sec + "&a=" + encodeURIComponent(g.away) + "&h=" + encodeURIComponent(g.home) +
@@ -51,7 +55,7 @@
     return '<td class="aw' + (aw ? ' won"' + tintOf(g.away) : '"') + ">" + label(g.away) + record(g.away) + "</td>" +
       '<td class="at' + (r ? " final" : live ? " live" : "") + '">' + (r ? '<span class="score">' + r.as + " – " + r.hs + "</span>" : live ? '<a href="live.html" class="livetag">Live</a>' : "@") + "</td>" +
       '<td class="hm' + (hw ? ' won"' + tintOf(g.home) : '"') + ">" + label(g.home) + record(g.home) + "</td>" +
-      (elo ? '<td class="fv">' + favored(g) + (r ? " " + replay(d, g, r) : "") + "</td>" : r ? '<td class="fv">' + replay(d, g, r) + "</td>" : "");
+      (elo || g.ev ? '<td class="fv">' + favored(g) + (r ? " " + replay(d, g, r) : "") + "</td>" : r ? '<td class="fv">' + replay(d, g, r) + "</td>" : "");
   }
 
   // Eastern wall-clock (date + seconds after midnight) to a real instant.
@@ -122,7 +126,7 @@
     if (d.season !== 1) return true; // later seasons list their playoff day only once the season has ended
     if (!log) return false;
     var want = 0, have = 0, si = log.header.indexOf("Season"), pi = log.header.indexOf("Phase");
-    data.days.forEach(function (x) { if (x.season === d.season && x.kind === "regular") want += x.games.length; });
+    data.days.forEach(function (x) { if (x.season === d.season && x.kind === "regular") want += x.games.filter(function (g) { return !g.ev; }).length; });
     log.rows.forEach(function (r) { if (r[si] === d.season && r[pi] === "Regular") have++; });
     return want > 0 && have >= want;
   }
@@ -172,7 +176,7 @@
 
   function ids() {
     var s = {};
-    data.days.forEach(function (d) { d.games.forEach(function (g) { s[g.home] = 1; s[g.away] = 1; }); });
+    data.days.forEach(function (d) { d.games.forEach(function (g) { if (!g.ev) { s[g.home] = 1; s[g.away] = 1; } }); });
     return Object.keys(s).sort(function (a, b) { return name(a) < name(b) ? -1 : 1; });
   }
   function gamesOf(id) {

@@ -140,3 +140,5 @@ html.cb .diamond .base.plate.flash { --flash: var(--ink); }
 /* The score sits centred in the secondary-colour band at the right of each team bar (the last 12% of the bar; see Brand.cardStyle). */
 .teamrow { position: relative; padding-right: calc(12% + 10px); }
 .teamrow > span:last-child { position: absolute; top: 0; right: 0; bottom: 0; width: 12%; min-width: 0; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; }
+/* The All-Star game and the Toilet Bowl: a name tag above the score */
+.evtag { font-weight: 700; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }

@@ -60,7 +60,7 @@
     var many = Object.keys(seasons).length > 1, lastSeason = null, h = "";
     sched.days.forEach(function (d) {
       // Playoff days are scheduled without matchups; their games come from the game log once played.
-      var games = d.games.length ? d.games : (d.kind === "playoff" ? byDate[d.date] || [] : []);
+      var games = d.games.length ? d.games.filter(function (g) { return !g.ev; }) : (d.kind === "playoff" ? byDate[d.date] || [] : []); // no All-Star or Toilet Bowl here
       if (!games.length) return;
       if (many && d.season !== lastSeason) { h += (lastSeason === null ? "" : "</div>") + "<h3 class=\"cards-season\">Season " + esc(d.season) + '</h3><div class="cards">'; lastSeason = d.season; }
       else if (lastSeason === null) { h += '<div class="cards">'; lastSeason = d.season; }

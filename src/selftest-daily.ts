@@ -1,5 +1,6 @@
 // Tests for playing the league one match day at a time (simulate a day, then reveal its games as they finish).
 
+import { EVENTS } from "./events.js";
 import assert from "node:assert/strict";
 import { mondayAfter, nextMatchDay } from "./calendar.js";
 import { instantOf } from "./clock.js";
@@ -276,8 +277,10 @@ test("live view data: plays are timed, pitch counts agree with the plays, and no
 });
 
 test("site/branding.json lists every team once, with an emoji and two #rrggbb colours or nothing at all", () => {
-  const b = JSON.parse(readFileSync(new URL("../site/branding.json", import.meta.url), "utf8")) as { teams: { id: string; name: string; emoji: string; primary: string; secondary: string }[] };
-  assert.deepStrictEqual(b.teams.map((t) => [t.id, t.name]), EXAMPLE_TEAMS.map((t) => [t.id, t.name]));
+  const b = JSON.parse(readFileSync(new URL("../site/branding.json", import.meta.url), "utf8")) as { teams: { id: string; name: string; emoji: string; primary: string; secondary: string; event?: string }[] };
+  assert.deepStrictEqual(b.teams.filter((t) => !t.event).map((t) => [t.id, t.name]), EXAMPLE_TEAMS.map((t) => [t.id, t.name]));
+  // plus the All-Star and Toilet Bowl teams (events.ts), marked "event"
+  assert.deepStrictEqual(new Set(b.teams.filter((t) => t.event).map((t) => `${t.id} ${t.name}`)), new Set(EVENTS.flatMap((e) => e.teams.map((t) => `${t.id} ${t.name}`))));
   for (const t of b.teams) {
     const filled = [t.emoji, t.primary, t.secondary].filter((x) => x !== "").length;
     assert.ok(filled === 0 || filled === 3, `${t.id}: give the emoji and both colours, or none`);

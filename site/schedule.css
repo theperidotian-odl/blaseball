@@ -71,3 +71,5 @@
 .rcam { text-decoration: none; margin-left: 4px; display: inline; }
 .res { padding: 1px 6px; border-radius: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .res.won { background: color-mix(in srgb, var(--tint) 22%, var(--panel)); }
+/* The All-Star game and the Toilet Bowl */
+.evname { font-weight: 700; white-space: nowrap; }

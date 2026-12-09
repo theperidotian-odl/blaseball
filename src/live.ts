@@ -5,6 +5,7 @@
 // are shown, so anyone who reads the page's files can read a game early. It is scrambled with a simple shift cipher, which
 // stops casual reading only. It is not secret. Player attributes, picks and batting orders are not in it, only names.
 
+import { EVENTS } from "./events.js";
 import { instantOf } from "./clock.js";
 import type { DayBuffer } from "./league.js";
 import type { Team } from "./types.js";
@@ -42,6 +43,8 @@ export interface LiveGame {
   /** Runs per half inning, for the box score. */
   ls: { a: number[]; h: number[] };
   w: "away" | "home" | "tie";
+  /** The All-Star game or the Toilet Bowl: its name (an exhibition, not in any standings). */
+  x?: string;
 }
 
 export interface LiveDay { v: 1; date: string; season: number; kind: "regular" | "playoff"; games: LiveGame[] }
@@ -54,6 +57,7 @@ export function buildLiveDay(buf: DayBuffer, teams: Team[]): LiveDay {
     teamName.set(t.id, t.name);
     for (const p of t.players) { names.set(p.id, p.name); if (p.number !== undefined) nums.set(p.id, p.number); }
   }
+  for (const ev of EVENTS) for (const t of ev.teams) teamName.set(t.id, t.name);
   const games: LiveGame[] = buf.games.map((g) => {
     const idx = new Map<string, number>();
     const P: string[] = [];
@@ -75,7 +79,7 @@ export function buildLiveDay(buf: DayBuffer, teams: Team[]): LiveDay {
       ...(ev.note !== undefined ? { n: ev.note } : {}),
     }));
     return {
-      k: g.key,
+      k: g.key, ...(g.phase === "exhibition" && g.round ? { x: g.round } : {}),
       home: { id: g.homeId, n: teamName.get(g.homeId) ?? g.homeId }, away: { id: g.awayId, n: teamName.get(g.awayId) ?? g.awayId },
       s: instantOf(buf.date, g.startSec), d: tickMs, T: g.ticks, P, I, N, e,
       ls: { a: g.result.lineScore.away, h: g.result.lineScore.home }, w: g.result.winner,

@@ -42,7 +42,12 @@ export interface Award {
   race?: AwardPerson[];
 }
 
-export interface SeasonAwards { season: number; awards: Award[] }
+export interface SeasonAwards { season: number; awards: Award[]; events?: EventPools }
+
+/** The players picked for the All-Star game (the best two at each position) and the Toilet Bowl (the worst two), 18 each. */
+export interface EventPools { allStar: AwardPerson[]; toiletBowl: AwardPerson[] }
+/** Players per position in each event's pool (one for each of its two teams). */
+export const EVENT_PER_POSITION = 2;
 
 /** The rules, in words, for the awards page. */
 export const AWARD_RULES = {
@@ -184,7 +189,22 @@ export function awardRace(input: AwardsInput): SeasonAwards {
     awards.push({ key: `gg-${pos}`, label: "Gold Glove", pos, columns: ggCols, race: race(r, (c) => person(c, fieldingLine(c.fld!), ggVals(c))) });
   }
   awards.sort((a, b) => order(a) - order(b));
-  return { season, awards };
+
+  // The All-Star and Toilet Bowl pools: at each position the best (or worst) qualified players by the award values (hitters by
+  // the MVP value, pitchers by the Bly Bloung value). Nobody is in both pools.
+  const evValue = (c: Cand): number => (c.pos === "P" ? pitValue(c.pit!) + WIN_LOSS_WEIGHT * (c.pit!.w - c.pit!.l) : hitValue(c.bat!));
+  const evPerson = (c: Cand): AwardPerson => {
+    const line = c.pos === "P" ? pitchingLine(c.pit!) : battingLine(c.bat!);
+    return person(c, line, [one(evValue(c)), line]);
+  };
+  const allStar: Cand[] = [], toiletBowl: Cand[] = [];
+  for (const pos of POSITIONS) {
+    const list = rank(q.filter((c) => c.pos === pos && (pos === "P" ? pitcher(c) : hitter(c))), evValue);
+    const best = list.slice(0, EVENT_PER_POSITION);
+    allStar.push(...best);
+    toiletBowl.push(...list.filter((c) => !best.includes(c)).slice(-EVENT_PER_POSITION).reverse());
+  }
+  return { season, awards, events: { allStar: allStar.map(evPerson), toiletBowl: toiletBowl.map(evPerson) } };
 }
 
 /** The season's awards: each award's winner and the next five, from the final regular-season stats. */

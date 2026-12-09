@@ -235,7 +235,7 @@
     var h = '<section class="game' + (B.isFollowed(g.away.id, g.home.id) ? " followed-card" : "") + (tint ? " tinted" : "") + (up ? " upset-card" : "") + (focusable && st.final ? " finished" : "") + '"' + tint + ' data-k="' + esc(g.k) + '" aria-label="' + esc(g.away.n + " at " + g.home.n) + '">' +
       (focusable ? '<button type="button" class="focusbtn" data-focus="' + esc(g.k) + '" aria-pressed="' + String(focusK === g.k) + '" title="' + (focusK === g.k ? "Show all games" : "Show only this game") + '">' + (focusK === g.k ? "✕" : "⛶") + "</button>" : "") +
       (focusable && window.BoxScore && st.started ? '<button type="button" class="boxbtn" data-box="' + esc(g.k) + '" title="Box score">📋 Box</button>' : "") +
-      '<div class="board">' + upsetBanner(up, st);
+      '<div class="board">' + (g.x ? '<div class="evtag">' + (g.x === "Toilet Bowl" ? "🚽 " : "🌟 ") + esc(g.x) + " · exhibition</div>" : "") + upsetBanner(up, st);
     h += '<div class="scorehead"><div class="teams">' +
       '<div class="teamrow' + (cur && cur.b === 0 ? " bat" : "") + '" style="' + B.cardStyle(g.away.id) + '"><span>' + named(g.away.id, g.away.n) + tElo(0) + role(0) + "</span><span>" + (st.started ? st.away : "–") + "</span></div>" +
       '<div class="teamrow' + (cur && cur.b === 1 ? " bat" : "") + '" style="' + B.cardStyle(g.home.id) + '"><span>' + named(g.home.id, g.home.n) + tElo(1) + role(1) + "</span><span>" + (st.started ? st.home : "–") + "</span></div>" +

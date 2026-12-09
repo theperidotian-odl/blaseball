@@ -34,6 +34,20 @@
       "{homeFielder}"
     ]
   },
+  "exhibition": {
+    "title": "{round}: {away} @ {home}",
+    "lines": [
+      "{emojiLineScore}",
+      "{awayEmoji} **{away}** {awayEmoji}",
+      "{awayPitching}",
+      "{awayHitters}",
+      "{awayFielder}",
+      "{homeEmoji} **{home}** {homeEmoji}",
+      "{homePitching}",
+      "{homeHitters}",
+      "{homeFielder}"
+    ]
+  },
   "awards": {
     "title": "Season {season} Awards Ceremony",
     "intro": "The Final is over. The league honours its best.",

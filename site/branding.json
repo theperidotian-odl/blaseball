@@ -143,6 +143,38 @@
    "emoji": "🛰️",
    "primary": "#7ACAF7",
    "secondary": "#011120"
+  },
+  {
+   "id": "AUR",
+   "name": "Aurum",
+   "emoji": "👑",
+   "primary": "#4B1E6B",
+   "secondary": "#D4AF37",
+   "event": "All-Star Game"
+  },
+  {
+   "id": "GLD",
+   "name": "Gold",
+   "emoji": "🪙",
+   "primary": "#D9A400",
+   "secondary": "#1F4D2B",
+   "event": "All-Star Game"
+  },
+  {
+   "id": "PEE",
+   "name": "Number 1",
+   "emoji": "💦",
+   "primary": "#1C7FB8",
+   "secondary": "#F2D33A",
+   "event": "Toilet Bowl"
+  },
+  {
+   "id": "POO",
+   "name": "Number 2",
+   "emoji": "💩",
+   "primary": "#5C3A1E",
+   "secondary": "#C8A27A",
+   "event": "Toilet Bowl"
   }
  ]
 }

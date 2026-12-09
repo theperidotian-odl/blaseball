@@ -26,7 +26,8 @@ import {
   type DayPlan,
 } from "./schedule.js";
 import { buildStandings, type StandingRow } from "./standings.js";
-import { computeAwards } from "./awards.js";
+import { awardRace, computeAwards } from "./awards.js";
+import { draftEvents, EVENTS, eventTeam, type EventDraft } from "./events.js";
 import { addGame, emptyBook, recordSeason, type Book } from "./stats.js";
 import type { GameResult, Team } from "./types.js";
 
@@ -42,7 +43,8 @@ export interface GameRecord extends TimedGame {
   date: string;
   /** First-pitch hour (Eastern). */
   hour: number;
-  phase: "regular" | "playoff";
+  /** "exhibition": the All-Star game and the Toilet Bowl (events.ts), which count for nothing. */
+  phase: "regular" | "playoff" | "exhibition";
   /** Regular season: 0-based slot within the day. */
   slot?: number;
   /** Playoffs: round name and game number in the series. */
@@ -138,10 +140,17 @@ export interface SeasonRun {
   lastDay?: number;
   /** Set when the regular season ends: the standings the playoffs are seeded from. */
   standings?: StandingRow[];
+  /** The All-Star and Toilet Bowl drafts, once made (when the last regular day is simulated). */
+  events?: EventDraft[];
 }
 
 /** A match day that has been simulated and is being revealed game by game. */
-export interface UpcomingGame { home: string; away: string; sec: number }
+export interface UpcomingGame {
+  home: string; away: string; sec: number;
+  /** The All-Star game or the Toilet Bowl: its name. `tbd` until the draft (home and away are then only placeholders); the
+   *  score once it has ended (these games are not in the stats, so the schedule carries their result). */
+  ev?: string; tbd?: 1; as?: number; hs?: number;
+}
 /** A match day still to come: its date and (regular days) its games, or only the date for the playoffs. */
 export interface UpcomingDay { season: number; kind: "regular" | "playoff"; seasonDay: number; date: string; games: UpcomingGame[] }
 
@@ -171,6 +180,8 @@ export interface DayBuffer {
   games: GameRecord[];
   /** Playoff day: the bracket (its series hold the same game records as `games`). */
   bracket?: Bracket<GameRecord>;
+  /** The season's last regular day: the All-Star and Toilet Bowl drafts (their games are in `games`, phase "exhibition"). */
+  events?: EventDraft[];
 }
 
 /** What the league will play next. */
@@ -219,7 +230,7 @@ interface PlayRequest {
   season: number;
   /** Match day number. */
   day: number;
-  phase: "regular" | "playoff";
+  phase: "regular" | "playoff" | "exhibition";
   /** Date the day's clock is measured from. */
   date: string;
   startSec: number;
@@ -235,7 +246,7 @@ const byFinish = (a: GameRecord, b: GameRecord): number => a.endSec - b.endSec |
 
 /** The summary of a regular-season match day, worked out from its games. */
 export function matchdayOf(buf: DayBuffer): Matchday {
-  const games = [...buf.games].sort((a, b) => a.startSec - b.startSec || (a.key < b.key ? -1 : 1));
+  const games = buf.games.filter((g) => g.phase === "regular").sort((a, b) => a.startSec - b.startSec || (a.key < b.key ? -1 : 1));
   const spans = games.map((g) => ({ teamIds: [g.homeId, g.awayId] as [string, string], startSec: g.startSec, endSec: g.endSec }));
   return {
     day: buf.day, date: buf.date, slots: buf.slots, games,
@@ -310,14 +321,14 @@ export class League {
     return team.rotation[Math.floor(rng() * team.rotation.length)]!;
   }
 
-  private simulateOne(req: PlayRequest): GameRecord {
-    const home = this.byId.get(req.homeId)!;
-    const away = this.byId.get(req.awayId)!;
+  private simulateOne(req: PlayRequest, extra?: Map<string, Team>): GameRecord {
+    const home = extra?.get(req.homeId) ?? this.byId.get(req.homeId)!;
+    const away = extra?.get(req.awayId) ?? this.byId.get(req.awayId)!;
     const { date, hour } = clockAt(req.date, req.startSec);
     const homeStarterId = this.pickStarter(home, req.key);
     const awayStarterId = this.pickStarter(away, req.key);
 
-    const pick = (team: Team, opponent: Team, isHome: boolean) =>
+    const pick = (team: Team, opponent: Team, isHome: boolean) => req.phase === "exhibition" ? undefined :
       this.jerseyFor?.({ team, opponent, isHome, season: req.season, day: req.day, date, hour, phase: req.phase });
     const homeJersey = pick(home, away, true);
     const awayJersey = pick(away, home, false);
@@ -357,8 +368,14 @@ export class League {
 
   /** Puts a finished game into the league: stats book, game list and (regular season) the ledger. */
   private applyGame(rec: GameRecord): void {
+    if (rec.phase === "exhibition") {
+      // the All-Star game and the Toilet Bowl count for nothing; only their score is kept, for the schedule
+      const d = this.run?.events?.find((e) => e.label === rec.round);
+      if (d) d.score = { away: rec.awayScore, home: rec.homeScore };
+      return;
+    }
     this.games.push(rec);
-    addGame(this.book, rec, this.byId);
+    addGame(this.book, rec as GameRecord & { phase: "regular" | "playoff" }, this.byId);
     if (rec.phase === "regular") {
       // The stored result of this home-vs-away matchup is replaced.
       this.ledger.set(`${rec.homeId}>${rec.awayId}`, {
@@ -437,7 +454,9 @@ export class League {
     }
     if (cursor.season !== 1) {
       const plan = laterDayPlan(this.ids, makeRng(`${this.seed}|season${cursor.season}|day${cursor.seasonDay}`));
-      return [{ season: cursor.season, kind: "regular", seasonDay: cursor.seasonDay, date: cursor.date, games: fixtures(plan) }];
+      const games = fixtures(plan);
+      if (this.isLastRegularDay(cursor)) games.push(...this.eventFixtures(cursor.season));
+      return [{ season: cursor.season, kind: "regular", seasonDay: cursor.seasonDay, date: cursor.date, games }];
     }
     const plans = season1Plan(this.ids, makeRng(`${this.seed}|season1`));
     if (cursor.seasonDay > plans.length) return [{ season: 1, kind: "playoff", seasonDay: 0, date: season1PlayoffDate(this.open?.date ?? cursor.date), games: [] }];
@@ -462,7 +481,9 @@ export class League {
     const out: UpcomingDay[] = [];
     let date = start;
     plans.forEach((plan, i) => {
-      out.push({ season: 1, kind: "regular", seasonDay: i + 1, date, games: plan.slots.flatMap((slot, k) => slot.map((f) => ({ home: f.homeId, away: f.awayId, sec: slotStartSec(k) }))) });
+      const games: UpcomingGame[] = plan.slots.flatMap((slot, k) => slot.map((f) => ({ home: f.homeId, away: f.awayId, sec: slotStartSec(k) })));
+      if (i === plans.length - 1) games.push(...this.eventFixtures(1));
+      out.push({ season: 1, kind: "regular", seasonDay: i + 1, date, games });
       date = nextMatchDay(date);
     });
     // the playoffs come on the set date (or the match day after the last regular day)
@@ -495,7 +516,22 @@ export class League {
           }));
         }
       });
-      return { ...base, slots: plan.slots.length, games: games.sort(byFinish) };
+      // The season's last regular day: the All-Star game and the Toilet Bowl follow, drafted from the stats before today.
+      let events: EventDraft[] | undefined;
+      if (this.isLastRegularDay(up)) {
+        const pools = awardRace({ season: up.season, book: this.book, teams: this.teams, standings: this.standings() }).events;
+        events = pools ? draftEvents(pools, makeRng(`${this.seed}|season${up.season}|events`)) : [];
+        for (const ev of events) {
+          const extra = new Map<string, Team>();
+          for (const side of ev.sides) { const t = eventTeam(side, this.teams, makeRng(`${this.seed}|season${up.season}|events|order|${side.id}`)); if (t) extra.set(t.id, t); }
+          if (extra.size !== 2) continue;
+          games.push(this.simulateOne({
+            homeId: ev.homeId, awayId: ev.awayId, season: up.season, day, phase: "exhibition", date: up.date,
+            startSec: ev.startSec, key: `s${up.season}|d${day}|${ev.key}`, round: ev.label,
+          }, extra));
+        }
+      }
+      return { ...base, slots: plan.slots.length, games: games.sort(byFinish), ...(events ? { events } : {}) };
     }
 
     const seeds = this.run!.standings!.slice(0, CONFIG.playoffs.teams).map((r) => r.teamId);
@@ -649,6 +685,42 @@ export class League {
       const playoffs: PlayoffReport = { ...bracket, date: buf.date, endDate: clockAt(buf.date, bracket.endSec).date };
       return { season: buf.season, startDate: run!.startDate, matchdays, standings: run!.standings!, endRolls: run!.endRolls, playoffs };
     }
+  }
+
+  /** Whether `up` is its season's last regular match day (season 1: by its schedule; later seasons: set by the end roll). */
+  isLastRegularDay(up: NextDay): boolean {
+    if (up.kind !== "regular") return false;
+    if (up.season === 1) return up.seasonDay === season1DaySizes(this.teams.length).length;
+    return this.run?.lastDay === up.seasonDay;
+  }
+
+  /** The All-Star game and the Toilet Bowl as schedule entries: from the drafts once made, else placeholders marked `tbd`. */
+  private eventFixtures(season: number): UpcomingGame[] {
+    const drafts = this.run?.season === season ? this.run.events : undefined;
+    if (drafts) return drafts.map((d) => ({ home: d.homeId, away: d.awayId, sec: d.startSec, ev: d.label, ...(d.score ? { as: d.score.away, hs: d.score.home } : {}) }));
+    return EVENTS.map((e) => ({ home: e.teams[1].id, away: e.teams[0].id, sec: e.startSec, ev: e.label, tbd: 1 as const }));
+  }
+
+  /** Keeps the All-Star and Toilet Bowl drafts in the public state (they hold no results). */
+  setEvents(events: EventDraft[]): void {
+    if (this.run && !this.run.events) this.run.events = structuredClone(events);
+  }
+
+  /**
+   * The date of the season's last regular match day, when it is known: season 1's is fixed by its schedule; a later season's
+   * once the end roll has ended the season. Undefined between seasons and before a later season's roll.
+   */
+  lastRegularDate(): string | undefined {
+    const run = this.run;
+    if (!run) return undefined;
+    if (run.season === 1) return [...this.schedule()].reverse().find((d) => d.kind === "regular" && d.season === 1)?.date;
+    if (run.lastDay === undefined) return undefined;
+    if (run.phase === "regular" && run.daysDone < run.lastDay) {
+      let date = run.nextDate;
+      for (let d = run.daysDone + 1; d < run.lastDay; d++) date = nextMatchDay(date);
+      return date;
+    }
+    return undefined;
   }
 
   // ---- Saving and loading ----

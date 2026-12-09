@@ -21,8 +21,9 @@ import { applySettingsCsv, SETTING_NEXT_START } from "./commandcenter.js";
 import { packDayBuffer, unpackDayBuffer } from "./daybuffer.js";
 import { needsRename, renameDeep, renamePackedDay, renamePlayFiles, reorderHeadToHead } from "./rename.js";
 import { buildTables } from "./export.js";
-import { AWARD_RULES, awardRace, type Award } from "./awards.js";
+import { AWARD_RULES, awardRace, type Award, type EventPools } from "./awards.js";
 import type { Team } from "./types.js";
+import { EVENT_DRAFT_SEC, EVENT_TEAM_IDS, type EventDraft } from "./events.js";
 import { buildRosterPage } from "./rosterpage.js";
 import { computeElo, eloSite, gameKey, headToHead, idsOf, type PlaysInput } from "./elo.js";
 import { buildLiveDay, encodeLive, PLAYS_DIR, playsPath, type LiveGame } from "./live.js";
@@ -75,6 +76,8 @@ export interface JobReport {
 const STATE_FILE = "state.json";
 /** A run never plays more than this many match days (a safety stop). */
 const MAX_DAYS_PER_RUN = 40;
+/** A match day is normally first simulated by the 5 AM Eastern run (see sim.yml's gate). */
+const NORMAL_SIM_SEC = 5 * 3600;
 
 function describeNext(l: League): string {
   try {
@@ -106,7 +109,7 @@ function buildElo(league: League, directory: ReturnType<typeof buildDirectory>, 
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
       for (const f of readdirSync(join(root, date))) {
         const m = /^(\d+)-([^-]+)-([^-]+)\.json$/.exec(f);
-        if (!m) continue;
+        if (!m || EVENT_TEAM_IDS.has(m[2]!) || EVENT_TEAM_IDS.has(m[3]!)) continue; // the All-Star game and the Toilet Bowl are not rated
         const game = JSON.parse(readFileSync(join(root, date, f), "utf8")) as LiveGame;
         plays.push({ date, startSec: Number(m[1]), away: m[2]!, home: m[3]!, game, ids: idsOf(game, directory.players) });
       }
@@ -116,9 +119,10 @@ function buildElo(league: League, directory: ReturnType<typeof buildDirectory>, 
 }
 
 function eloSiteOf(res: ReturnType<typeof buildElo>, liveBuf?: DayBuffer) {
-  const live = (liveBuf?.games ?? []).map((g) => ({ k: g.key, away: g.awayId, home: g.homeId, key: gameKey(liveBuf!.date, g.startSec, g.awayId, g.homeId) }));
+  const rated = (liveBuf?.games ?? []).filter((g) => g.phase !== "exhibition");
+  const live = rated.map((g) => ({ k: g.key, away: g.awayId, home: g.homeId, key: gameKey(liveBuf!.date, g.startSec, g.awayId, g.homeId) }));
   const site = eloSite(res, live);
-  const h2h = headToHead((liveBuf?.games ?? []).map((g) => ({ k: g.key, away: g.awayId, home: g.homeId, date: liveBuf!.date, startSec: g.startSec })), res.book, res.plays);
+  const h2h = headToHead(rated.map((g) => ({ k: g.key, away: g.awayId, home: g.homeId, date: liveBuf!.date, startSec: g.startSec })), res.book, res.plays);
   return { ...site, h2h };
 }
 
@@ -237,6 +241,10 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
           break;
         }
         if (next.date > today) break; // not yet
+        // Before 5 AM a match day is only simulated if it is the season's last regular day, whose All-Star and Toilet Bowl
+        // drafts are made at 1 AM (the other days keep their usual early-morning simulation, so roster edits up to then count).
+        if (next.date === today && simNow(nowMs).sec < NORMAL_SIM_SEC && !league.isLastRegularDay(next)) break;
+        if (next.date === today && simNow(nowMs).sec < EVENT_DRAFT_SEC) break;
         if (!league.run && next.date < today) {
           warnings.push(`Season ${next.season} was due to start on ${next.date}, which has passed without a match day being played. Set a new next_season_start on the Settings tab.`);
           break;
@@ -252,6 +260,7 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
           log(`Simulated ${buf.kind === "playoff" ? "the playoffs" : `season ${buf.season} day ${buf.seasonDay}`} of ${buf.date} (${buf.games.length} games).`);
         }
       }
+      if (buf.events) league.setEvents(buf.events); // the All-Star and Toilet Bowl drafts are public once made
       lastDay = `${buf.date}, season ${buf.season} ${buf.kind === "playoff" ? "playoffs" : `day ${buf.seasonDay}`}`;
       const onGame = recorder(teams, buf, announcements);
       if (buf.kind === "regular") {
@@ -371,12 +380,14 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
  * What the awards page shows above the past seasons: while a season is on (playoffs included), every award's top 10 so far; once
  * its Final is over, that season's winners and the next five, until the next season starts.
  */
-export function raceSite(league: League, teams: Team[], now: Date): { v: 1; at: string; season: number; final: boolean; rules: typeof AWARD_RULES; awards: Award[] } | { v: 1; at: string; season: 0; final: false; rules: typeof AWARD_RULES; awards: [] } {
+export function raceSite(league: League, teams: Team[], now: Date): { v: 1; at: string; season: number; final: boolean; rules: typeof AWARD_RULES; awards: Award[]; events?: EventPools & { date?: string }; drafts?: EventDraft[] } | { v: 1; at: string; season: 0; final: false; rules: typeof AWARD_RULES; awards: [] } {
   const at = now.toISOString();
   const run = league.run;
   if (run) {
     const race = awardRace({ season: run.season, book: league.book, teams, standings: league.standings() });
-    return { v: 1, at, season: run.season, final: false, rules: AWARD_RULES, awards: race.awards };
+    const date = league.lastRegularDate();
+    return { v: 1, at, season: run.season, final: false, rules: AWARD_RULES, awards: race.awards,
+      ...(run.events ? { drafts: run.events } : race.events ? { events: { ...race.events, ...(date ? { date } : {}) } } : {}) };
   }
   const last = [...league.book.seasons].reverse().find((s) => s.awards);
   if (last?.awards) return { v: 1, at, season: last.season, final: true, rules: AWARD_RULES, awards: last.awards.awards };

@@ -24,3 +24,15 @@ table.aw td.n, table.aw th.n { text-align: right; font-variant-numeric: tabular-
 table.race td.key { font-weight: 700; }
 table.race tr.winner td { font-weight: 700; background: var(--follow); }
 #race h3:first-of-type { margin-top: 10px; }
+/* Tentative All-Star and Toilet Bowl lists: side by side on wide screens, stacked on phones */
+.evgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 16px; }
+@media (max-width: 520px) { .evgrid { grid-template-columns: 1fr; } }
+.evlist h3 { margin-top: 6px; }
+.evlist .note { margin: 0 0 8px; }
+table.ev { min-width: 0; }
+table.ev .line { color: var(--muted); font-size: .8rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+table.ev td { vertical-align: top; }
+table.ev tr.newpos td { border-top: 2px solid var(--line); }
+.evhead { font-weight: 700; padding: 8px 12px; border-radius: 10px 10px 0 0; margin-bottom: -1px; }
+table.ev th, table.ev td { padding: 7px 8px; white-space: normal; }
+table.ev td.n, table.ev th.n, table.ev td:first-child { white-space: nowrap; }

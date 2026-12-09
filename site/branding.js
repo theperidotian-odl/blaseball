@@ -27,7 +27,7 @@
     var top = document.querySelector("header.top");
     if (!top || !window.Prefs || document.getElementById("prefs")) return;
     // One row per team: byId also holds each renamed team's old codes, which point at the same team.
-    var teams = Object.keys(byId).filter(function (k) { return byId[k].id === k; }).map(function (k) { return byId[k]; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+    var teams = Object.keys(byId).filter(function (k) { return byId[k].id === k && !byId[k].event; }).map(function (k) { return byId[k]; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
     var bar = document.createElement("div");
     bar.id = "prefs";
     bar.className = "prefs";
@@ -94,7 +94,7 @@
   function fetchTeams() {
     return fetch("branding.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : { teams: [] }; }).catch(function () { return { teams: [] }; }).then(function (b) {
       (b.teams || []).forEach(function (t) {
-        var team = { id: t.id, code: t.code || t.id, name: t.name, emoji: t.emoji || "", primary: HEX.test(t.primary || "") ? t.primary : "", secondary: HEX.test(t.secondary || "") ? t.secondary : "" };
+        var team = { id: t.id, code: t.code || t.id, name: t.name, event: t.event || "", emoji: t.emoji || "", primary: HEX.test(t.primary || "") ? t.primary : "", secondary: HEX.test(t.secondary || "") ? t.secondary : "" };
         byId[t.id] = team; byName[t.name] = team;
         // A renamed team is still found by its old code and name (old links, and a team followed before the rename).
         (t.formerly || []).forEach(function (old) { byId[old] = byId[old] || team; byName[old] = byName[old] || team; if (window.Prefs && window.Prefs.followed() === old) window.Prefs.setFollowed(t.id); });

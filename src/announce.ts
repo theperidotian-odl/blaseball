@@ -8,6 +8,7 @@
 //
 // The wording is not decided here: messages are built from data/discord-template.json (see renderGame).
 
+import { EVENTS } from "./events.js";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { CONFIG } from "./config.js";
@@ -29,7 +30,8 @@ export interface Announcement {
   /** When the game ended (UTC milliseconds): its reveal time. */
   endMs: number;
   season: number;
-  phase: "regular" | "playoff";
+  /** "exhibition": the All-Star game or the Toilet Bowl (round holds its name). */
+  phase: "regular" | "playoff" | "exhibition";
   date: string;
   startSec: number;
   round?: string;
@@ -140,6 +142,7 @@ function seriesAfter(g: GameRecord, buf: DayBuffer): NonNullable<Announcement["s
 export function recorder(teams: Team[], buf: DayBuffer, into: Announcement[]): (g: GameRecord, before: StandingRow[], after: StandingRow[]) => void {
   const name = new Map<string, string>(), num = new Map<string, number>(), teamName = new Map<string, string>();
   for (const t of teams) { teamName.set(t.id, t.name); for (const p of t.players) { name.set(p.id, p.name); if (p.number !== undefined) num.set(p.id, p.number); } }
+  for (const ev of EVENTS) for (const t of ev.teams) teamName.set(t.id, t.name);
   const starter = (id: string, d: "W" | "L" | ""): Announcement["awayStarter"] => ({ name: name.get(id) ?? id, ...(num.has(id) ? { number: num.get(id)! } : {}), decision: d });
   return (g, before, after) => {
     const side = new Map<string, "away" | "home">();
@@ -166,7 +169,7 @@ export function recorder(teams: Team[], buf: DayBuffer, into: Announcement[]): (
         return { recordBefore: b ? `${b.w}-${b.l}` : "0-0", recordAfter: f ? `${f.w}-${f.l}` : "0-0", rankBefore: b?.seed ?? 0, rankAfter: f?.seed ?? 0 };
       };
       a.standings = { away: move(g.awayId), home: move(g.homeId) };
-    } else {
+    } else if (g.phase === "playoff") {
       a.series = seriesAfter(g, buf);
     }
     into.push(a);
@@ -249,7 +252,7 @@ export interface EloGame { key: string; away: string; home: string; awayPre: num
 export function dayAnnouncement(buf: DayBuffer, teams: Team[], start: DayStartRow[] | undefined, end: StandingRow[], elo: EloGame[], cutoffMs: number, cut = CONFIG.playoffs.teams): DayAnnouncement {
   const name = new Map(teams.map((t) => [t.id, t.name]));
   const day = new Map<string, { w: number; l: number }>();
-  const ended = buf.games.filter((g) => instantOf(g.date, g.endSec) <= cutoffMs); // a game still going at the cutoff is left out
+  const ended = buf.games.filter((g) => g.phase === "regular" && instantOf(g.date, g.endSec) <= cutoffMs); // a game still going at the cutoff is left out
   const keys = new Set(ended.map((g) => `${buf.date}/${g.startSec}-${g.awayId}-${g.homeId}`));
   for (const g of ended) {
     if (g.homeScore === g.awayScore) continue;
@@ -328,6 +331,8 @@ export interface Template {
   hitterLine: string;
   regular: GameTemplate;
   playoff: GameTemplate;
+  /** The All-Star game and the Toilet Bowl. Optional: without it DEFAULT_EXHIBITION_TEMPLATE is used. */
+  exhibition?: GameTemplate;
   /** One pitcher, for the {awayPitching} and {homePitching} fields (optional; the default is below). */
   pitcherLine?: string;
   /** A team's best fielder, for {awayFielder} and {homeFielder} (optional; the default is below). */
@@ -348,6 +353,12 @@ export interface AwardsTemplate {
   positionLine: string;
   color?: number;
 }
+
+export const DEFAULT_EXHIBITION_TEMPLATE: GameTemplate = {
+  title: "{round}: {away} @ {home}",
+  lines: ["{emojiLineScore}", "{awayEmoji} **{away}** {awayEmoji}", "{awayPitching}", "{awayHitters}", "{awayFielder}",
+    "{homeEmoji} **{home}** {homeEmoji}", "{homePitching}", "{homeHitters}", "{homeFielder}"],
+};
 
 export const DEFAULT_AWARDS_TEMPLATE: AwardsTemplate = {
   title: "Season {season} Awards Ceremony",
@@ -496,7 +507,7 @@ const clip = (s: string, n: number): string => (s.length <= n ? s : `${s.slice(0
 
 /** One embed for a game, made from the template. A line whose fields have no value for this game is left out. */
 export function renderGame(a: Announcement, t: Template): Embed {
-  const g = a.phase === "playoff" ? t.playoff : t.regular;
+  const g = a.phase === "playoff" ? t.playoff : a.phase === "exhibition" ? (t.exhibition ?? DEFAULT_EXHIBITION_TEMPLATE) : t.regular;
   const f = fieldsOf(a, t);
   const fill = (text: string): { text: string; empty: boolean } => {
     let empty = false;

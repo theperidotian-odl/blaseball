@@ -100,6 +100,45 @@
     });
     return h + "</tbody></table></div>";
   }
+  // The tentative All-Star and Toilet Bowl players (not yet split into teams): two lists side by side, one row per player.
+  function eventTable(title, sub, list) {
+    var h = '<div class="evlist"><h3>' + title + '</h3><p class="note">' + sub + "</p>";
+    if (!list || !list.length) return h + '<p class="muted">Nobody qualifies yet.</p></div>';
+    h += '<div class="tablewrap"><table class="aw race ev"><thead><tr><th>Pos</th><th>Player</th><th>Team</th><th class="n key">Value</th></tr></thead><tbody>';
+    list.forEach(function (p, i) {
+      h += "<tr" + (i % 2 === 0 && i ? ' class="newpos"' : "") + "><td>" + esc(p.pos) + "</td><td>" + jn(p.number) + esc(p.name) + '<div class="line">' + esc(p.line) + "</div></td><td>" + team(p.team) + '</td><td class="n key">' + esc((p.values || [])[0] || "") + "</td></tr>";
+    });
+    return h + "</tbody></table></div></div>";
+  }
+  // After the 1 AM draft: each event's two teams, in pick order (snake: 1, 4, 5, 8 ... for the team that picked first).
+  function draftView(drafts) {
+    var h = '<h2 id="events">All-Star Game and Toilet Bowl</h2><p class="note">Drafted at 1 AM ET from the regular-season stats before the last day: a coin flip picked who chose first, then a snake draft. The team that picked second is at home. These games don\'t count toward any stats, standings or Elo.</p>';
+    drafts.slice().sort(function (a, b) { return b.startSec - a.startSec; }).forEach(function (d) {
+      var icon = d.key === "toiletBowl" ? "🚽 " : "🌟 ", hr = Math.floor(d.startSec / 3600), when = (hr > 12 ? hr - 12 : hr) + " PM ET";
+      var score = d.score ? " · Final: " + esc(d.sides[0].name) + " " + d.score.away + ", " + esc(d.sides[1].name) + " " + d.score.home : " · " + when;
+      h += "<h3>" + icon + esc(d.label) + score + "</h3>";
+      h += '<div class="evgrid">' + d.sides.map(function (side, t) {
+        var T = B && B.byId ? B.byId(side.id) : null;
+        var head = (T && T.emoji ? esc(T.emoji) + " " : "") + esc(side.name) + (t === 0 ? " · picked first, bats first" : " · home");
+        var rows = side.picks.map(function (p, k) {
+          var overall = k * 2 + (k % 2 === 0 ? t : 1 - t) + 1;
+          return '<tr><td class="n">' + overall + "</td><td>" + esc(p.pos) + "</td><td>" + jn(p.number) + esc(p.name) + '<div class="line">' + esc(p.line) + "</div></td><td>" + team(p.team) + '</td><td class="n key">' + (p.value >= 0 ? "+" : "") + Number(p.value).toFixed(1) + "</td></tr>";
+        }).join("");
+        return '<div class="evlist"><div class="evhead" style="' + (B && B.cardStyle ? B.cardStyle(side.id) : "") + '">' + head + '</div><div class="tablewrap"><table class="aw race ev"><thead><tr><th class="n">Pick</th><th>Pos</th><th>Player</th><th>Team</th><th class="n key">Value</th></tr></thead><tbody>' + rows + "</tbody></table></div></div>";
+      }).join("") + "</div>";
+    });
+    return h;
+  }
+  function eventLists(ev, final) {
+    if (!ev || final) return "";
+    var when = ev.date ? new Date(ev.date + "T12:00:00Z").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }) : "the last day of the regular season";
+    var h = '<h2 id="events">Tentative All-Stars and Toilet Bowl players</h2><p class="note">If the season ended now, these players would make the two exhibition games on ' + esc(when) +
+      ": the two best (or worst) qualified players at each position, hitters by MVP value and pitchers by Bly Bloung value. The lists lock at 1 AM ET that day (that day's games don't count), then a coin-flip snake draft splits each list into two teams. The games don't count toward any stats, standings or Elo.</p>";
+    h += '<div class="evgrid">' +
+      eventTable("🌟 All-Stars", "👑 Aurum vs 🪙 Gold · 5 PM ET", ev.allStar) +
+      eventTable("🚽 Toilet Bowl", "💦 Number 1 vs 💩 Number 2 · 4 PM ET", ev.toiletBowl) + "</div>";
+    return h;
+  }
   function posTabs(kind, picked, list) {
     return '<div class="seasons postabs" data-kind="' + kind + '">' + list.map(function (a) {
       return '<button type="button" data-pos="' + esc(a.pos) + '"' + (a.pos === picked ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + ">" + esc(a.pos) + "</button>";
@@ -125,6 +164,7 @@
       h += "<h3>Gold Glove</h3>" + posTabs("gg", g1.pos, gg) + raceTable(g1, final) + '<p class="note">' + esc(race.rules.gg) + "</p>";
     }
     h += '<p class="note">' + esc(race.rules.qualify) + "</p>";
+    h += race.drafts && race.drafts.length ? draftView(race.drafts) : eventLists(race.events, final);
     raceEl.innerHTML = h;
   }
   raceEl.addEventListener("click", function (e) {
