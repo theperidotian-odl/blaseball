@@ -73,8 +73,15 @@ html.cb .feed li.run { border-left-color: var(--ink); background: var(--panel); 
 @media (max-width: 799px) { .replaypage .game .feed { max-height: 60vh; overflow: auto; } }
 @media (min-width: 800px) { .replaypage .game .plays { position: static; } .replaypage .game .feed { position: static; max-height: 70vh; overflow: auto; } }
 
-/* The batting team's colour tints a game in progress, slightly; 🏏 and ⚾ beside the names say who bats and who pitches. */
-.game.tinted { background: color-mix(in srgb, var(--tint) 14%, var(--stripe)); border-color: color-mix(in srgb, var(--tint) 35%, var(--line)); }
+/* 🏏 and ⚾ beside the names say who bats and who pitches. */
+/* The home team's colour tints the whole card for the whole game: the rim, and the scoreboard and play-by-play panels inside it
+   (the panels used to stay plain white/dark, which hid the tint everywhere but a thin rim). */
+.game.tinted { --tpanel: color-mix(in srgb, var(--tint) 12%, var(--panel)); --tstripe: color-mix(in srgb, var(--tint) 20%, var(--panel));
+  background: color-mix(in srgb, var(--tint) 30%, var(--stripe)); border-color: color-mix(in srgb, var(--tint) 55%, var(--line)); }
+.game.tinted .board, .game.tinted .feed { background: var(--tpanel); border-color: color-mix(in srgb, var(--tint) 30%, var(--line)); }
+.game.tinted .board tbody tr:nth-child(even) td { background: var(--tstripe); }
+.game.tinted .feed li.run { background: var(--rc, var(--tpanel)); }
+html.cb .game.tinted .feed li.run { background: var(--tpanel); }
 .teamrow .role { margin-left: .4em; }
 
 /* Lifetime Elo beside the teams and players, and the upset alert (7th inning on, a team rated 150+ below its opponent leads) */
@@ -106,7 +113,7 @@ html.focusmode { font-size: clamp(14px, min(1.3vw, 2.3vh), 30px); overflow: hidd
 #view.focusing::before { content: ""; position: fixed; inset: 0; z-index: 49; background: rgba(0, 0, 0, .6); }
 #view.focusing .game { position: fixed; inset: 2vh 2vw; z-index: 50; margin: 0; overflow: auto; padding: 1.2rem; font-size: 1.05rem;
   box-shadow: 0 20px 60px rgba(0, 0, 0, .5); background-color: var(--stripe); }
-#view.focusing .game.tinted { background: color-mix(in srgb, var(--tint) 14%, var(--stripe)); }
+#view.focusing .game.tinted { background: color-mix(in srgb, var(--tint) 30%, var(--stripe)); }
 #view.focusing .focusbtn { position: fixed; top: calc(2vh + 10px); right: calc(2vw + 10px); width: 2.4rem; height: 2.4rem; font-size: 1.2rem; z-index: 51; }
 #view.focusing .diamond { width: clamp(100px, min(17vw, 26vh), 360px); height: auto; }
 #view.focusing .board { padding: 1.2rem; }
