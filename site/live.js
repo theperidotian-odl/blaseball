@@ -214,6 +214,27 @@
       '<div class="h2hrow"><span class="h2hk">' + esc(ca) + " vs " + esc(ch) + " all-time</span><b>" + teams + "</b></div></div>";
   }
 
+  // Each team's pitcher in a finished game, with H, R, ER, BB, K and pitches (every run is earned in this league).
+  var HITS = { "1B": 1, "2B": 1, "3B": 1, HR: 1 };
+  function finalPitching(g, st) {
+    var side = [null, null];
+    st.done.forEach(function (e) {
+      if (!PAS[e.r] && !e.pc) return;
+      var k = e.b === 0 ? 1 : 0, P = side[k] || (side[k] = { p: e.p, h: 0, r: 0, bb: 0, k: 0, pc: 0 });
+      if (HITS[e.r]) P.h++;
+      if (e.r === "BB") P.bb++;
+      if (e.r === "K") P.k++;
+      P.r += e.sc || 0; P.pc += e.pc ? e.pc.length : 0;
+    });
+    function emo(id) { var t = B.byId(id); return t && t.emoji ? esc(t.emoji) + " " : ""; }
+    var rows = [[g.away.id, side[0]], [g.home.id, side[1]]].map(function (x) {
+      var P = x[1];
+      if (!P) return "";
+      return '<div class="h2hrow"><span class="h2hk">' + emo(x[0]) + esc(pn(g, P.p)) + "</span><b>" + P.h + " H · " + P.r + " R · " + P.r + " ER · " + P.bb + " BB · " + P.k + " K · " + P.pc + " pitches</b></div>";
+    }).join("");
+    return '<div class="h2h pitfinal"><span class="lbl">⚾ Pitching</span>' + rows + "</div>";
+  }
+
   function watch(g, now) {
     var st = stateAt(g, now), sx = statusOf(g, st, now), cur = st.current, pre = preElo(g), up = upset(g, st);
     // Each team's record (the standings as published; a game in progress is not in them yet).
@@ -246,6 +267,8 @@
         '<div class="counts"><span>Balls</span>' + lamps(3, c.b) + "<span>Strikes</span>" + lamps(2, c.s) + "<span>Outs</span>" + lamps(2, cur.o, "out") + "</div>" +
         '<div class="matchup"><span class="lbl">🏏 Batting</span><b>' + emo(batId) + esc(pn(g, cur.h)) + playerElo(g, cur.h) + '</b><span class="lbl">⚾ Pitching</span><b>' + emo(cur.b === 0 ? g.home.id : g.away.id) + esc(pn(g, cur.p)) + playerElo(g, cur.p) + "</b></div>" + headToHead(g, st, cur) + "</div>";
     }
+    // A finished game keeps its pitchers (one per team) and their lines, where the head to head sat during the game.
+    if (st.final && st.started) h += '<div class="sit finalsit">' + finalPitching(g, st) + "</div>";
     // Box score by inning, for the innings begun.
     var innings = Math.max(0, Math.max.apply(null, [0].concat(st.done.map(function (e) { return e.i; }), cur ? [cur.i] : [])));
     if (innings > 0) {
