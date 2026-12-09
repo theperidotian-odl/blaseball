@@ -134,11 +134,15 @@
     drawRace();
   });
   function loadRace() { return get("award-race.json").then(function (r) { race = r; drawRace(); }).catch(function () { /* keep what is shown */ }); }
-  loadRace();
+  // Team emoji come from branding.json: wait for it before the first draw, so names never show without their emoji.
+  var brandReady = B && B.ready ? B.ready.catch(function () {}) : Promise.resolve();
+  brandReady.then(loadRace);
   setInterval(function () { if (!document.hidden) loadRace(); }, 60000);
 
   // ---- Past seasons (data/awards.json) ----
   function renderHist(bySeason) { var keep = view; view = histEl; render(bySeason); view = keep; }
-  get("awards.json").then(function (t) { renderHist(load(t)); window.addEventListener("hashchange", function () { renderHist(load(t)); }); })
+  var hist = null;
+  window.addEventListener("prefs", function () { if (race) drawRace(); if (hist) renderHist(load(hist)); });
+  brandReady.then(function () { return get("awards.json"); }).then(function (t) { hist = t; renderHist(load(t)); window.addEventListener("hashchange", function () { renderHist(load(t)); }); })
     .catch(function () { histEl.innerHTML = '<p class="muted">The awards could not be loaded.</p>'; });
 })();
