@@ -40,12 +40,12 @@ let n = 0;
 const newFile = (): string => join(dir, `a${n++}.json`);
 const noSleep = async (): Promise<void> => {};
 
-await test("a season's awards are stored when the Final ends: MVP and Cy Young (no Rookie of the Year in season 1), eight Silver Sluggers, nine Gold Gloves", () => {
+await test("a season's awards are stored when the Final ends: MVP and Cy Young (no Rookie of the Year in season 1), nine Silver Sluggers (pitchers too), nine Gold Gloves", () => {
   assert.equal(awards.season, 1);
   const keys = awards.awards.map((a) => a.key);
   assert.deepStrictEqual(keys.slice(0, 2), ["mvp", "cy"]);
   assert.ok(!keys.includes("roy"), "no Rookie of the Year in season 1");
-  assert.equal(keys.filter((k) => k.startsWith("ss-")).length, 8);
+  assert.equal(keys.filter((k) => k.startsWith("ss-")).length, 9);
   assert.equal(keys.filter((k) => k.startsWith("gg-")).length, 9);
   for (const a of awards.awards) assert.ok(a.winner, `${a.key} has a winner`);
   assert.equal(awards.awards.find((a) => a.key === "cy")!.winner!.pos, "P");

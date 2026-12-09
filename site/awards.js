@@ -78,7 +78,7 @@
     h += "<h2>Season " + pick + " awards</h2>" + majorCards(rows);
     h += "<h3>Silver Sluggers</h3>" + byPosition(rows, "Silver Slugger", true);
     h += "<h3>Gold Gloves</h3>" + byPosition(rows, "Gold Glove", false);
-    h += '<p class="note">Awards use the regular season only. Hitters need 3.1 plate appearances per team game and pitchers one inning per team game. The MVP counts runs above an average hitter (hitting only, no playoff bonus); Rookie of the Year counts runs above an average player; the Bly Bloung adds 0.3 per win over losses; Silver Sluggers go to the best OPS at each position; Gold Gloves go to the best share of balls in play turned into outs (counted from Dec 9). There is no Rookie of the Year in season 1; after that only players with no earlier games are rookies.</p>';
+    h += '<p class="note">Awards use the regular season only. Hitters need 3.1 plate appearances per team game and pitchers one inning per team game. The MVP counts runs above an average hitter (hitting only, no playoff bonus); Rookie of the Year counts runs above an average player; the Bly Bloung adds 0.3 per win over losses; Silver Sluggers go to the best OPS at each position, pitchers included (they need one plate appearance per five team games); Gold Gloves go to the best share of balls in play turned into outs (counted from Dec 9). There is no Rookie of the Year in season 1; after that only players with no earlier games are rookies.</p>';
     h += decorated(bySeason);
     view.innerHTML = h;
   }

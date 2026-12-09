@@ -55,7 +55,7 @@ export const AWARD_RULES = {
   mvp: "Hitting only: runs above an average hitter (runs created over the league rate). No bonus for a playoff team.",
   cy: "A pitcher's runs saved against the league rate, plus 0.3 for each win over his losses.",
   roy: "Runs above an average player (a hitter's runs created over the league rate, or a pitcher's runs saved against it), among rookies: players with no games in an earlier season. There is no Rookie of the Year in season 1.",
-  ss: "The best hitter at each fielding position: highest OPS, then home runs, then RBI.",
+  ss: "The best hitter at each fielding position, pitchers included: highest OPS, then home runs, then RBI. Pitchers need one plate appearance per five team games.",
   gg: "Out rate: the share of balls hit to a fielder (chances) that he turned into outs (plays made), then the most plays made. Counted from 2026-12-09; a fielder needs half his team's games and one chance per team game (a pitcher: the pitching qualifier and one chance per five team games).",
 } as const;
 
@@ -67,6 +67,8 @@ const WIN_LOSS_WEIGHT = 0.3;
 const RACE_SIZE = 10;
 const FINALISTS = 5;
 const PA_PER_GAME = 3.1;
+/** A pitcher's Silver Slugger bar: one plate appearance per this many team games (Peridot, 2026-12-09). */
+const PITCHER_PA_EVERY = 5;
 
 export interface AwardsInput {
   season: number;
@@ -133,7 +135,7 @@ export function awardRace(input: AwardsInput): SeasonAwards {
       const pos = team.rotation.includes(p.id) ? "P" : team.positions?.[p.id];
       if (!pos) continue;
       const f = fld(p.id);
-      cands.push({ player: p, team, pos, ...(pos === "P" ? { pit: pit(p.id) } : { bat: bat(p.id) }), ...(f ? { fld: f } : {}), games: g, fldGames: fg });
+      cands.push({ player: p, team, pos, ...(pos === "P" ? { pit: pit(p.id), bat: bat(p.id) } : { bat: bat(p.id) }), ...(f ? { fld: f } : {}), games: g, fldGames: fg });
     }
   }
   const hitter = (c: Cand): boolean => c.pos !== "P" && (c.bat?.pa ?? 0) >= PA_PER_GAME * c.games && c.games > 0;
@@ -180,8 +182,10 @@ export function awardRace(input: AwardsInput): SeasonAwards {
         return person(c, line, [one(anyValue(c)), line]);
       }) });
   }
-  for (const pos of FIELD_POSITIONS) {
-    const r = rank(q.filter((c) => c.pos === pos && hitter(c)), (c) => batRates(c.bat!).ops ?? 0, (c) => c.bat!.hr, (c) => c.bat!.rbi);
+  // Pitchers bat in this sim, so they get a Silver Slugger too; they bat far less often, so their bar is a plate appearance per five team games.
+  const pitcherBat = (c: Cand): boolean => c.pos === "P" && c.games > 0 && (c.bat?.pa ?? 0) * PITCHER_PA_EVERY >= c.games;
+  for (const pos of POSITIONS) {
+    const r = rank(cands.filter((c) => c.pos === pos && (pos === "P" ? pitcherBat(c) : hitter(c))), (c) => batRates(c.bat!).ops ?? 0, (c) => c.bat!.hr, (c) => c.bat!.rbi);
     awards.push({ key: `ss-${pos}`, label: "Silver Slugger", pos, columns: ssCols, race: race(r, (c) => person(c, battingLine(c.bat!), ssVals(c))) });
   }
   for (const pos of POSITIONS) {
