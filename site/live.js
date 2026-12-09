@@ -297,7 +297,9 @@
     var batId = cur ? (cur.b === 0 ? g.away.id : g.home.id) : "", batT = batId && B.byId(batId);
     // The card is tinted with the home team's colour (its ballpark), for the whole game.
     var homeT = B.byId(g.home.id);
-    var tint = homeT && homeT.primary ? ' style="--tint:' + esc(homeT.primary) + '"' : "";
+    // ...and the home team's emoji, tiled faintly and uncoloured (grey) behind the scoreboard and plays (a staggered pattern, as an SVG background).
+    var tile = homeT && homeT.emoji ? "url(&quot;data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><filter id="g"><feColorMatrix type="saturate" values="0"/></filter><g filter="url(#g)" opacity="0.10" font-size="26" text-anchor="middle" dominant-baseline="central"><text x="24" y="24">' + homeT.emoji + '</text><text x="72" y="72">' + homeT.emoji + "</text></g></svg>").replace(/'/g, "%27") + "&quot;)" : "";
+    var tint = homeT && homeT.primary ? ' style="--tint:' + esc(homeT.primary) + (tile ? ";--tile:" + tile : "") + '"' : "";
     // The team's emoji sits in a small box of its secondary colour, so it stands out on the primary-coloured bar.
     function named(id, n) {
       var t = B.byId(id), html = B.label(n);
