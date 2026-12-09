@@ -189,3 +189,12 @@ html.cb .diamond .base.plate.flash { --flash: var(--ink); }
 .game.tinted .counts, .game.tinted .matchup, .game.tinted .h2h { padding: 8px 12px; border-radius: 10px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--tint) 18%, var(--line)); }
 .game.tinted .matchup .lbl:first-child { margin-top: 0; }
 .game.tinted .linescore table { border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px color-mix(in srgb, var(--tint) 18%, var(--line)); }
+/* The panes never overflow the scoreboard: they wrap to a new row when there is no room (head to head drops below), sit at equal height,
+   and the line score keeps a pixel of room so its edge isn't clipped by its scroll box. */
+.game.tinted .sit { flex-wrap: wrap; align-items: stretch; gap: 10px; }
+.game.tinted .sit .diamond { align-self: center; }
+.game.tinted .counts { align-content: center; }
+.game.tinted .matchup { flex: 1 0 auto; }
+.game.tinted .matchup b { white-space: nowrap; }
+.game.tinted .h2h { flex: 1 1 200px; min-width: 0; }
+.game.tinted .linescore { padding: 1px; }
