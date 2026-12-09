@@ -10,7 +10,7 @@
   function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
   function clock(sec) { var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60); return ((h + 11) % 12 + 1) + ":" + (m < 10 ? "0" : "") + m + (h < 12 ? " AM" : " PM") + " ET"; }
   function withNo(n, name) { return (n !== null && n !== undefined && n !== "" ? "#" + esc(n) + " " : "") + esc(name); }
-  function notFound() { view.innerHTML = '<p class="muted">That game is not in the game log (yet). <a href="index.html#game-log">Open the game log</a>.</p>'; }
+  function notFound() { view.innerHTML = '<p class="muted">That game is not in the game log (yet). <a href="stats.html#game-log">Open the game log</a>.</p>'; }
 
   var q = new URLSearchParams(location.hash.replace(/^#/, ""));
   var d = q.get("d"), s = Number(q.get("s")), a = q.get("a"), h = q.get("h");
@@ -51,6 +51,6 @@
         "<table><thead><tr><th>Starting pitchers</th><th></th></tr></thead><tbody>" +
         "<tr><td>" + B.label(A.name) + "</td><td>" + withNo(row[c["Away starter #"]], row[c["Away starter"]]) + "</td></tr>" +
         "<tr><td>" + B.label(H.name) + "</td><td>" + withNo(row[c["Home starter #"]], row[c["Home starter"]]) + "</td></tr></tbody></table>" +
-        '<p><a href="index.html#game-log">See the whole game log</a></p>';
+        '<p><a href="stats.html#game-log">See the whole game log</a></p>';
   }
 })();

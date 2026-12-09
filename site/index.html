@@ -3,24 +3,87 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>League Stats</title>
-<meta name="description" content="League stats: standings, batting, pitching, splits, head to head, game log.">
+<title>ODL's Blaseball</title>
+<meta name="description" content="How to follow a Blaseball game live, and how the season works.">
 <link rel="stylesheet" href="style.css">
 <script src="theme.js"></script>
+<link rel="stylesheet" href="home.css">
 </head>
-<body>
+<body class="homepage">
 <header class="top">
   <h1>ODL's Blaseball</h1>
-  <nav class="pagebar" aria-label="Pages"><ul><li><a href="index.html" aria-current="page">League stats</a></li><li><a href="live.html">Live games</a></li><li><a href="standings.html">Standings</a></li><li><a href="schedule.html">Schedule</a></li><li><a href="rosters.html">Team Rosters</a></li><li><a href="awards.html">Awards</a></li></ul></nav>
-  <p id="updated" class="muted" aria-live="polite"></p>
+  <nav class="pagebar" aria-label="Pages"><ul><li><a href="index.html" aria-current="page">Home</a></li><li><a href="stats.html">League stats</a></li><li><a href="live.html">Live games</a></li><li><a href="standings.html">Standings</a></li><li><a href="schedule.html">Schedule</a></li><li><a href="rosters.html">Team Rosters</a></li><li><a href="awards.html">Awards</a></li></ul></nav>
 </header>
-<nav id="tabs" aria-label="Tables"></nav>
-<main id="view" tabindex="-1">
-  <noscript><p>This page needs JavaScript to show the tables.</p></noscript>
-  <p class="muted">Loading…</p>
+<main id="view" class="home" tabindex="-1">
+
+<section class="hero">
+  <p class="kicker">Welcome to the ballpark</p>
+  <p class="lede">Twenty teams. Real baseball, played out in real time by a simulator that has opinions about the moon. Here's how to follow along.</p>
+  <p class="cta"><a class="btn" href="live.html">📺 Watch live games</a> <a class="btn ghost" href="schedule.html">🗓️ See the schedule</a></p>
+</section>
+
+<section aria-labelledby="h-watch">
+  <h2 id="h-watch">📺 How to watch a game live</h2>
+  <ol class="steps">
+    <li><span class="ico" aria-hidden="true">1️⃣</span><div><b>Open <a href="live.html">Live games</a>.</b> Games appear the moment the first pitch is thrown. When a round ends, its games stay up marked Final until the next round starts.</div></li>
+    <li><span class="ico" aria-hidden="true">2️⃣</span><div><b>Pick Your team</b> from the drop-down at the top of any page. Their games jump to the top and get highlighted. Your browser remembers the pick.</div></li>
+    <li><span class="ico" aria-hidden="true">3️⃣</span><div><b>Settle in.</b> Each card shows the score, the bases, who's batting (🏏) and pitching (⚾), and the plays as they happen.</div></li>
+  </ol>
+
+  <h3>What you're looking at</h3>
+  <ul class="feats">
+    <li><span class="ico" aria-hidden="true">⛶</span><div><b>Focus view.</b> Blow one game up to fill the screen. Press ✕, Esc or click outside it to go back.</div></li>
+    <li><span class="ico" aria-hidden="true">📊</span><div><b>Win chance bar.</b> The strip above the plays. It starts at the pre-game odds and swings with every hit, out and runner on base.</div></li>
+    <li><span class="ico" aria-hidden="true">🎨</span><div><b>Home team tint.</b> Every card is shaded in the home team's colors, with both teams' emoji faintly in the background.</div></li>
+    <li><span class="ico" aria-hidden="true">🏠</span><div><b>Home plate flash.</b> When a run scores, the plate pulses in the scoring team's color.</div></li>
+    <li><span class="ico" aria-hidden="true">🚨</span><div><b>Upset alert.</b> From the 7th inning on, if the much weaker team (150+ Elo lower) is winning, you'll know.</div></li>
+    <li><span class="ico" aria-hidden="true">🤝</span><div><b>Head to Head.</b> How this batter has done against this pitcher, and how these two teams have done against each other all time.</div></li>
+    <li><span class="ico" aria-hidden="true">📋</span><div><b>Box score.</b> Full batting and pitching lines for either team or both, on live cards and replays.</div></li>
+    <li><span class="ico" aria-hidden="true">🎥</span><div><b>Replays.</b> Missed one? Every finished game replays play by play. Look for 🎥 on the <a href="schedule.html">Schedule</a>.</div></li>
+  </ul>
+</section>
+
+<section aria-labelledby="h-format">
+  <h2 id="h-format">🗓️ How the season works</h2>
+  <ul class="feats">
+    <li><span class="ico" aria-hidden="true">📅</span><div><b>Match days are Monday to Thursday.</b> No games Friday, Saturday or Sunday.</div></li>
+    <li><span class="ico" aria-hidden="true">⏰</span><div><b>Two games start every hour</b> from 6 AM to 3 PM ET, so 20 games a day. Every team plays twice a day, never back to back. The last games wrap up around 4 PM ET.</div></li>
+    <li><span class="ico" aria-hidden="true">🏁</span><div><b>The regular season ends Thursday, Dec 31.</b> Win the most games to climb the <a href="standings.html">Standings</a>.</div></li>
+    <li><span class="ico" aria-hidden="true">🎉</span><div><b>Two exhibitions close out the night of Dec 31.</b> They're just for fun and don't count in stats or standings.
+      <ul class="sub">
+        <li><b>4 PM ET, the Toilet Bowl:</b> 💦 Number 1 vs 💩 Number 2, drafted from the league's worst players.</li>
+        <li><b>5 PM ET, the All-Star Game:</b> 👑 Aurum vs 🪙 Gold, drafted from the league's best.</li>
+      </ul></div></li>
+    <li><span class="ico" aria-hidden="true">🏆</span><div><b>Playoffs are Friday, Jan 1, from 8 AM ET.</b> The top 8 teams make it into a fixed bracket (1 vs 8, 4 vs 5, 2 vs 7, 3 vs 6). Lose a series and you're out.
+      <ul class="sub">
+        <li>Quarterfinals: best of 3</li>
+        <li>Semifinals: best of 5</li>
+        <li>Final: best of 7</li>
+      </ul></div></li>
+    <li><span class="ico" aria-hidden="true">🎲</span><div><b>Later seasons end by surprise.</b> After at least 16 games each, the league rolls the dice every match day to decide when the regular season ends.</div></li>
+  </ul>
+
+  <h3>The fine print, briefly</h3>
+  <ul class="feats compact">
+    <li><span class="ico" aria-hidden="true">📈</span><div><b>Elo.</b> Every team starts at 1500 and its rating never resets, carrying over from season to season. It sets the pre-game odds.</div></li>
+    <li><span class="ico" aria-hidden="true">🌗</span><div><b>Cosmic factors.</b> Each player has boons and banes: the time of day, the day of the week, the last digit of the date, the zodiac sign, the park's direction, and home or away. Each one that matches a game nudges their ratings up or down by 10%. The site's colors follow the time of day.</div></li>
+    <li><span class="ico" aria-hidden="true">🏅</span><div><b>Awards.</b> MVP, the Bly Bloung Award for pitchers, Gold Gloves and Silver Sluggers. Follow the top-10 race all season on <a href="awards.html">Awards</a>.</div></li>
+  </ul>
+</section>
+
+<section aria-labelledby="h-where">
+  <h2 id="h-where">🧭 Where to find things</h2>
+  <dl class="where">
+    <div><dt><a href="stats.html">League stats</a></dt><dd>Every batting and pitching number, splits, and the full game log.</dd></div>
+    <div><dt><a href="live.html">Live games</a></dt><dd>Games in progress, right now.</dd></div>
+    <div><dt><a href="standings.html">Standings</a></dt><dd>The table, the 🎟️ playoff line and the Elo graph.</dd></div>
+    <div><dt><a href="schedule.html">Schedule</a></dt><dd>Every game by match day or by team, results, replays and the bracket.</dd></div>
+    <div><dt><a href="rosters.html">Team Rosters</a></dt><dd>Lineups, jersey numbers and player ratings.</dd></div>
+    <div><dt><a href="awards.html">Awards</a></dt><dd>The award races and, at season's end, the winners.</dd></div>
+  </dl>
+</section>
+
 </main>
 <script src="branding.js" defer></script>
-<script src="glossary.js" defer></script>
-<script src="app.js" defer></script>
 </body>
 </html>

@@ -1,0 +1,35 @@
+/* The Home page: a short guide to watching live and to the season format. Uses the site's time-of-day colours. */
+.home { max-width: 900px; }
+.home section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 6px 20px 14px; margin: 16px 0; }
+.home h2 { font-size: 1.25rem; margin: 14px 0 8px; }
+.home h3 { font-size: 1rem; margin: 16px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.home a { color: inherit; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+
+.home .hero { padding: 18px 22px; border-left: 6px solid var(--accent); }
+.home .kicker { margin: 0; font-weight: 800; font-size: .82rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.home .lede { font-size: 1.2rem; line-height: 1.4; margin: 6px 0 12px; max-width: 640px; }
+.home .cta { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; }
+.home .btn { display: inline-flex; align-items: center; min-height: 42px; padding: 8px 16px; border-radius: 999px; font-weight: 700; text-decoration: none;
+  background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); box-shadow: 0 2px 0 var(--line), 0 3px 8px rgba(0, 0, 0, .14); }
+.home .btn.ghost { background: var(--panel); color: var(--ink); border-color: var(--line); }
+.home .btn:hover { transform: translateY(-1px); }
+
+.home .steps, .home .feats { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.home .feats { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.home .steps > li, .home .feats > li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--stripe); border: 1px solid var(--line); }
+.home .ico { flex: none; width: 1.8rem; font-size: 1.35rem; line-height: 1.3; text-align: center; }
+.home .feats b, .home .steps b { display: block; }
+.home .sub { margin: 6px 0 0; padding-left: 18px; }
+.home .sub li { margin: 2px 0; }
+.home .feats.compact > li { padding: 8px 12px; }
+
+.home .where { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 8px; }
+.home .where div { padding: 10px 12px; border-radius: 10px; background: var(--stripe); border: 1px solid var(--line); }
+.home .where dt { font-weight: 700; }
+.home .where dd { margin: 2px 0 0; color: var(--muted); }
+
+@media (max-width: 600px) {
+  .home section { padding: 4px 14px 12px; }
+  .home .lede { font-size: 1.08rem; }
+  .home .feats { grid-template-columns: 1fr; }
+}
