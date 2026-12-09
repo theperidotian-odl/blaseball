@@ -183,3 +183,9 @@ html.cb .diamond .base.plate.flash { --flash: var(--ink); }
   .game .winbar + .feed { top: 32px; }
   #view.focusing .game .winbar { position: absolute; top: 0; left: 0; right: 0; height: calc(2.4rem + 4px); margin: 0; padding-right: calc(2.4rem + 8px + 6.2rem); font-size: 1rem; }
 }
+
+/* Solid panes over the data (count, batter/pitcher, head to head, line score, each play) so the emoji pattern shows only in the gaps around them. */
+.game.tinted .counts, .game.tinted .matchup, .game.tinted .h2h, .game.tinted .linescore table, .game.tinted .feed li:not(.head):not(.run) { background: var(--tpanel); }
+.game.tinted .counts, .game.tinted .matchup, .game.tinted .h2h { padding: 8px 12px; border-radius: 10px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--tint) 18%, var(--line)); }
+.game.tinted .matchup .lbl:first-child { margin-top: 0; }
+.game.tinted .linescore table { border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px color-mix(in srgb, var(--tint) 18%, var(--line)); }
