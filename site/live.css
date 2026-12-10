@@ -198,3 +198,8 @@ html.cb .diamond .base.plate.flash { --flash: var(--ink); }
 .game.tinted .matchup b { white-space: nowrap; }
 .game.tinted .h2h { flex: 1 1 200px; min-width: 0; }
 .game.tinted .linescore { padding: 1px; }
+/* Focus view in a narrow window (half a screen, tablets, phones): the whole play-by-play, scrolling in its own box, not just the newest four lines. */
+@media (max-width: 799px) {
+  #view.focusing .game .feed { max-height: 60vh; overflow: auto; overscroll-behavior: contain; }
+  #view.focusing .game .feed li:nth-child(n+5) { display: list-item; }
+}
