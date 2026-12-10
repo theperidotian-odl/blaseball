@@ -40,7 +40,7 @@
       '<button type="button" class="pill" id="cbbtn" aria-pressed="false">Colorblind</button>' +
       '<button type="button" class="pill" id="themebtn" aria-pressed="false"></button>' +
       // A link to Peridot's other site, shown only as Δ.
-      '<a class="pill deltalink" href="https://theperidotian-odl.github.io/idaho" title="Idaho" aria-label="Idaho">Δ</a></div>';
+      '<a class="pill deltalink" href="https://theperidotian-odl.github.io/idaho/live.html" title="Idaho" aria-label="Idaho">Δ</a></div>';
     // the title and these controls share the title strip, a deeper shade than the rest of the header
     var strip = document.createElement("div");
     strip.className = "titlebar";
