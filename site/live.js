@@ -30,7 +30,7 @@
     return JSON.parse(new TextDecoder().decode(bytes));
   }
 
-  var recs = {};
+  var recs = {}, orders = {};
   function recOf(id) { var t = B.byId(id); return recs[id] || (t && recs[t.name]) || ""; }
   function load() {
     fetch("data/standings.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -39,6 +39,12 @@
       var out = {}; j.rows.forEach(function (row) { out[row[c.Team]] = row[c.W] + "-" + row[c.L]; });
       recs = out; lastHtml = "";
     }).catch(function () { /* no standings yet */ });
+    // Batting orders (public on the Rosters page), for the on-deck batter.
+    fetch("data/roster.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.teams) return;
+      var o = {}; j.teams.forEach(function (t) { o[t.id] = (t.players || []).filter(function (p) { return p.order; }).sort(function (a, b) { return a.order - b.order; }).map(function (p) { return p.name; }); });
+      orders = o; lastHtml = "";
+    }).catch(function () { /* no rosters yet */ });
     fetch("data/elo.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { elo = j; lastHtml = ""; }).catch(function () { /* no ratings yet */ });
     return fetch("data/live.dat?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error("none");
@@ -289,6 +295,23 @@
     return '<div class="h2h pitfinal"><span class="lbl">⚾ Pitching</span>' + rows + "</div>";
   }
 
+  /** The batting team's next batter after the one at the plate, from what has happened so far: whoever followed this batter last
+   *  time through the order, or else the team's batting order on the Rosters page. Never looks at plays still to come. */
+  function onDeck(g, st, cur) {
+    var seq = [];
+    st.done.forEach(function (e) { if (e.b === cur.b && e.r !== "SB" && e.r !== "CS" && e.r !== "EVENT" && seq[seq.length - 1] !== e.h) seq.push(e.h); });
+    for (var i = seq.length - 2; i >= 0; i--) if (seq[i] === cur.h) return seq[i + 1];
+    // First time through: the eight fielders in Rosters order, then the team's own pitcher bats 9th (the one seen pitching for it today).
+    var order = orders[cur.b === 0 ? g.away.id : g.home.id];
+    if (!order || !order.length) return -1;
+    var at = order.indexOf(g.P[cur.h]);
+    if (at < 0) return g.P.indexOf(order[0]);
+    if (at < order.length - 1) return g.P.indexOf(order[at + 1]);
+    var own = -1;
+    st.done.concat([cur]).forEach(function (e) { if (e.b !== cur.b) own = e.p; });
+    return own;
+  }
+
   function watch(g, now) {
     var st = stateAt(g, now), sx = statusOf(g, st, now), cur = st.current, pre = preElo(g), up = upset(g, st);
     // Each team's record (the standings as published; a game in progress is not in them yet).
@@ -341,7 +364,9 @@
       var c = countAt(cur.pc, cur.pt, st.tick);
       h += '<div class="sit">' + diamond(cur.bs, batT && batT.primary, plateFlash(g, st, now)) +
         '<div class="counts"><span>Balls</span>' + lamps(3, c.b) + "<span>Strikes</span>" + lamps(2, c.s) + "<span>Outs</span>" + lamps(2, cur.o, "out") + "</div>" +
-        '<div class="matchup"><span class="lbl">🏏 Batting</span><b>' + emo(batId) + esc(pn(g, cur.h)) + playerElo(g, cur.h) + '</b><span class="lbl">⚾ Pitching</span><b>' + emo(cur.b === 0 ? g.home.id : g.away.id) + esc(pn(g, cur.p)) + playerElo(g, cur.p) + "</b></div>" + headToHead(g, st, cur) + "</div>";
+        '<div class="matchup"><span class="lbl">🏏 Batting</span><b>' + emo(batId) + esc(pn(g, cur.h)) + playerElo(g, cur.h) + "</b>" +
+          (function () { var d = onDeck(g, st, cur); return d >= 0 && d !== cur.h ? '<span class="lbl">🔜 On deck</span><b class="ondeck">' + emo(batId) + esc(pn(g, d)) + "</b>" : ""; })() +
+          '<span class="lbl">⚾ Pitching</span><b>' + emo(cur.b === 0 ? g.home.id : g.away.id) + esc(pn(g, cur.p)) + playerElo(g, cur.p) + "</b></div>" + headToHead(g, st, cur) + "</div>";
     }
     // A finished game keeps its pitchers (one per team) and their lines, where the head to head sat during the game.
     if (st.final && st.started) h += '<div class="sit finalsit">' + finalPitching(g, st) + "</div>";
