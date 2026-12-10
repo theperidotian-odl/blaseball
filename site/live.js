@@ -311,9 +311,13 @@
     }
     function tileOf(op) {
       var body = "";
+      // Each emoji gets its own random tilt, seeded by the game so it stays put as the card redraws.
+      var seed = 0;
+      for (var si = 0; si < String(g.k).length; si++) seed = (seed * 31 + String(g.k).charCodeAt(si)) >>> 0;
+      function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
       CELLS.forEach(function (c) {
-        var e = c[2] ? eh || ea : ea || eh;
-        for (var dx = -P; dx <= P; dx += P) for (var dy = -P; dy <= P; dy += P) body += glyph(e, c[0] + dx + U / 2, c[1] + dy + U / 2, c[2] ? -18 : 14, 44);
+        var e = c[2] ? eh || ea : ea || eh, tilt = Math.round(rnd() * 360 - 180);
+        for (var dx = -P; dx <= P; dx += P) for (var dy = -P; dy <= P; dy += P) body += glyph(e, c[0] + dx + U / 2, c[1] + dy + U / 2, tilt, 44);
       });
       return "url(&quot;data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + P + '" height="' + P + '"><filter id="g"><feColorMatrix type="saturate" values="0"/></filter>' +
         '<g filter="url(#g)" opacity="' + op + '" text-anchor="middle" dominant-baseline="central">' + body + "</g></svg>").replace(/'/g, "%27") + "&quot;)";
