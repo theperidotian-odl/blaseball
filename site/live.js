@@ -364,8 +364,8 @@
       var c = countAt(cur.pc, cur.pt, st.tick);
       h += '<div class="sit">' + diamond(cur.bs, batT && batT.primary, plateFlash(g, st, now)) +
         '<div class="counts"><span>Balls</span>' + lamps(3, c.b) + "<span>Strikes</span>" + lamps(2, c.s) + "<span>Outs</span>" + lamps(2, cur.o, "out") + "</div>" +
-        '<div class="matchup"><span class="lbl">🏏 Batting</span><b>' + emo(batId) + esc(pn(g, cur.h)) + playerElo(g, cur.h) + "</b>" +
-          '<span class="lbl">⚾ Pitching</span><b>' + emo(cur.b === 0 ? g.home.id : g.away.id) + esc(pn(g, cur.p)) + playerElo(g, cur.p) + "</b>" +
+        '<div class="matchup"><span class="lbl">⚾ Pitching</span><b>' + emo(cur.b === 0 ? g.home.id : g.away.id) + esc(pn(g, cur.p)) + playerElo(g, cur.p) + "</b>" +
+          '<span class="lbl">🏏 Batting</span><b>' + emo(batId) + esc(pn(g, cur.h)) + playerElo(g, cur.h) + "</b>" +
           (function () { var d = onDeck(g, st, cur); return d >= 0 && d !== cur.h ? '<span class="lbl">🔜 On deck</span><b class="ondeck">' + emo(batId) + esc(pn(g, d)) + "</b>" : ""; })() +
           "</div>" + headToHead(g, st, cur) + "</div>";
     }
