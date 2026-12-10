@@ -38,7 +38,9 @@
       teams.map(function (t) { return '<li role="none"><button type="button" role="menuitemradio" data-id="' + esc(t.id) + '">' + esc(t.name) + (t.emoji ? " " + esc(t.emoji) : "") + "</button></li>"; }).join("") +
       "</ul></div>" +
       '<button type="button" class="pill" id="cbbtn" aria-pressed="false">Colorblind</button>' +
-      '<button type="button" class="pill" id="themebtn" aria-pressed="false"></button></div>';
+      '<button type="button" class="pill" id="themebtn" aria-pressed="false"></button>' +
+      // A link to Peridot's other site, shown only as Δ.
+      '<a class="pill deltalink" href="https://theperidotian-odl.github.io/idaho" title="Idaho" aria-label="Idaho">Δ</a></div>';
     // the title and these controls share the title strip, a deeper shade than the rest of the header
     var strip = document.createElement("div");
     strip.className = "titlebar";

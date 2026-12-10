@@ -154,3 +154,5 @@ tr.followed > :first-child { box-shadow: inset 4px 0 0 var(--accent); }
 .stattip .st-formula { margin-top: 5px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; }
 th[data-tip="1"] { cursor: help; }
 th[data-tip="1"] button { cursor: pointer; }
+/* The Δ link beside Light/Dark looks like the other header buttons */
+.prefs a.pill.deltalink { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; min-width: 2.4em; font-weight: 700; }
