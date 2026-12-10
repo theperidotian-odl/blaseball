@@ -203,11 +203,13 @@ html.cb .diamond .base.plate.flash { --flash: var(--ink); }
   #view.focusing .game .feed { max-height: 60vh; overflow: auto; overscroll-behavior: contain; }
   #view.focusing .game .feed li:nth-child(n+5) { display: list-item; }
 }
-/* Focus view in a narrow window: no empty band at the top. The ✕ and Box buttons sit at the right, centred on the scoreboard pane's top edge,
-   and scroll with the card. */
+/* Focus view in a narrow window: no empty band at the top. The ✕ and 📋 buttons are round, stacked, and sit centred on the
+   scoreboard pane's right edge (half inside the pane's padding, half outside), scrolling with the card. */
 @media (max-width: 799px) {
-  html #view.focusing .game { padding-top: 1.6rem; }
-  html #view.focusing .game .focusbtn, html #view.focusing .game .boxbtn { position: absolute; top: .4rem; }
-  html #view.focusing .game .focusbtn { right: calc(1.2rem + 12px); }
-  html #view.focusing .game .boxbtn { right: calc(1.2rem + 12px + 2.4rem + 8px); }
+  html #view.focusing .game { padding-top: 1.2rem; padding-right: 1.6rem; }
+  html #view.focusing .game .focusbtn, html #view.focusing .game .boxbtn { position: absolute; right: calc(1.6rem - 1.2rem); width: 2.4rem; height: 2.4rem; padding: 0; justify-content: center; }
+  html #view.focusing .game .focusbtn { top: calc(1.2rem + 10px); }
+  html #view.focusing .game .boxbtn { top: calc(1.2rem + 10px + 2.4rem + 8px); }
+  html #view.focusing .game .boxbtn .bxlbl { display: none; }
+  html #view.focusing .game .board { padding-right: calc(1.2rem + 8px); }
 }
