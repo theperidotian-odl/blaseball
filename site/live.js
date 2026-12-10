@@ -401,7 +401,8 @@
       var st = stateAt(g, now);
       if (st.started && (g.s === round || !st.final)) live.push({ g: g, i: i, f: B.isFollowed(g.away.id, g.home.id), done: st.final });
     });
-    live.sort(function (a, b) { return (a.done - b.done) || (b.f - a.f) || (a.i - b.i); });
+    // Games carried over from an earlier round (still being played after the next round started) stay at the top.
+    live.sort(function (a, b) { return ((a.g.s === round) - (b.g.s === round)) || (a.done - b.done) || (b.f - a.f) || (a.i - b.i); });
     var playing = live.filter(function (x) { return !x.done; }).length;
     if (focusK !== null && !live.some(function (x) { return x.g.k === focusK; })) focusK = null; // the next round has started
     view.classList.toggle("focusing", focusK !== null);
