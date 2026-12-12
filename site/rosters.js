@@ -16,16 +16,17 @@
     var fielders = t.players.filter(function (p) { return p.pos !== "P"; });
     var pitchers = t.players.filter(function (p) { return p.pos === "P"; });
     var un = data.unlocked, wait = !un && !!data.unlocksAt;
-    function head(order) { return '<tr><th class="c">' + (order ? "Order" : "") + '</th><th class="c" title="Jersey number">#</th><th>Pos</th><th>Player</th><th>Batting</th><th>Pitching</th><th>Baserunning</th><th>Defense</th><th>Career</th></tr>'; }
+    // Fielders show batting, baserunning and defense; pitchers batting, baserunning and pitching (the file has only these three).
+    function head(order) { return '<tr><th class="c">' + (order ? "Order" : "") + '</th><th class="c" title="Jersey number">#</th><th>Pos</th><th>Player</th><th>Batting</th><th>Baserunning</th><th>' + (order ? "Defense" : "Pitching") + '</th><th>Career</th></tr>'; }
     function row(p) {
       var h = '<tr><td class="c">' + (p.order !== undefined ? p.order : "") + '</td><td class="c jn">' + (p.num !== undefined ? esc(p.num) : "") + "</td><td>" + esc(p.pos) + "</td><td>" + esc(p.name) + "</td>";
-      if (un) h += "<td>" + stars(p.stars[0], "Batting") + "</td><td>" + stars(p.stars[1], "Pitching") + "</td><td>" + stars(p.stars[2], "Baserunning") + "</td><td>" + stars(p.stars[3], "Defense") + "</td>";
-      else if (wait) h += '<td colspan="4" class="locked"><span class="lock" aria-hidden="true">🔒</span> <span data-cd>' + left() + "</span></td>";
-      else h += '<td colspan="4" class="locked">Not yet</td>';
+      if (un) h += "<td>" + stars(p.stars[0], "Batting") + "</td><td>" + stars(p.stars[1], "Baserunning") + "</td><td>" + stars(p.stars[2], p.pos === "P" ? "Pitching" : "Defense") + "</td>";
+      else if (wait) h += '<td colspan="3" class="locked"><span class="lock" aria-hidden="true">🔒</span> <span data-cd>' + left() + "</span></td>";
+      else h += '<td colspan="3" class="locked">Not yet</td>';
       return h + '<td class="line">' + esc(p.line || "") + "</td></tr>";
     }
     // both tables share these column widths, so the names and stars line up between the lineup and the rotation
-    var cols = '<colgroup><col class="cn"><col class="cj"><col class="cp"><col class="cl"><col class="cs"><col class="cs"><col class="cs"><col class="cs"><col class="cc"></colgroup>';
+    var cols = '<colgroup><col class="cn"><col class="cj"><col class="cp"><col class="cl"><col class="cs"><col class="cs"><col class="cs"><col class="cc"></colgroup>';
     return '<div class="teamhead" style="' + style + '">' + B.label(t.name) + "</div><div class=\"roster\">" +
       '<h2>Lineup</h2><table class="full">' + cols + "<thead>" + head(true) + "</thead><tbody>" + fielders.map(row).join("") + "</tbody></table>" +
       '<h2>Pitchers</h2><table class="full">' + cols + "<thead>" + head(false) + "</thead><tbody>" + pitchers.map(row).join("") + "</tbody></table></div>";

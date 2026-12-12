@@ -4,6 +4,9 @@
 // (not merely hidden), and the file says when the page expects them, for the countdown. Pitchers have no order: each game's
 // starter is drawn at random from those who did not pitch the team's last game.
 //
+// Only three ratings per player go public (Peridot, 2026-12-12): fielders get batting, baserunning and defense; pitchers get
+// batting, baserunning and pitching. The other one is left out of the file, not merely hidden on the page.
+//
 // STARS ARE OUR OWN, NOT BLASEBALL'S: each of the four ratings is a plain average of the attributes it covers (patheticism
 // and tragicness count inverted), scaled to 5 stars and rounded to the nearest half star. Replace `starsFor` with
 // Blaseball's published weights when you have them.
@@ -23,8 +26,9 @@ export interface RosterPlayer {
   pos: string;
   /** Batting order (1 to 8), fielders only. */
   order?: number;
-  /** Only once unlocked: stars (batting, pitching, baserunning, defense). */
-  stars?: [number, number, number, number];
+  /** Only once unlocked: three star ratings. Fielders: batting, baserunning, defense. Pitchers: batting, baserunning, pitching.
+   *  The fourth rating (pitching for a fielder, defense for a pitcher) is never published (Peridot, 2026-12-12). */
+  stars?: [number, number, number];
   /** A short career line, once the player has one. */
   line?: string;
 }
@@ -52,6 +56,12 @@ export function starsFor(s: Rated): [number, number, number, number] {
     toStars(mean([g("baseThirst"), g("continuation"), g("groundFriction"), g("indulgence"), g("laserlikeness")])),
     toStars(mean([g("anticapitalism"), g("chasiness"), g("omniscience"), g("tenaciousness"), g("watchfulness")])),
   ];
+}
+
+/** The three ratings the public page shows: batting, baserunning, then defense for a fielder or pitching for a pitcher. */
+export function publicStars(all: [number, number, number, number], pitcher: boolean): [number, number, number] {
+  const [bat, pitch, run, def] = all;
+  return [bat, run, pitcher ? pitch : def];
 }
 
 /** Minutes past the hour the hourly job runs (the cron in .github/workflows/sim.yml). */
@@ -101,7 +111,7 @@ export function buildRosterPage(teams: Team[], book: Book, tables: Table[], sche
       return {
         name: p.name, ...(p.number !== undefined ? { num: p.number } : {}), pos,
         ...(order !== undefined ? { order } : {}),
-        ...(unlocked ? { stars: starsFor(p.stats) } : {}),
+        ...(unlocked ? { stars: publicStars(starsFor(p.stats), pos === "P") } : {}),
         ...(line ? { line } : {}),
       };
     });

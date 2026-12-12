@@ -13,7 +13,7 @@ import { EXAMPLE_TEAMS } from "./data/sample.js";
 import { checkSeason1, coverageProblems, report } from "./schedulecheck.js";
 import { season1Plan } from "./schedule.js";
 import { makeRng } from "./rng.js";
-import { buildRosterPage, starsFor, unlockOf } from "./rosterpage.js";
+import { buildRosterPage, publicStars, starsFor, unlockOf } from "./rosterpage.js";
 import { emptyBook } from "./stats.js";
 import { buildDirectory, buildGrid, siteDataFiles, tableSource } from "./publicdata.js";
 import { buildTables } from "./export.js";
@@ -317,6 +317,14 @@ test("rosters page: batting order from the start, star ratings only once season 
   assert.deepStrictEqual(p.slice(0, 8).map((x) => x.order), [1, 2, 3, 4, 5, 6, 7, 8]);
   assert.ok(p.slice(8).every((x) => x.pos === "P"));
   assert.ok(p.every((x) => x.stars!.every((v) => v >= 0 && v <= 5 && v * 2 === Math.round(v * 2))), "half-star steps from 0 to 5");
+  assert.ok(p.every((x) => x.stars!.length === 3), "only three ratings per player are published");
+  const byName = new Map(l.teams[0]!.players.map((q) => [q.name, q]));
+  for (const x of p) {
+    const all = starsFor(byName.get(x.name)!.stats);
+    assert.deepStrictEqual(x.stars, x.pos === "P" ? [all[0], all[2], all[1]] : [all[0], all[2], all[3]], "batting, baserunning, then pitching or defense");
+  }
+  assert.deepStrictEqual(publicStars([1, 2, 3, 4], false), [1, 3, 4]);
+  assert.deepStrictEqual(publicStars([1, 2, 3, 4], true), [1, 3, 2]);
   assert.deepStrictEqual(starsFor(Object.fromEntries(["buoyancy","divinity","martyrdom","moxie","musclitude","thwackability"].map((k) => [k, 1])) as never)[0], toHalf(((6 + 2) / 8)));
   assert.equal(unlockOf(book, []).unlocked, false, "without the schedule, four days shown is not enough");
   book.games.push({ ...game("2026-12-14", 0), season: 2 });
