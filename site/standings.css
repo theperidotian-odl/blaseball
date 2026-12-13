@@ -2,13 +2,19 @@
 .stand { border-collapse: collapse; width: 100%; min-width: 640px; }
 .stand th, .stand td { padding: 7px 12px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
 .stand th.l, .stand td.l { text-align: left; }
+/* Streak and Last 10 are short labels, not amounts: centred under their headings. */
+.stand th.c, .stand td.c { text-align: center; }
+/* Headings use letter-spacing, which leaves a gap after the last letter; pull it back so they end where the numbers end. */
+.stand thead th:not(.l):not(.c) { padding-right: calc(12px - .05em); }
 .stand thead th { color: var(--accent-ink); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
 .stand tbody tr:nth-child(even) { background: var(--stripe); }
 h2 { font-size: 1.15rem; margin: 22px 0 8px; }
 .note { color: var(--muted); font-size: .85rem; margin-top: 8px; }
 /* Lifetime Elo, with its move over the last 7 games */
 .stand td.elo { font-variant-numeric: tabular-nums; font-weight: 600; }
-.trend { font-size: .75em; font-weight: 600; margin-left: .3em; }
+.trend { display: inline-block; width: 2.6em; text-align: left; font-size: .75em; font-weight: 600; margin-left: .3em; }
+/* "Elo" sits over the ratings, not over the arrows */
+.stand thead th.elo:not(.l):not(.c) { padding-right: calc(12px + 2.175rem - .05em); }
 .trend.up { color: #2e9d57; }
 .trend.down { color: #d64545; }
 html.cb .trend.up { color: #0072b2; }
