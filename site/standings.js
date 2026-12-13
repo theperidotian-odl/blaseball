@@ -16,7 +16,8 @@
     if (!elo || elo.teams[t] === undefined) return "<td></td>";
     var r = elo.teams[t], d = r - (elo.week[t] === undefined ? r : elo.week[t]);
     return '<td class="elo" title="Lifetime Elo. ' + (d ? (d > 0 ? "Up " : "Down ") + Math.abs(d) + " over the last 7 games." : "No change over the last 7 games.") + '">' + r +
-      (d ? ' <span class="trend ' + (d > 0 ? "up" : "down") + '">' + (d > 0 ? "▲" : "▼") + Math.abs(d) + "</span>" : "") + "</td>";
+      // The arrow sits in a fixed-width slot, so every rating lines up whether or not it moved.
+      '<span class="trend' + (d ? (d > 0 ? " up" : " down") : "") + '">' + (d ? (d > 0 ? "▲" : "▼") + Math.abs(d) : "") + "</span></td>";
   }
 
   function table(st, rec, elo) {
@@ -26,15 +27,15 @@
       var r = {}; rec.header.forEach(function (n, i) { r[n] = i; });
       rec.rows.forEach(function (row) { if (row[r.Scope] === "Career" && row[r.Phase] === "Regular") form[row[r.Team]] = { streak: row[r.Streak], last10: row[r["Last 10"]] }; });
     }
-    var h = '<div class="tablewrap"><table class="stand"><thead><tr><th>Rank</th><th class="l">Team</th><th>W</th><th>L</th><th>PCT</th><th>RS</th><th>RA</th><th>Diff</th><th>Streak</th><th>Last 10</th>' + (elo ? "<th>Elo</th>" : "") + '</tr></thead><tbody>';
+    var h = '<div class="tablewrap"><table class="stand"><thead><tr><th>Rank</th><th class="l">Team</th><th>W</th><th>L</th><th>PCT</th><th>RS</th><th>RA</th><th>Diff</th><th class="c">Streak</th><th class="c">Last 10</th>' + (elo ? '<th class="elo">Elo</th>' : "") + '</tr></thead><tbody>';
     var ncol = 10 + (elo ? 1 : 0);
     st.rows.forEach(function (row, n) {
       // The top 8 make the playoffs: a line under 8th place.
       if (n === 8) h += '<tr class="cut"><td colspan="' + ncol + '"><span>🎟️ Playoff line</span></td></tr>';
       var t = row[c.Team], f = form[t] || {}, d = row[c.Diff];
       h += "<tr" + (B.isFollowed(t) ? ' class="followed"' : "") + "><td>" + esc(row[c.Rank]) + '</td><td class="l">' + B.label(t) + "</td><td>" + esc(row[c.W]) + "</td><td>" + esc(row[c.L]) + "</td><td>" +
-        esc(pct(row[c.W], row[c.L])) + "</td><td>" + esc(row[c.RS]) + "</td><td>" + esc(row[c.RA]) + "</td><td>" + (d > 0 ? "+" + d : esc(d)) + "</td><td>" +
-        esc(f.streak || "") + "</td><td>" + esc(f.last10 || "") + "</td>" + (elo ? eloCell(elo, t) : "") + "</tr>";
+        esc(pct(row[c.W], row[c.L])) + "</td><td>" + esc(row[c.RS]) + "</td><td>" + esc(row[c.RA]) + "</td><td>" + (d > 0 ? "+" + d : d < 0 ? "\u2212" + Math.abs(d) : esc(d)) + '</td><td class="c">' +
+        esc(f.streak || "") + '</td><td class="c">' + esc(f.last10 || "") + "</td>" + (elo ? eloCell(elo, t) : "") + "</tr>";
     });
     return h + "</tbody></table></div>";
   }
