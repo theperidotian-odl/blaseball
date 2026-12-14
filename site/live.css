@@ -215,3 +215,10 @@ html.cb .diamond .base.plate.flash { --flash: var(--ink); }
 }
 /* 🔜 On deck: the next batter, a step quieter than the batter at the plate */
 .matchup b.ondeck { font-size: .95rem; font-weight: 600; color: var(--muted); }
+/* Focus view on computers: 📋 Box and ✕ get the top row of the play-by-play column to themselves; the win-chance bar runs the full
+   width of the column on its own row below them, and the plays start under the bar (so the bar's labels never slide under Box). */
+@media (min-width: 800px) {
+  #view.focusing .game .winbar { top: calc(2.4rem + 14px); height: 1.9rem; padding-right: 0; font-size: 1rem; }
+  #view.focusing .game .winbar .wtrack { height: 16px; }
+  #view.focusing .game .winbar + .feed { top: calc(2.4rem + 14px + 1.9rem + 8px); }
+}
