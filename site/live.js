@@ -379,8 +379,10 @@
       h += '<div class="linescore"><table><thead><tr><th class="l"></th>';
       for (var i = 1; i <= innings; i++) h += "<th>" + i + "</th>";
       h += "<th>R</th></tr></thead><tbody>";
-      [[g.away.n, 0, st.away], [g.home.n, 1, st.home]].forEach(function (t) {
-        h += '<tr><td class="l">' + esc(t[0]) + "</td>";
+      [[g.away.n, 0, st.away, g.away.id], [g.home.n, 1, st.home, g.home.id]].forEach(function (t) {
+        // Team emoji, then the full name; phones show the team code instead, so all the innings fit.
+        var lt = B.byId(t[3]);
+        h += '<tr><td class="l">' + emo(t[3]) + '<span class="lsname">' + esc(t[0]) + '</span><span class="lscode">' + esc(lt && lt.code ? lt.code : t[0]) + "</span></td>";
         for (var j = 1; j <= innings; j++) h += "<td>" + (runs[t[1]][j] === undefined ? (cur && (cur.i > j || (cur.i === j && cur.b >= t[1])) || st.final ? 0 : "") : runs[t[1]][j]) + "</td>";
         h += "<td><b>" + t[2] + "</b></td></tr>";
       });
