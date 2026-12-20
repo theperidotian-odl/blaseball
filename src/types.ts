@@ -182,6 +182,8 @@ export interface PlayEvent {
   outsBefore: number;
   outsAfter: number;
   basesBefore: [string | null, string | null, string | null];
+  /** Plate appearances (from 2026-12-21): who was on each base right after the play, runners left on at the third out included. */
+  basesAfter?: [string | null, string | null, string | null];
   batterId: string;
   pitcherId: string;
   outcome: PAOutcome | RunnerOutcome;

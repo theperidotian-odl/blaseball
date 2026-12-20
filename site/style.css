@@ -154,3 +154,7 @@ tr.followed > :first-child { box-shadow: inset 4px 0 0 var(--accent); }
 .stattip .st-formula { margin-top: 5px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; }
 th[data-tip="1"] { cursor: help; }
 th[data-tip="1"] button { cursor: pointer; }
+
+/* player names that link here */
+a.plink { color: inherit; text-decoration: none; border-bottom: 1px dotted currentColor; }
+a.plink:hover, a.plink:focus-visible { border-bottom-style: solid; }

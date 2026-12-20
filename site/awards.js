@@ -95,7 +95,7 @@
       cols.map(function (c, i) { return '<th class="n' + (i === 0 ? " key" : "") + '">' + esc(c) + "</th>"; }).join("") + "</tr></thead><tbody>";
     list.forEach(function (p, i) {
       var win = final && i === 0;
-      h += "<tr" + (win ? ' class="winner"' : "") + '><td class="n">' + (win ? "🏆" : i + 1) + "</td><td>" + jn(p.number) + esc(p.name) + "</td><td>" + team(p.team) + "</td><td>" + esc(p.pos) + "</td>" +
+      h += "<tr" + (win ? ' class="winner"' : "") + '><td class="n">' + (win ? "🏆" : i + 1) + "</td><td>" + jn(p.number) + B.playerLink(p.team, p.name) + "</td><td>" + team(p.team) + "</td><td>" + esc(p.pos) + "</td>" +
         (p.values || []).map(function (v, k) { return '<td class="n' + (k === 0 ? " key" : "") + '">' + esc(v) + "</td>"; }).join("") + "</tr>";
     });
     return h + "</tbody></table></div>";
@@ -106,7 +106,7 @@
     if (!list || !list.length) return h + '<p class="muted">Nobody qualifies yet.</p></div>';
     h += '<div class="tablewrap"><table class="aw race ev"><thead><tr><th>Pos</th><th>Player</th><th>Team</th><th class="n key">Value</th></tr></thead><tbody>';
     list.forEach(function (p, i) {
-      h += "<tr" + (i % 2 === 0 && i ? ' class="newpos"' : "") + "><td>" + esc(p.pos) + "</td><td>" + jn(p.number) + esc(p.name) + '<div class="line">' + esc(p.line) + "</div></td><td>" + team(p.team) + '</td><td class="n key">' + esc((p.values || [])[0] || "") + "</td></tr>";
+      h += "<tr" + (i % 2 === 0 && i ? ' class="newpos"' : "") + "><td>" + esc(p.pos) + "</td><td>" + jn(p.number) + B.playerLink(p.team, p.name) + '<div class="line">' + esc(p.line) + "</div></td><td>" + team(p.team) + '</td><td class="n key">' + esc((p.values || [])[0] || "") + "</td></tr>";
     });
     return h + "</tbody></table></div></div>";
   }
@@ -122,7 +122,7 @@
         var head = (T && T.emoji ? esc(T.emoji) + " " : "") + esc(side.name) + (t === 0 ? " · picked first, bats first" : " · home");
         var rows = side.picks.map(function (p, k) {
           var overall = k * 2 + (k % 2 === 0 ? t : 1 - t) + 1;
-          return '<tr><td class="n">' + overall + "</td><td>" + esc(p.pos) + "</td><td>" + jn(p.number) + esc(p.name) + '<div class="line">' + esc(p.line) + "</div></td><td>" + team(p.team) + '</td><td class="n key">' + (p.value >= 0 ? "+" : "") + Number(p.value).toFixed(1) + "</td></tr>";
+          return '<tr><td class="n">' + overall + "</td><td>" + esc(p.pos) + "</td><td>" + jn(p.number) + B.playerLink(p.team, p.name) + '<div class="line">' + esc(p.line) + "</div></td><td>" + team(p.team) + '</td><td class="n key">' + (p.value >= 0 ? "+" : "") + Number(p.value).toFixed(1) + "</td></tr>";
         }).join("");
         return '<div class="evlist"><div class="evhead" style="' + (B && B.cardStyle ? B.cardStyle(side.id) : "") + '">' + head + '</div><div class="tablewrap"><table class="aw race ev"><thead><tr><th class="n">Pick</th><th>Pos</th><th>Player</th><th>Team</th><th class="n key">Value</th></tr></thead><tbody>' + rows + "</tbody></table></div></div>";
       }).join("") + "</div>";

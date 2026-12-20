@@ -114,6 +114,16 @@
     },
     byId: function (id) { return byId[id]; },
     byName: function (name) { return byName[name]; },
+    /** The player page of a player (team id or full team name, and the player's name). */
+    playerHref: function (team, name) {
+      var t = byId[team] || byName[team], id = t ? t.id : team;
+      return "player.html#t=" + encodeURIComponent(id) + "&p=" + encodeURIComponent(name);
+    },
+    /** A player's name as a link to their page, as safe HTML. */
+    playerLink: function (team, name, text) {
+      var e = function (s) { return String(s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); };
+      return '<a class="plink" href="' + e(window.Brand.playerHref(team, name)) + '">' + e(text === undefined ? name : text) + "</a>";
+    },
     /** The team's name with its emoji in front, as safe HTML. Anything that is not a team name comes back escaped as it is.
      *  In colorblind mode the team's code is added, so a team never depends on its colours to be told apart. */
     label: function (name) {

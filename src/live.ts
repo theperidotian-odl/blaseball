@@ -27,6 +27,12 @@ export interface LiveEvent {
   bs: [number, number, number];
   sc: number; sa: number; sh: number;
   pc?: string; pt?: number[]; n?: string;
+  /** Balls in play (from 2026-12-21's files): the fielder the ball went to (index into P). */
+  f?: number;
+  /** Who scored on the play (indexes into P), in order. */
+  sr?: number[];
+  /** Who was on each base after the play (index into P, or -1), runners left on at the third out included; absent when not known. */
+  ba?: [number, number, number];
 }
 
 export interface LiveGame {
@@ -39,6 +45,8 @@ export interface LiveGame {
   I?: string[];
   /** Jersey number of each player in `P` (-1 when the player has none). */
   N: number[];
+  /** Fielding position of each player in `P` ("C", "1B" ... "RF", "P" for pitchers, "" unknown). From 2026-12-21's files. */
+  Q?: string[];
   e: LiveEvent[];
   /** Runs per half inning, for the box score. */
   ls: { a: number[]; h: number[] };
@@ -53,8 +61,12 @@ export function buildLiveDay(buf: DayBuffer, teams: Team[]): LiveDay {
   const names = new Map<string, string>();
   const nums = new Map<string, number>();
   const teamName = new Map<string, string>();
+  const posOf = new Map<string, string>();
   for (const t of teams) {
     teamName.set(t.id, t.name);
+    for (const id of t.rotation) posOf.set(id, "P");
+    for (const id of t.bullpen) posOf.set(id, "P");
+    for (const [id, pos] of Object.entries(t.positions ?? {})) posOf.set(id, pos);
     for (const p of t.players) { names.set(p.id, p.name); if (p.number !== undefined) nums.set(p.id, p.number); }
   }
   for (const ev of EVENTS) for (const t of ev.teams) teamName.set(t.id, t.name);
@@ -63,25 +75,37 @@ export function buildLiveDay(buf: DayBuffer, teams: Team[]): LiveDay {
     const P: string[] = [];
     const I: string[] = [];
     const N: number[] = [];
+    const Q: string[] = [];
     const at = (id: string | undefined): number => {
       if (id === undefined) return -1;
       let i = idx.get(id);
-      if (i === undefined) { i = P.length; idx.set(id, i); P.push(names.get(id) ?? id); I.push(id); N.push(nums.get(id) ?? -1); }
+      if (i === undefined) { i = P.length; idx.set(id, i); P.push(names.get(id) ?? id); I.push(id); N.push(nums.get(id) ?? -1); Q.push(posOf.get(id) ?? ""); }
       return i;
     };
+    const evs = g.result.events;
+    // Bases after a play: the next play's bases before, in the same half; empty once the half is over.
+    const after = (k: number): [number, number, number] | undefined => {
+      const ev = evs[k]!, nx = evs[k + 1];
+      if (ev.basesAfter) return [at(ev.basesAfter[0] ?? undefined), at(ev.basesAfter[1] ?? undefined), at(ev.basesAfter[2] ?? undefined)];
+      if (nx && nx.inning === ev.inning && nx.half === ev.half) return [at(nx.basesBefore[0] ?? undefined), at(nx.basesBefore[1] ?? undefined), at(nx.basesBefore[2] ?? undefined)];
+      return undefined; // the half is over: who was left on is not known
+    };
     const tickMs = ((g.endSec - g.startSec) / g.ticks) * 1000;
-    const e: LiveEvent[] = g.result.events.map((ev) => ({
+    const e: LiveEvent[] = evs.map((ev, k) => ({
       t: ev.t ?? 0, i: ev.inning, b: ev.half === "top" ? 0 : 1, o: ev.outsBefore, oa: ev.outsAfter, r: ev.outcome,
       p: at(ev.pitcherId), h: at(ev.batterId), ...(ev.runnerId !== undefined ? { ru: at(ev.runnerId) } : {}),
       bs: [at(ev.basesBefore[0] ?? undefined), at(ev.basesBefore[1] ?? undefined), at(ev.basesBefore[2] ?? undefined)],
       sc: ev.scored.length, sa: ev.scoreAfter.away, sh: ev.scoreAfter.home,
       ...(ev.pitches !== undefined ? { pc: ev.pitches, ...(ev.pt ? { pt: ev.pt } : {}) } : {}),
       ...(ev.note !== undefined ? { n: ev.note } : {}),
+      ...(ev.chanceFielderId !== undefined && ev.outcome !== "HR" ? { f: at(ev.chanceFielderId) } : {}),
+      ...(ev.scored.length ? { sr: ev.scored.map((id) => at(id)) } : {}),
+      ...(((b) => (b ? { ba: b } : {}))(after(k))),
     }));
     return {
       k: g.key, ...(g.phase === "exhibition" && g.round ? { x: g.round } : {}),
       home: { id: g.homeId, n: teamName.get(g.homeId) ?? g.homeId }, away: { id: g.awayId, n: teamName.get(g.awayId) ?? g.awayId },
-      s: instantOf(buf.date, g.startSec), d: tickMs, T: g.ticks, P, I, N, e,
+      s: instantOf(buf.date, g.startSec), d: tickMs, T: g.ticks, P, I, N, Q, e,
       ls: { a: g.result.lineScore.away, h: g.result.lineScore.home }, w: g.result.winner,
     };
   });

@@ -50,7 +50,7 @@
       var P = pitcher(e.p, ps);
       P.outs += Math.max(0, e.oa - e.o);
       // The runs on a play are the lead runners (runners never pass each other), then the batter.
-      var scorers = e.r === "SB" && e.sc > 0 ? [e.ru] : [e.bs[2], e.bs[1], e.bs[0], e.h].filter(function (x) { return x !== undefined && x >= 0; }).slice(0, e.sc);
+      var scorers = e.sr ? e.sr : e.r === "SB" && e.sc > 0 ? [e.ru] : [e.bs[2], e.bs[1], e.bs[0], e.h].filter(function (x) { return x !== undefined && x >= 0; }).slice(0, e.sc);
       scorers.forEach(function (i) { batter(i, bs).r++; });
       P.r += e.sc;
       if (e.r === "SB" || e.r === "CS") { if (e.r === "SB" && e.ru !== undefined) batter(e.ru, bs).sb++; }
@@ -102,7 +102,7 @@
     box.order[side].forEach(function (i) {
       var b = box.bat[i], name = g.P[i], pos = ctx && ctx.pos[team.id + "|" + name], s = ctx && seasonLine(ctx.bat, name, team.n, playoff, ["AVG", "OPS"]);
       Object.keys(t).forEach(function (k) { t[k] += b[k]; });
-      h += '<tr><td class="l">' + num(g, i) + '<span class="bxname">' + esc(name) + "</span>" + (pos ? ' <span class="bxpos">' + esc(pos) + "</span>" : "") + "</td><td>" + b.ab + "</td><td>" + b.r + "</td><td>" + b.h + "</td><td>" + b.hr + "</td><td>" + b.rbi + "</td><td>" + b.bb + "</td><td>" + b.k + "</td><td>" + b.sb +
+      h += '<tr><td class="l">' + num(g, i) + '<span class="bxname">' + B.playerLink(team.id, name) + "</span>" + (pos ? ' <span class="bxpos">' + esc(pos) + "</span>" : "") + "</td><td>" + b.ab + "</td><td>" + b.r + "</td><td>" + b.h + "</td><td>" + b.hr + "</td><td>" + b.rbi + "</td><td>" + b.bb + "</td><td>" + b.k + "</td><td>" + b.sb +
         '</td><td class="bxs">' + (s ? rate(s.AVG, 3) : "–") + '</td><td class="bxs">' + (s ? rate(s.OPS, 3) : "–") + "</td></tr>";
     });
     if (!box.order[side].length) h += '<tr><td class="l muted" colspan="11">No one has batted yet.</td></tr>';
@@ -115,7 +115,7 @@
     box.pOrder[side].forEach(function (i) {
       var p = box.pit[i], name = g.P[i], s = ctx && seasonLine(ctx.pit, name, team.n, playoff, ["ERA"]), d = box.dec[i];
       Object.keys(t).forEach(function (k) { t[k] += p[k]; });
-      h += '<tr><td class="l">' + num(g, i) + '<span class="bxname">' + esc(name) + "</span>" + (d ? ' <span class="bxdec ' + (d === "W" ? "w" : "l") + '">(' + d + ")</span>" : "") + "</td><td>" + Math.floor(p.outs / 3) + "." + (p.outs % 3) + "</td><td>" + p.h + "</td><td>" + p.r + "</td><td>" + p.r + "</td><td>" + p.bb + "</td><td>" + p.k + "</td><td>" + p.hr + "</td><td>" + p.pc +
+      h += '<tr><td class="l">' + num(g, i) + '<span class="bxname">' + B.playerLink(team.id, name) + "</span>" + (d ? ' <span class="bxdec ' + (d === "W" ? "w" : "l") + '">(' + d + ")</span>" : "") + "</td><td>" + Math.floor(p.outs / 3) + "." + (p.outs % 3) + "</td><td>" + p.h + "</td><td>" + p.r + "</td><td>" + p.r + "</td><td>" + p.bb + "</td><td>" + p.k + "</td><td>" + p.hr + "</td><td>" + p.pc +
         '</td><td class="bxs">' + (s ? rate(s.ERA, 2) : "–") + "</td></tr>";
     });
     if (!box.pOrder[side].length) h += '<tr><td class="l muted" colspan="10">No pitches yet.</td></tr>';

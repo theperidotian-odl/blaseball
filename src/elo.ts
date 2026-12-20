@@ -12,7 +12,10 @@
 // two equal players is the league's on-base rate so far (counted before each plate appearance, so a rating never changes
 // after the fact). K = 4 per plate appearance, so a batter's game moves about as much as a team's.
 
-import type { GameLogRow } from "./stats.js";
+import { valueLabel, type GameLogRow } from "./stats.js";
+import { clockAt } from "./calendar.js";
+import { timePeriodAt } from "./factors.js";
+import { DAY_KEYS } from "./types.js";
 import type { LiveGame } from "./live.js";
 
 /**
@@ -112,7 +115,21 @@ export function idsOf(game: LiveGame, directory: Record<string, { name: string; 
 export type BvP = [number, number, number, number, number];
 /** The head to head before one live game: wins [away team, home team] in every earlier game between them (all seasons, playoffs
  *  too), and every batter-vs-pitcher line between their players from earlier games' play-by-play, keyed "<batter id>><pitcher id>". */
-export interface HeadToHead { t: [number, number]; bvp: Record<string, BvP> }
+export interface HeadToHead { t: [number, number]; bvp: Record<string, BvP>; rec?: DayTimeRecords }
+
+/**
+ * Each team's record this season (regular and playoff games before first pitch) on the game's weekday, in its time-of-day block,
+ * and on that weekday in that block: a and h are [weekday, block, both] as [wins, losses] for the away and home team.
+ */
+export interface DayTimeRecords { day: string; tod: string; a: [number, number][]; h: [number, number][] }
+
+/** The weekday and time-of-day labels of a game, by its Eastern start (as the engine's Day and Time conditions see them). */
+function dayTimeOf(date: string, startSec: number): { day: string; tod: string } {
+  const c = clockAt(date, startSec);
+  const [y, m, d] = c.date.split("-").map(Number) as [number, number, number];
+  const day = DAY_KEYS[(new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7]!;
+  return { day: valueLabel("Day", day), tod: valueLabel("Time", timePeriodAt(c.hour)) };
+}
 
 const HITS = new Set(["1B", "2B", "3B", "HR"]);
 
@@ -126,7 +143,7 @@ export function addPa(line: BvP, r: string): void {
   if (r === "BB") line[4]++;
 }
 
-export function headToHead(live: { k: string; away: string; home: string; date: string; startSec: number }[], games: GameLogRow[], plays: PlaysInput[]): Record<string, HeadToHead> {
+export function headToHead(live: { k: string; away: string; home: string; date: string; startSec: number; season?: number }[], games: GameLogRow[], plays: PlaysInput[]): Record<string, HeadToHead> {
   const before = (x: { date: string; startSec: number }, l: { date: string; startSec: number }) => x.date < l.date || (x.date === l.date && x.startSec < l.startSec);
   const out: Record<string, HeadToHead> = {};
   for (const l of live) {
@@ -147,6 +164,20 @@ export function headToHead(live: { k: string; away: string; home: string; date: 
       }
     }
     out[l.k] = { t, bvp };
+    if (l.season !== undefined) {
+      const at = dayTimeOf(l.date, l.startSec);
+      const rec: DayTimeRecords = { ...at, a: [[0, 0], [0, 0], [0, 0]], h: [[0, 0], [0, 0], [0, 0]] };
+      for (const g of games) {
+        if (g.season !== l.season || !before(g, l) || g.awayScore === g.homeScore) continue;
+        const gt = dayTimeOf(g.date, g.startSec), hits = [gt.day === at.day, gt.tod === at.tod, gt.day === at.day && gt.tod === at.tod];
+        for (const [team, line] of [[l.away, rec.a], [l.home, rec.h]] as const) {
+          if (g.away !== team && g.home !== team) continue;
+          const won = (g.away === team) === (g.awayScore > g.homeScore) ? 0 : 1;
+          hits.forEach((on, i) => { if (on) line[i]![won]++; });
+        }
+      }
+      out[l.k]!.rec = rec;
+    }
   }
   return out;
 }

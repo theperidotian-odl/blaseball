@@ -1,0 +1,22 @@
+/* Player page: header in team colours, then stats tables (season rows, career row in bold), last 10 games and awards. */
+.phead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.phead .pname { font-size: 1.5rem; font-weight: 700; }
+.phead .pnum { opacity: .8; font-variant-numeric: tabular-nums; }
+.phead .psub { font-size: 1rem; font-weight: 500; }
+.pbody { padding-bottom: 12px; }
+.pstars { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 12px 14px 4px; }
+.pscroll { overflow-x: auto; }
+.pstats { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.pstats th, .pstats td { padding: 6px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.pstats th.l, .pstats td.l { text-align: left; }
+.pstats thead th { color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; background: none; position: static; }
+.pstats tr.career td { font-weight: 700; }
+.pstats.recent td.l { white-space: normal; }
+.pstats .res { padding: 1px 6px; border-radius: 6px; white-space: nowrap; }
+.pstats .res.won { background: color-mix(in srgb, var(--tint, transparent) 22%, transparent); }
+.pstats .rcam { text-decoration: none; }
+.awlist { margin: 4px 0 8px; padding: 0 14px 0 34px; }
+.awlist li { margin: 4px 0; }
+.pbody > p.muted { padding: 0 14px; }
+.roster .pstats { table-layout: auto; }
+.roster .pstats td { overflow: visible; }

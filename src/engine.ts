@@ -522,6 +522,7 @@ export function simulateGame(
             outsBefore,
             outsAfter: st.outs,
             basesBefore,
+            basesAfter: [...st.bases] as Bases,
             batterId,
             pitcherId,
             outcome: play.outcome,

@@ -19,7 +19,7 @@
     // Fielders show batting, baserunning and defense; pitchers batting, baserunning and pitching (the file has only these three).
     function head(order) { return '<tr><th class="c"' + (order ? ' title="Batting order">Order' : ' title="Rotation spot: starters pitch 1 to 5 in turn">Spot') + '</th><th class="c" title="Jersey number">#</th><th>Pos</th><th>Player</th><th>Batting</th><th>Baserunning</th><th>' + (order ? "Defense" : "Pitching") + '</th><th>Career</th></tr>'; }
     function row(p) {
-      var h = '<tr><td class="c">' + (p.order !== undefined ? p.order : "") + '</td><td class="c jn">' + (p.num !== undefined ? esc(p.num) : "") + "</td><td>" + esc(p.pos) + "</td><td>" + esc(p.name) + "</td>";
+      var h = '<tr><td class="c">' + (p.order !== undefined ? p.order : "") + '</td><td class="c jn">' + (p.num !== undefined ? esc(p.num) : "") + "</td><td>" + esc(p.pos) + "</td><td>" + B.playerLink(t.id, p.name) + "</td>";
       if (un) h += "<td>" + stars(p.stars[0], "Batting") + "</td><td>" + stars(p.stars[1], "Baserunning") + "</td><td>" + stars(p.stars[2], p.pos === "P" ? "Pitching" : "Defense") + "</td>";
       else if (wait) h += '<td colspan="3" class="locked"><span class="lock" aria-hidden="true">🔒</span> <span data-cd>' + left() + "</span></td>";
       else h += '<td colspan="3" class="locked">Not yet</td>';

@@ -91,12 +91,86 @@
     return { b: Math.min(balls, 3), s: Math.min(strikes, 2) };
   }
 
-  function playText(g, e) {
+  // ---- Play text (MLB Gameday style): who did what, to which fielder, and what every runner did --------------------------------
+  var POS = { C: "catcher", "1B": "first baseman", "2B": "second baseman", "3B": "third baseman", SS: "shortstop", LF: "left fielder", CF: "center fielder", RF: "right fielder", P: "pitcher" };
+  var BASE = ["1st", "2nd", "3rd", "home"];
+  var VERB = { "1B": "singles", "2B": "doubles", "3B": "triples", HR: "homers", BB: "walks", GO: "grounds out", FO: "flies out", DP: "grounds into a double play", FC: "reaches on a fielder's choice" };
+  var OUTFIELD = { LF: 1, CF: 1, RF: 1 };
+  function fielderName(g, e) {
+    if (e.f === undefined || e.f < 0) return "";
+    var pos = g.Q && POS[g.Q[e.f]];
+    return (pos ? pos + " " : "") + pn(g, e.f);
+  }
+  /** The verb and fielder of a ball in play, worded for where the ball went: "doubles to left fielder X", "singles past shortstop X",
+   *  "pops out to catcher X", "lines out to center fielder X". Without a fielder (older files), the plain verb. */
+  function inPlay(g, e) {
+    var f = fielderName(g, e), q = g.Q && e.f !== undefined && e.f >= 0 ? g.Q[e.f] : "", of = !!OUTFIELD[q];
+    if (!f) return VERB[e.r];
+    switch (e.r) {
+      case "1B": case "2B": case "3B": return VERB[e.r] + (of ? " to " : " past ") + f;
+      case "GO": return (of ? "lines out to " : "grounds out to ") + f;
+      case "FO": return (of ? "flies out to " : "pops out to ") + f;
+      case "DP": return (of ? "lines into a double play, " : "grounds into a double play, ") + f;
+      case "FC": return VERB.FC + " to " + f;
+    }
+    return VERB[e.r];
+  }
+  /** Bases after play k: saved with the play, or read from the next play of the same half (older files). */
+  function basesAfter(g, k) {
+    var e = g.e[k], nx = g.e[k + 1];
+    if (e.ba) return e.ba;
+    if (nx && nx.i === e.i && nx.b === e.b) return nx.bs;
+    return null; // the half ended: who was left on is not known
+  }
+  /** The runner clauses of play k: outs on the bases, who scores and who moves up, each as a sentence. */
+  function runnerText(g, k) {
+    var e = g.e[k], after = basesAfter(g, k), out = [];
+    var scorers = e.sr ? e.sr.slice() : null;
+    if (!scorers) {
+      // older files: the runners missing afterwards, lead runner first, up to the runs scored (and the batter on a home run)
+      scorers = [];
+      if (after) for (var b = 2; b >= 0 && scorers.length < e.sc; b--) if (e.bs[b] >= 0 && after.indexOf(e.bs[b]) < 0) scorers.push(e.bs[b]);
+      if (e.r === "HR" && scorers.length < e.sc) scorers.push(e.h);
+    }
+    if (after) {
+      for (var b2 = 2; b2 >= 0; b2--) {
+        var r = e.bs[b2];
+        if (r < 0 || r === e.h || scorers.indexOf(r) >= 0) continue;
+        var now = after.indexOf(r);
+        if (now < 0) out.push(pn(g, r) + (e.r === "FO" ? " out trying to advance." : " out at " + BASE[b2 + 1] + "."));
+      }
+    }
+    scorers.forEach(function (r) { out.push(pn(g, r) + " scores."); });
+    if (after) {
+      for (var b3 = 2; b3 >= 0; b3--) {
+        var r3 = e.bs[b3];
+        if (r3 < 0 || r3 === e.h) continue;
+        var at = after.indexOf(r3);
+        if (at > b3) out.push(pn(g, r3) + " to " + BASE[at] + ".");
+      }
+    }
+    return out.join(" ");
+  }
+  function playText(g, e, k) {
     var who = pn(g, e.h);
     if (e.r === "SB") return pn(g, e.ru) + " steals a base.";
     if (e.r === "CS") return pn(g, e.ru) + " is caught stealing.";
     if (e.r === "EVENT") return e.n || "Event.";
-    return who + ": " + (LABEL[e.r] || e.r) + ".";
+    var main;
+    if (e.r === "K") main = who + " strikes out " + (e.pc && e.pc.charAt(e.pc.length - 1) === "C" ? "looking" : "swinging") + ".";
+    else if (VERB[e.r]) main = who + " " + (e.r === "BB" || e.r === "HR" ? VERB[e.r] : inPlay(g, e)) + ".";
+    else main = who + ": " + (LABEL[e.r] || e.r) + ".";
+    var rest = k === undefined ? "" : runnerText(g, k);
+    return main + (rest ? " " + rest : "");
+  }
+  /** After a scoring play k: the scoring team's win chance and its change, e.g. "DAL 64% (+7)". */
+  function chanceSwing(g, k) {
+    if (!preElo(g)) return "";
+    var e = g.e[k], prev = k > 0 ? g.e[k - 1] : null;
+    var before = winChance(g, { started: true, current: e, away: prev ? prev.sa : 0, home: prev ? prev.sh : 0 });
+    var nx = g.e[k + 1], after = nx ? winChance(g, { started: true, current: nx, away: e.sa, home: e.sh }) : (e.sa > e.sh ? 1 : 0);
+    var mine = e.b === 0, t = B.byId(mine ? g.away.id : g.home.id), p = Math.round((mine ? after : 1 - after) * 100), d = Math.round(((mine ? after : 1 - after) - (mine ? before : 1 - before)) * 100);
+    return " " + (t ? t.code : (mine ? g.away.id : g.home.id)) + " " + p + "% (" + (d >= 0 ? "+" : "−") + Math.abs(d) + ").";
   }
 
   /** The pitches of one plate appearance that have been thrown by `tick`, as feed lines. The last pitch of a finished play is left out (the play line says it). */
@@ -246,6 +320,15 @@
   // Head to head, beside the batter and pitcher: this batter against this pitcher in every game so far (earlier games from
   // data/elo.json, plus this game's plate appearances up to now), and the two teams' record against each other before today's game.
   var PAS = { K: 1, BB: 1, "1B": 1, "2B": 1, "3B": 1, HR: 1, GO: 1, FO: 1, DP: 1, FC: 1 };
+  // Each team's record this season on this weekday, in this time block, and both together (before today's first pitch).
+  function dayTime(rec, ca, ch) {
+    if (!rec) return "";
+    var labels = [rec.day + "s", rec.tod, rec.day + " " + rec.tod];
+    return labels.map(function (lbl, i) {
+      return '<div class="h2hrow"><span class="h2hk">' + esc(lbl) + "</span><b>" + esc(ca) + " " + rec.a[i][0] + "-" + rec.a[i][1] + " · " + esc(ch) + " " + rec.h[i][0] + "-" + rec.h[i][1] + "</b></div>";
+    }).join("");
+  }
+
   function headToHead(g, st, cur) {
     var hh = elo && elo.h2h && elo.h2h[g.k];
     if (!hh || !g.I) return "";
@@ -271,7 +354,7 @@
     else teams = (w[0] > w[1] ? emo(g.away.id) + esc(ca) : emo(g.home.id) + esc(ch)) + " leads " + Math.max(w[0], w[1]) + "-" + Math.min(w[0], w[1]);
     return '<div class="h2h"><span class="lbl">Head to head</span>' +
       '<div class="h2hrow"><span class="h2hk">Batter vs pitcher</span><b>' + esc(bvp) + "</b></div>" +
-      '<div class="h2hrow"><span class="h2hk">' + esc(ca) + " vs " + esc(ch) + " all-time</span><b>" + teams + "</b></div></div>";
+      '<div class="h2hrow"><span class="h2hk">' + esc(ca) + " vs " + esc(ch) + " all-time</span><b>" + teams + "</b></div>" + dayTime(hh.rec, ca, ch) + "</div>";
   }
 
   // Each team's pitcher in a finished game, with H, R, ER, BB, K and pitches (every run is earned in this league).
@@ -392,12 +475,12 @@
     // Feed, newest first.
     var lines = [], lastHalf = "";
     var all = st.done.slice();
-    all.forEach(function (e) {
+    all.forEach(function (e, k) {
       var half = halfName(e.i, e.b);
       if (half !== lastHalf) { lines.push({ k: "head", t: half }); lastHalf = half; }
       lines = lines.concat(pitchLines(e.pc, e.pt, st.tick, true));
       var scorer = e.sc > 0 && B.byId(e.b === 0 ? g.away.id : g.home.id);
-      lines.push({ k: e.sc > 0 ? "run" : "play", c: scorer && scorer.primary, t: playText(g, e) + (e.sc > 0 ? " " + e.sc + (e.sc === 1 ? " run scores." : " runs score.") + " " + g.away.n + " " + e.sa + ", " + g.home.n + " " + e.sh + "." : "") });
+      lines.push({ k: e.sc > 0 ? "run" : "play", c: scorer && scorer.primary, t: playText(g, e, k) + (e.sc > 0 ? " " + g.away.n + " " + e.sa + ", " + g.home.n + " " + e.sh + "." + chanceSwing(g, k) : "") });
     });
     if (cur) {
       var half2 = halfName(cur.i, cur.b);

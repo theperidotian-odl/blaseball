@@ -122,7 +122,7 @@ function eloSiteOf(res: ReturnType<typeof buildElo>, liveBuf?: DayBuffer) {
   const rated = (liveBuf?.games ?? []).filter((g) => g.phase !== "exhibition");
   const live = rated.map((g) => ({ k: g.key, away: g.awayId, home: g.homeId, key: gameKey(liveBuf!.date, g.startSec, g.awayId, g.homeId) }));
   const site = eloSite(res, live);
-  const h2h = headToHead(rated.map((g) => ({ k: g.key, away: g.awayId, home: g.homeId, date: liveBuf!.date, startSec: g.startSec })), res.book, res.plays);
+  const h2h = headToHead(rated.map((g) => ({ k: g.key, away: g.awayId, home: g.homeId, date: liveBuf!.date, startSec: g.startSec, season: g.season })), res.book, res.plays);
   return { ...site, h2h };
 }
 
