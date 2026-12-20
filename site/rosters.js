@@ -1,6 +1,6 @@
 // Team rosters: every team's eight fielders (in batting order) and five pitchers, with career lines, from data/roster.json.
 // Star ratings are in it only once season 1's first Thursday is over; before that it has `unlocksAt`, the time the page counts
-// down to in the rating columns. Pitchers have no order: each game's starter is drawn at random.
+// down to in the rating columns. Pitchers show their rotation spot: starters go 1 to 5 in turn.
 
 (function () {
   "use strict";
@@ -17,7 +17,7 @@
     var pitchers = t.players.filter(function (p) { return p.pos === "P"; });
     var un = data.unlocked, wait = !un && !!data.unlocksAt;
     // Fielders show batting, baserunning and defense; pitchers batting, baserunning and pitching (the file has only these three).
-    function head(order) { return '<tr><th class="c">' + (order ? "Order" : "") + '</th><th class="c" title="Jersey number">#</th><th>Pos</th><th>Player</th><th>Batting</th><th>Baserunning</th><th>' + (order ? "Defense" : "Pitching") + '</th><th>Career</th></tr>'; }
+    function head(order) { return '<tr><th class="c"' + (order ? ' title="Batting order">Order' : ' title="Rotation spot: starters pitch 1 to 5 in turn">Spot') + '</th><th class="c" title="Jersey number">#</th><th>Pos</th><th>Player</th><th>Batting</th><th>Baserunning</th><th>' + (order ? "Defense" : "Pitching") + '</th><th>Career</th></tr>'; }
     function row(p) {
       var h = '<tr><td class="c">' + (p.order !== undefined ? p.order : "") + '</td><td class="c jn">' + (p.num !== undefined ? esc(p.num) : "") + "</td><td>" + esc(p.pos) + "</td><td>" + esc(p.name) + "</td>";
       if (un) h += "<td>" + stars(p.stars[0], "Batting") + "</td><td>" + stars(p.stars[1], "Baserunning") + "</td><td>" + stars(p.stars[2], p.pos === "P" ? "Pitching" : "Defense") + "</td>";

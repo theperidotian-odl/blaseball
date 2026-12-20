@@ -73,3 +73,6 @@
 .res.won { background: color-mix(in srgb, var(--tint) 22%, var(--panel)); }
 /* The All-Star game and the Toilet Bowl */
 .evname { font-weight: 700; white-space: nowrap; }
+
+/* probable starting pitchers under a team (games not yet started) */
+.psp { display: block; color: var(--muted); font-size: .8em; font-weight: normal; white-space: nowrap; margin-top: .1em; }

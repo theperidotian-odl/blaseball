@@ -150,6 +150,8 @@ export interface UpcomingGame {
   /** The All-Star game or the Toilet Bowl: its name. `tbd` until the draft (home and away are then only placeholders); the
    *  score once it has ended (these games are not in the stats, so the schedule carries their result). */
   ev?: string; tbd?: 1; as?: number; hs?: number;
+  /** Probable starters (player ids), from the rotation, for games not yet started. */
+  asp?: string; hsp?: string;
 }
 /** A match day still to come: its date and (regular days) its games, or only the date for the playoffs. */
 export interface UpcomingDay { season: number; kind: "regular" | "playoff"; seasonDay: number; date: string; games: UpcomingGame[] }
@@ -315,18 +317,68 @@ export class League {
 
   // ---- Simulating a game (changes nothing in the league) ----
 
-  /** A random starter from the 5-man rotation: back-to-back starts and overlapping games are allowed, with no penalty. */
-  private pickStarter(team: Team, key: string): string {
+  /**
+   * Games each team has started since the rotation began (CONFIG.rotationStart), from the games revealed so far, not counting
+   * games on or after `beforeDate`. The next start goes to rotation spot (count % rotation size).
+   */
+  rotationCounts(beforeDate = "9999-12-31"): Map<string, number> {
+    const n = new Map<string, number>();
+    for (const g of this.book.games) {
+      if (g.date < CONFIG.rotationStart || g.date >= beforeDate) continue;
+      for (const t of [g.away, g.home]) n.set(t, (n.get(t) ?? 0) + 1);
+    }
+    return n;
+  }
+
+  /** The next starter in turn (see rotationCounts), moving the team's count on. */
+  private static nextInTurn(team: Team, counts: Map<string, number>): string {
+    const k = counts.get(team.id) ?? 0;
+    counts.set(team.id, k + 1);
+    return team.rotation[k % team.rotation.length]!;
+  }
+
+  /**
+   * The starter for a game: in turn from the rotation once the rotation has begun (`turns` holds the counts for the day being
+   * played); before that, and for the All-Star game and the Toilet Bowl, a random pick from the rotation.
+   */
+  private pickStarter(team: Team, key: string, date: string, turns?: Map<string, number>): string {
+    if (turns && date >= CONFIG.rotationStart) return League.nextInTurn(team, turns);
     const rng = makeRng(`${this.seed}|sp|${key}|${team.id}`);
     return team.rotation[Math.floor(rng() * team.rotation.length)]!;
   }
 
-  private simulateOne(req: PlayRequest, extra?: Map<string, Team>): GameRecord {
+  /**
+   * The schedule's probable starters: fills in `asp`/`hsp` (player ids) for every game on a day not yet started from the rotation
+   * date on, going on from the games revealed before the first of those days, in start order. Days already started are left as
+   * they are. Only regular games are covered (the playoff pairings are not known ahead).
+   */
+  private withProbables(days: UpcomingDay[]): UpcomingDay[] {
+    const lastGame = this.book.games.reduce((m, g) => (g.date > m ? g.date : m), "");
+    const from = this.open ? this.open.date : (days.find((d) => d.kind === "regular" && d.date > lastGame)?.date ?? "9999-12-31");
+    const first = from > CONFIG.rotationStart ? from : CONFIG.rotationStart;
+    // the day in progress (if any) is walked like the others: its games were simulated in this same order
+    const counts = this.rotationCounts(first);
+    return days.map((d) => {
+      if (d.kind !== "regular" || d.date < first) return d;
+      const games = d.games.map((g) => {
+        if (g.ev) return g;
+        const away = this.byId.get(g.away), home = this.byId.get(g.home);
+        if (!away || !home) return g;
+        // same order as simulateDay: home team's starter first, then the away team's
+        const hsp = League.nextInTurn(home, counts);
+        const asp = League.nextInTurn(away, counts);
+        return { ...g, asp, hsp };
+      });
+      return { ...d, games };
+    });
+  }
+
+  private simulateOne(req: PlayRequest, extra?: Map<string, Team>, turns?: Map<string, number>): GameRecord {
     const home = extra?.get(req.homeId) ?? this.byId.get(req.homeId)!;
     const away = extra?.get(req.awayId) ?? this.byId.get(req.awayId)!;
     const { date, hour } = clockAt(req.date, req.startSec);
-    const homeStarterId = this.pickStarter(home, req.key);
-    const awayStarterId = this.pickStarter(away, req.key);
+    const homeStarterId = this.pickStarter(home, req.key, req.date, turns);
+    const awayStarterId = this.pickStarter(away, req.key, req.date, turns);
 
     const pick = (team: Team, opponent: Team, isHome: boolean) => req.phase === "exhibition" ? undefined :
       this.jerseyFor?.({ team, opponent, isHome, season: req.season, day: req.day, date, hour, phase: req.phase });
@@ -438,6 +490,10 @@ export class League {
    * playoff day shows its date only. Results are never part of this.
    */
   schedulePreview(): UpcomingDay[] {
+    return this.withProbables(this.schedulePreviewRaw());
+  }
+
+  private schedulePreviewRaw(): UpcomingDay[] {
     let cursor: NextDay | undefined;
     if (this.open) {
       if (this.open.kind !== "regular") return [];
@@ -475,8 +531,12 @@ export class League {
    * season 1 is the season on the calendar; otherwise the same as schedulePreview(). Never any results.
    */
   schedule(): UpcomingDay[] {
+    return this.withProbables(this.scheduleRaw());
+  }
+
+  private scheduleRaw(): UpcomingDay[] {
     const start = this.run?.season === 1 ? this.run.startDate : this.season === 0 ? this.startDate : undefined;
-    if (!start) return this.schedulePreview();
+    if (!start) return this.schedulePreviewRaw();
     const plans = season1Plan(this.ids, makeRng(`${this.seed}|season1`));
     const out: UpcomingDay[] = [];
     let date = start;
@@ -502,6 +562,7 @@ export class League {
     const up = this.upcoming();
     const day = this.day;
     const base = { version: 1 as const, season: up.season, day, date: up.date, kind: up.kind, seasonDay: up.seasonDay };
+    const turns = this.rotationCounts(up.date); // starters in turn (from CONFIG.rotationStart on)
 
     if (up.kind === "regular") {
       const plan: DayPlan = up.season === 1
@@ -513,7 +574,7 @@ export class League {
           games.push(this.simulateOne({
             homeId: f.homeId, awayId: f.awayId, season: up.season, day, phase: "regular", date: up.date,
             startSec: slotStartSec(i), key: `s${up.season}|d${day}|slot${i}|${f.homeId}>${f.awayId}`, slot: i,
-          }));
+          }, undefined, turns));
         }
       });
       // The season's last regular day: the All-Star game and the Toilet Bowl follow, drafted from the stats before today.
@@ -539,7 +600,7 @@ export class League {
       this.simulateOne({
         homeId: req.homeId, awayId: req.awayId, season: up.season, day, phase: "playoff", date: up.date, startSec: req.startSec,
         key: `s${up.season}|po|${req.round}|${req.series}|${req.gameNo}`, round: req.round, gameNo: req.gameNo,
-      }),
+      }, undefined, turns),
     );
     const games = bracket.rounds.flatMap((r) => r.series.flatMap((s) => s.games)).sort(byFinish);
     return { ...base, slots: 0, games, bracket };

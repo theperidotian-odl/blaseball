@@ -11,6 +11,12 @@ export const CONFIG = {
    * scoring). Parks don't change play yet, so every team is neutral; set a value here once a park does. Missing = 1.
    */
   parkFactors: {} as Record<string, number>,
+  /**
+   * From this date on (YYYY-MM-DD, Eastern), each team's starters go in turn through its rotation (Rotation spot 1 to 5 on the
+   * sheet), one per regular or playoff game in the order the games start, beginning with spot 1. Before it, starters were a random
+   * pick. The All-Star game and the Toilet Bowl are not counted.
+   */
+  rotationStart: "2026-12-21",
   /** Time-of-day boons and banes count this many times over: night picks count triple, dawn picks one and a half times. Blocks not listed count once. */
   timeWeight: { night: 3, dawn: 1.5 } as Record<string, number>,
 

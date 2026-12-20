@@ -896,11 +896,21 @@ test("head-to-head tiebreak uses the more recent of the pair's two stored matchu
   }
 });
 
-test("starters: random from the 5-man rotation, back-to-back allowed", () => {
+test("starters: random from the 5-man rotation before CONFIG.rotationStart (back-to-back allowed), in turn from it", () => {
   const league = played(20, "s1", 2);
   const teams = new Map(league.teams.map((t) => [t.id, t]));
   const started = new Map<string, string[]>();
-  for (const g of league.games) {
+  const turns = new Map<string, number>();
+  const inTurn = [...league.games].filter((g) => g.phase !== "exhibition" && g.date >= CONFIG.rotationStart).sort((a, b) => a.date.localeCompare(b.date) || a.startSec - b.startSec);
+  for (const g of inTurn) {
+    for (const [tid, sp] of [[g.homeId, g.homeStarterId], [g.awayId, g.awayStarterId]] as const) {
+      const k = turns.get(tid) ?? 0;
+      assert.equal(sp, teams.get(tid)!.rotation[k % teams.get(tid)!.rotation.length], `${tid} start ${k + 1} in turn`);
+      turns.set(tid, k + 1);
+    }
+  }
+  assert.ok(inTurn.length > 0, "some games after the rotation start");
+  for (const g of league.games.filter((x) => x.date < CONFIG.rotationStart)) {
     for (const side of ["home", "away"] as const) {
       const teamId = side === "home" ? g.homeId : g.awayId;
       const sp = side === "home" ? g.homeStarterId : g.awayStarterId;

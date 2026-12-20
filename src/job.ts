@@ -352,7 +352,10 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
     if (opts.siteDataDir) {
       const days = league.schedule();
       if (days.length) {
-        writeAtomic(join(opts.siteDataDir, SCHEDULE_FILE), JSON.stringify({ v: 1, days }));
+        // probable starters go out by name (the page has no player list)
+        const nameOf = new Map(teams.flatMap((t) => t.players.map((p) => [p.id, p.name] as const)));
+        const named = days.map((d) => ({ ...d, games: d.games.map((g) => g.asp || g.hsp ? { ...g, asp: nameOf.get(g.asp ?? "") ?? "", hsp: nameOf.get(g.hsp ?? "") ?? "" } : g) }));
+        writeAtomic(join(opts.siteDataDir, SCHEDULE_FILE), JSON.stringify({ v: 1, days: named }));
         report.live = true; // the schedule is on the website, which is published again when it changes (the next day's matches appear each morning)
       }
     }

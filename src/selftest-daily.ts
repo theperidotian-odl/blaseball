@@ -307,7 +307,7 @@ test("rosters page: batting order from the start, star ratings only once season 
   assert.equal(before.unlocked, false, "one game of the day still to show");
   assert.ok(!text.includes('"stars"'), "ratings are not in the file at all");
   assert.deepStrictEqual(before.teams[0]!.players.slice(0, 8).map((x) => x.order), [1, 2, 3, 4, 5, 6, 7, 8], "batting order shown from the start");
-  assert.ok(before.teams[0]!.players.slice(8).every((x) => x.order === undefined), "pitchers have no order");
+  assert.deepStrictEqual(before.teams[0]!.players.slice(8).map((x) => x.order), [1, 2, 3, 4, 5], "pitchers carry their rotation spot");
   assert.equal(before.teams[0]!.players.length, 13, "8 fielders and 5 pitchers");
   book.games.push(game(day4.date, 999));
   const after = buildRosterPage(l.teams, book, [], sched);
@@ -493,6 +493,38 @@ test("standings page: the grid holds every matchup's last result, and the stats 
   assert.ok(files.some((f) => f.path === "standings.json"), "the data is still published for the standings and schedule pages");
   // only public things in it
   assert.ok(!json(g).includes("stats") && !json(g).includes("boons"));
+});
+
+test("rotation: from CONFIG.rotationStart each team's starters go 1 to 5 in turn, and the schedule's probable starters are the real ones", () => {
+  const l = fresh("rota");
+  const probable = new Map<string, string>(); // "date|home>away" -> "hsp|asp", as forecast before each day is simulated
+  const before = new Map<string, number>();
+  for (let d = 0; d < 30 && l.season <= 1; d++) {
+    const next = l.nextDay();
+    if (!next || next.kind !== "regular") break;
+    for (const day of l.schedule()) for (const g of day.games) if (g.hsp && !probable.has(`${day.date}|${g.home}>${g.away}`)) probable.set(`${day.date}|${g.home}>${g.away}`, `${g.hsp}|${g.asp}`);
+    const buf = l.simulateDay();
+    const teamsById = new Map(l.teams.map((t) => [t.id, t]));
+    for (const g of [...buf.games].filter((x) => x.phase === "regular").sort((a, b) => a.startSec - b.startSec)) {
+      const p = probable.get(`${buf.date}|${g.homeId}>${g.awayId}`);
+      if (buf.date < "2026-12-21") { assert.equal(p, undefined, "no probables before the rotation starts"); continue; }
+      assert.equal(p, `${g.homeStarterId}|${g.awayStarterId}`, `probables right for ${buf.date} ${g.homeId}>${g.awayId}`);
+      for (const [tid, sp] of [[g.homeId, g.homeStarterId], [g.awayId, g.awayStarterId]] as const) {
+        const k = before.get(tid) ?? 0;
+        assert.equal(sp, teamsById.get(tid)!.rotation[k % 5], `${tid} start ${k + 1} goes to spot ${(k % 5) + 1}`);
+        before.set(tid, k + 1);
+      }
+    }
+    // mid-day (a day in progress), the forecast for later days must not change
+    const mid = instantOf(buf.date, Math.min(...buf.games.map((g) => g.endSec)) + 1);
+    l.reveal(buf, mid);
+    for (const day of l.schedule()) for (const g of day.games) {
+      const k = `${day.date}|${g.home}>${g.away}`;
+      if (g.hsp && probable.has(k)) assert.equal(`${g.hsp}|${g.asp}`, probable.get(k), `same forecast mid-day for ${k}`);
+    }
+    l.reveal(buf);
+  }
+  assert.ok([...before.values()].every((n) => n >= 5), "every team went through its whole rotation");
 });
 
 console.log(`\n${passed} daily tests passed`);

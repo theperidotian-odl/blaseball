@@ -1,8 +1,8 @@
 // The team rosters page's data (data/roster.json on the website, never committed). Players and positions are always there.
 // Names, positions, jersey numbers, the batting order and career lines are always there. Star ratings are added only once
 // every game of season 1's fourth match day (the first Thursday) has been shown; until then they are not in the file at all
-// (not merely hidden), and the file says when the page expects them, for the countdown. Pitchers have no order: each game's
-// starter is drawn at random from those who did not pitch the team's last game.
+// (not merely hidden), and the file says when the page expects them, for the countdown. Pitchers' order is their rotation
+// spot: from CONFIG.rotationStart each team's starters go 1 to 5 in turn.
 //
 // Only three ratings per player go public (Peridot, 2026-12-12): fielders get batting, baserunning and defense; pitchers get
 // batting, baserunning and pitching. The other one is left out of the file, not merely hidden on the page.
@@ -24,7 +24,7 @@ export interface RosterPlayer {
   num?: number;
   /** "C", "1B" ... for fielders, "P" for the five pitchers. */
   pos: string;
-  /** Batting order (1 to 8), fielders only. */
+  /** Batting order (1 to 8) for fielders; rotation spot (1 to 5) for pitchers. */
   order?: number;
   /** Only once unlocked: three star ratings. Fielders: batting, baserunning, defense. Pitchers: batting, baserunning, pitching.
    *  The fourth rating (pitching for a fielder, defense for a pitcher) is never published (Peridot, 2026-12-12). */
@@ -105,7 +105,7 @@ export function buildRosterPage(teams: Team[], book: Book, tables: Table[], sche
   const out: RosterTeam[] = teams.map((t) => {
     const byId = new Map<string, Player>(t.players.map((p) => [p.id, p]));
     const fielders = t.lineup.map((id, i) => ({ p: byId.get(id)!, pos: t.positions?.[id] ?? "", order: i + 1 }));
-    const pitchers = t.rotation.map((id) => ({ p: byId.get(id)!, pos: "P", order: undefined }));
+    const pitchers = t.rotation.map((id, i) => ({ p: byId.get(id)!, pos: "P", order: i + 1 })); // rotation spot
     const players: RosterPlayer[] = [...fielders, ...pitchers].map(({ p, pos, order }) => {
       const line = lineOf(tables, p.name, t.name, pos === "P");
       return {

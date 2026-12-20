@@ -52,9 +52,10 @@
   function gameCells(d, g) {
     var r = resultOf(d, g), live = isLive(d, g);
     var aw = r && r.as > r.hs, hw = r && r.hs > r.as;
-    return '<td class="aw' + (aw ? ' won"' + tintOf(g.away) : '"') + ">" + label(g.away) + record(g.away) + "</td>" +
+    var sp = function (n) { return !r && !live && n ? '<span class="psp" title="Probable starting pitcher">⚾ ' + esc(n) + "</span>" : ""; };
+    return '<td class="aw' + (aw ? ' won"' + tintOf(g.away) : '"') + ">" + label(g.away) + record(g.away) + sp(g.asp) + "</td>" +
       '<td class="at' + (r ? " final" : live ? " live" : "") + '">' + (r ? '<span class="score">' + r.as + " – " + r.hs + "</span>" : live ? '<a href="live.html" class="livetag">Live</a>' : "@") + "</td>" +
-      '<td class="hm' + (hw ? ' won"' + tintOf(g.home) : '"') + ">" + label(g.home) + record(g.home) + "</td>" +
+      '<td class="hm' + (hw ? ' won"' + tintOf(g.home) : '"') + ">" + label(g.home) + record(g.home) + sp(g.hsp) + "</td>" +
       (elo || g.ev ? '<td class="fv">' + favored(g) + (r ? " " + replay(d, g, r) : "") + "</td>" : r ? '<td class="fv">' + replay(d, g, r) + "</td>" : "");
   }
 
@@ -184,6 +185,11 @@
     data.days.forEach(function (d) { d.games.forEach(function (g) { if (g.home === id || g.away === id) out.push({ d: d, g: g }); }); });
     return out.sort(function (a, b) { return instant(a.d.date, a.g.sec) - instant(b.d.date, b.g.sec); });
   }
+  // By team: the probable starters (this team's first) for a game not yet started.
+  function probs(x, home) {
+    var g = x.g; if (!g.asp || resultOf(x.d, g) || isLive(x.d, g)) return "";
+    return '<span class="psp" title="Probable starting pitchers">⚾ ' + esc(home ? g.hsp : g.asp) + " vs " + esc(home ? g.asp : g.hsp) + "</span>";
+  }
   function byTeam() {
     var all = ids();
     if (!pickedTeam || all.indexOf(pickedTeam) < 0) pickedTeam = all.indexOf(B.followed()) >= 0 ? B.followed() : all[0];
@@ -199,7 +205,7 @@
         var mine = home ? r.hs : r.as, theirs = home ? r.as : r.hs, won = mine > theirs;
         res = '<span class="res' + (won ? ' won"' + tintOf(pickedTeam) : '"') + "><b>" + (won ? "W" : "L") + "</b> " + mine + "–" + theirs + "</span> " + replay(x.d, x.g, r);
       } else if (live) res = '<a href="live.html" class="livetag">Live</a>';
-      h += "<tr><td>" + esc(dayText(x.d.date, x.g.sec)) + "</td><td>" + esc(timeText(x.d.date, x.g.sec)) + "</td><td>" + (home ? "vs" : "@") + "</td><td>" + label(opp) + record(opp) + (res ? " " + res : "") + "</td></tr>";
+      h += "<tr><td>" + esc(dayText(x.d.date, x.g.sec)) + "</td><td>" + esc(timeText(x.d.date, x.g.sec)) + "</td><td>" + (home ? "vs" : "@") + "</td><td>" + label(opp) + record(opp) + (res ? " " + res : "") + probs(x, home) + "</td></tr>";
     });
     return h + "</tbody></table>";
   }
