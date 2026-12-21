@@ -30,7 +30,7 @@
     return JSON.parse(new TextDecoder().decode(bytes));
   }
 
-  var recs = {}, orders = {};
+  var recs = {}, orders = {}, pitchers = {};
   function recOf(id) { var t = B.byId(id); return recs[id] || (t && recs[t.name]) || ""; }
   function load() {
     fetch("data/standings.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -42,8 +42,12 @@
     // Batting orders (public on the Rosters page), for the on-deck batter.
     fetch("data/roster.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.teams) return;
-      var o = {}; j.teams.forEach(function (t) { o[t.id] = (t.players || []).filter(function (p) { return p.order; }).sort(function (a, b) { return a.order - b.order; }).map(function (p) { return p.name; }); });
-      orders = o; lastHtml = "";
+      // Fielders only: a pitcher's order is his rotation spot, not a place in the batting order.
+      var o = {}, ps = {}; j.teams.forEach(function (t) {
+        o[t.id] = (t.players || []).filter(function (p) { return p.order && p.pos !== "P"; }).sort(function (a, b) { return a.order - b.order; }).map(function (p) { return p.name; });
+        (t.players || []).forEach(function (p) { if (p.pos === "P") ps[p.name] = true; });
+      });
+      orders = o; pitchers = ps; lastHtml = "";
     }).catch(function () { /* no rosters yet */ });
     fetch("data/elo.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { elo = j; lastHtml = ""; }).catch(function () { /* no ratings yet */ });
     return fetch("data/live.dat?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
@@ -395,6 +399,13 @@
     return own;
   }
 
+  /** ⚾ after a batter who is one of the league's pitchers (any rotation spot), or who has pitched for his own team today. */
+  function pitcherMark(g, st, cur, i) {
+    var own = g.P[i] && pitchers[g.P[i]];
+    if (!own) st.done.concat([cur]).forEach(function (e) { if (e.b !== cur.b && e.p === i) own = true; });
+    return own ? ' <span class="pmark" title="Pitcher" aria-label="Pitcher">⚾</span>' : "";
+  }
+
   function watch(g, now) {
     var st = stateAt(g, now), sx = statusOf(g, st, now), cur = st.current, pre = preElo(g), up = upset(g, st);
     // Each team's record (the standings as published; a game in progress is not in them yet).
@@ -448,8 +459,8 @@
       h += '<div class="sit">' + diamond(cur.bs, batT && batT.primary, plateFlash(g, st, now)) +
         '<div class="counts"><span>Balls</span>' + lamps(3, c.b) + "<span>Strikes</span>" + lamps(2, c.s) + "<span>Outs</span>" + lamps(2, cur.o, "out") + "</div>" +
         '<div class="matchup"><span class="lbl">⚾ Pitching</span><b>' + emo(cur.b === 0 ? g.home.id : g.away.id) + esc(pn(g, cur.p)) + playerElo(g, cur.p) + "</b>" +
-          '<span class="lbl">🏏 Batting</span><b>' + emo(batId) + esc(pn(g, cur.h)) + playerElo(g, cur.h) + "</b>" +
-          (function () { var d = onDeck(g, st, cur); return d >= 0 && d !== cur.h ? '<span class="lbl">🔜 On deck</span><b class="ondeck">' + emo(batId) + esc(pn(g, d)) + "</b>" : ""; })() +
+          '<span class="lbl">🏏 Batting</span><b>' + emo(batId) + esc(pn(g, cur.h)) + pitcherMark(g, st, cur, cur.h) + playerElo(g, cur.h) + "</b>" +
+          (function () { var d = onDeck(g, st, cur); return d >= 0 && d !== cur.h ? '<span class="lbl">🔜 On deck</span><b class="ondeck">' + emo(batId) + esc(pn(g, d)) + pitcherMark(g, st, cur, d) + "</b>" : ""; })() +
           "</div>" + headToHead(g, st, cur) + "</div>";
     }
     // A finished game keeps its pitchers (one per team) and their lines, where the head to head sat during the game.
