@@ -225,21 +225,30 @@ html.cb .diamond .base.plate.flash { --flash: var(--ink); }
   #view.focusing .game .winbar .wtrack { height: 16px; }
   #view.focusing .game .winbar + .feed { top: calc(2.4rem + 14px + 1.9rem + 8px); }
 }
-/* Head to head on tablets and narrow windows (601 to 1199px): always a row of its own, so it doesn't jump about as names get longer
-   or shorter, with the five records side by side (three and two where that is too tight). Until there is room for one-line records,
-   each team's record takes its own line, so every column breaks the same way. Phones and wider screens are unchanged. */
+/* Head to head: on tablets and narrow windows (601 to 1199px) always a row of its own, so it doesn't jump about as names get longer
+   or shorter. Wherever it has a wide row (there, or on a computer when it drops below the batter and pitcher), its four records sit
+   side by side (two and two where that is too tight); until there is room for one-line records, each team's record takes its own
+   line, so every column breaks the same way. Narrow beside the batter and pitcher, and on phones, it stays stacked. */
 .h2hrow .nb { white-space: nowrap; }
 .h2hrow .sep { font-style: normal; }
-@media (min-width: 601px) and (max-width: 1199px) {
+@media (min-width: 601px) {
   .h2h:not(.pitfinal) { container-type: inline-size; }
+}
+@media (min-width: 601px) and (max-width: 1199px) {
   .game.tinted .h2h:not(.pitfinal) { flex: 1 1 100%; }
+}
+@media (min-width: 601px) {
   @container (min-width: 28em) {
-    .h2hrows { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 6px 14px; }
+    .h2hrows { display: grid; grid-template-columns: repeat(2, auto); justify-content: start; gap: 6px 3em; }
     .h2hrows .h2hrow { margin: 0; }
   }
   @container (min-width: 39em) {
-    .h2hrows { grid-template-columns: repeat(5, auto); }
+    .h2hrows { grid-template-columns: repeat(4, auto); justify-content: space-between; column-gap: 14px; }
     .h2hrows .h2hk { white-space: nowrap; }
   }
   @container (min-width: 39em) and (max-width: 55.99em) { .h2hrows .nb { display: block; } .h2hrows .sep { display: none; } }
 }
+/* Batter vs pitcher: at the right end of the Batting and On deck labels, in plain case, so it takes no extra height */
+.matchup .lbl:has(.bvp) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 14px; }
+.matchup .bvp { text-transform: none; letter-spacing: 0; font-size: .8rem; color: var(--muted); white-space: nowrap; }
+.matchup .bvp b { display: inline; font-size: inherit; color: var(--ink); font-weight: 700; white-space: nowrap; }

@@ -333,11 +333,12 @@
     }).join("");
   }
 
-  function headToHead(g, st, cur) {
+  // Batter i against the pitcher on the mound: earlier games from data/elo.json plus this game's plate appearances so far.
+  // Sits at the right of the Batting and On deck labels in the matchup box.
+  function batterVsPitcher(g, st, cur, i) {
     var hh = elo && elo.h2h && elo.h2h[g.k];
-    if (!hh || !g.I) return "";
-    function emo(id) { var t = B.byId(id); return t && t.emoji ? esc(t.emoji) + " " : ""; }
-    var bid = g.I[cur.h], pid = g.I[cur.p], key = bid + ">" + pid, l = (hh.bvp[key] || [0, 0, 0, 0, 0]).slice();
+    if (!hh || !g.I || i < 0) return "";
+    var bid = g.I[i], pid = g.I[cur.p], l = (hh.bvp[bid + ">" + pid] || [0, 0, 0, 0, 0]).slice();
     st.done.forEach(function (e) {
       if (!PAS[e.r] || g.I[e.h] !== bid || g.I[e.p] !== pid) return;
       if (e.r !== "BB") l[0]++;
@@ -346,18 +347,24 @@
       if (e.r === "K") l[3]++;
       if (e.r === "BB") l[4]++;
     });
-    var bvp;
-    if (l[0] + l[4] === 0) bvp = "First Meeting";
+    var t;
+    if (l[0] + l[4] === 0) t = "First meeting";
     else {
       var avg = l[0] ? (l[1] / l[0]).toFixed(3).replace(/^0/, "") : ".000";
-      bvp = l[1] + "-for-" + l[0] + (l[2] ? ", " + l[2] + " HR" : "") + (l[3] ? ", " + l[3] + " K" : "") + (l[4] ? ", " + l[4] + " BB" : "") + " (" + avg + ")";
+      t = l[1] + "-for-" + l[0] + (l[2] ? ", " + l[2] + " HR" : "") + (l[3] ? ", " + l[3] + " K" : "") + (l[4] ? ", " + l[4] + " BB" : "") + " (" + avg + ")";
     }
+    return '<span class="bvp" title="Against this pitcher, every game so far">vs pitcher: <b>' + esc(t) + "</b></span>";
+  }
+
+  function headToHead(g, st, cur) {
+    var hh = elo && elo.h2h && elo.h2h[g.k];
+    if (!hh || !g.I) return "";
+    function emo(id) { var t = B.byId(id); return t && t.emoji ? esc(t.emoji) + " " : ""; }
     var A = B.byId(g.away.id), H = B.byId(g.home.id), ca = A ? A.code : g.away.id, ch = H ? H.code : g.home.id, w = hh.t, teams;
     if (w[0] + w[1] === 0) teams = "First Meeting";
     else if (w[0] === w[1]) teams = "Tied " + w[0] + "-" + w[1];
     else teams = (w[0] > w[1] ? emo(g.away.id) + esc(ca) : emo(g.home.id) + esc(ch)) + " leads " + Math.max(w[0], w[1]) + "-" + Math.min(w[0], w[1]);
     return '<div class="h2h"><span class="lbl">Head to head</span><div class="h2hrows">' +
-      '<div class="h2hrow"><span class="h2hk">Batter vs pitcher</span><b>' + esc(bvp).replace(/ (\(\S+\))$/, ' <span class="nb">$1</span>') + "</b></div>" +
       '<div class="h2hrow"><span class="h2hk">' + esc(ca) + " vs " + esc(ch) + " all-time</span><b>" + teams + "</b></div>" + dayTime(hh.rec, ca, ch) + "</div></div>";
   }
 
@@ -459,8 +466,8 @@
       h += '<div class="sit">' + diamond(cur.bs, batT && batT.primary, plateFlash(g, st, now)) +
         '<div class="counts"><span>Balls</span>' + lamps(3, c.b) + "<span>Strikes</span>" + lamps(2, c.s) + "<span>Outs</span>" + lamps(2, cur.o, "out") + "</div>" +
         '<div class="matchup"><span class="lbl">⚾ Pitching</span><b>' + emo(cur.b === 0 ? g.home.id : g.away.id) + esc(pn(g, cur.p)) + playerElo(g, cur.p) + "</b>" +
-          '<span class="lbl">🏏 Batting</span><b>' + emo(batId) + esc(pn(g, cur.h)) + pitcherMark(g, st, cur, cur.h) + playerElo(g, cur.h) + "</b>" +
-          (function () { var d = onDeck(g, st, cur); return d >= 0 && d !== cur.h ? '<span class="lbl">🔜 On deck</span><b class="ondeck">' + emo(batId) + esc(pn(g, d)) + pitcherMark(g, st, cur, d) + "</b>" : ""; })() +
+          '<span class="lbl">🏏 Batting' + batterVsPitcher(g, st, cur, cur.h) + '</span><b>'  + emo(batId) + esc(pn(g, cur.h)) + pitcherMark(g, st, cur, cur.h) + playerElo(g, cur.h) + "</b>" +
+          (function () { var d = onDeck(g, st, cur); return d >= 0 && d !== cur.h ? '<span class="lbl">🔜 On deck' + batterVsPitcher(g, st, cur, d) + '</span><b class="ondeck">' + emo(batId) + esc(pn(g, d)) + pitcherMark(g, st, cur, d) + "</b>" : ""; })() +
           "</div>" + headToHead(g, st, cur) + "</div>";
     }
     // A finished game keeps its pitchers (one per team) and their lines, where the head to head sat during the game.
