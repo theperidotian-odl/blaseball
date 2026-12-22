@@ -334,7 +334,7 @@
   }
 
   // Batter i against the pitcher on the mound: earlier games from data/elo.json plus this game's plate appearances so far.
-  // Sits at the right of the Batting and On deck labels in the matchup box.
+  // Sits at the right of the batter's and on-deck batter's names in the matchup box.
   function batterVsPitcher(g, st, cur, i) {
     var hh = elo && elo.h2h && elo.h2h[g.k];
     if (!hh || !g.I || i < 0) return "";
@@ -466,8 +466,8 @@
       h += '<div class="sit">' + diamond(cur.bs, batT && batT.primary, plateFlash(g, st, now)) +
         '<div class="counts"><span>Balls</span>' + lamps(3, c.b) + "<span>Strikes</span>" + lamps(2, c.s) + "<span>Outs</span>" + lamps(2, cur.o, "out") + "</div>" +
         '<div class="matchup"><span class="lbl">⚾ Pitching</span><b>' + emo(cur.b === 0 ? g.home.id : g.away.id) + esc(pn(g, cur.p)) + playerElo(g, cur.p) + "</b>" +
-          '<span class="lbl">🏏 Batting' + batterVsPitcher(g, st, cur, cur.h) + '</span><b>'  + emo(batId) + esc(pn(g, cur.h)) + pitcherMark(g, st, cur, cur.h) + playerElo(g, cur.h) + "</b>" +
-          (function () { var d = onDeck(g, st, cur); return d >= 0 && d !== cur.h ? '<span class="lbl">🔜 On deck' + batterVsPitcher(g, st, cur, d) + '</span><b class="ondeck">' + emo(batId) + esc(pn(g, d)) + pitcherMark(g, st, cur, d) + "</b>" : ""; })() +
+          '<span class="lbl">🏏 Batting</span><b class="hasbvp"><span>' + emo(batId) + esc(pn(g, cur.h)) + pitcherMark(g, st, cur, cur.h) + playerElo(g, cur.h) + "</span>" + batterVsPitcher(g, st, cur, cur.h) + "</b>" +
+          (function () { var d = onDeck(g, st, cur); return d >= 0 && d !== cur.h ? '<span class="lbl">🔜 On deck</span><b class="ondeck hasbvp"><span>' + emo(batId) + esc(pn(g, d)) + pitcherMark(g, st, cur, d) + "</span>" + batterVsPitcher(g, st, cur, d) + "</b>" : ""; })() +
           "</div>" + headToHead(g, st, cur) + "</div>";
     }
     // A finished game keeps its pitchers (one per team) and their lines, where the head to head sat during the game.
