@@ -1,4 +1,4 @@
-// Tests for the homunculus (homunculus.ts): starts at 1 everywhere (Patheticism at 99, going down), a 50% chance of +1 in every attribute after each game, stops at the best.
+// Tests for the homunculus (homunculus.ts): starts at 1 everywhere (Patheticism at 99, going down), +1d6 in a random attribute and a 10% chance of +1 in every attribute after each game, stops at the best.
 
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { instantOf } from "./clock.js";
 import { makeSampleLeague } from "./data/sample.js";
 import { placeHomunculus, worstFirst } from "./homunculus-setup.js";
-import { REVERSED, grown, growthLog, homunculusGames, startPoints } from "./homunculus.js";
+import { GROWTH_CHANCE, GROWTH_DIE, REVERSED, grown, growthLog, homunculusGames, startPoints } from "./homunculus.js";
 import { runJob } from "./job.js";
 import { League } from "./league.js";
 import type { PublicData } from "./publicdata.js";
@@ -54,21 +54,20 @@ function withHomunculus(table: string[][], team: string): string[][] {
   })];
 }
 
-test("growth: after each game every attribute has its own 50% chance of +1, and nobody else grows", () => {
+test("growth: after each game 1d6 to one attribute, plus a 10% chance of +1 for every attribute; nobody else grows", () => {
   assert.equal(sum(grown(hom, 0, "s")), 26);
-  const log = growthLog(hom, 120, "s");
-  assert.equal(log.length, 120);
-  const gains = log.reduce((n, g) => n + g.stats.length, 0);
-  assert.ok(Math.abs(gains / (120 * 26) - 0.5) < 0.04);
-  for (const s of STAT_NAMES) {
-    const n = log.filter((g) => g.stats.includes(s)).length;
-    assert.ok(n > 35 && n < 85, `${s} improved ${n} times`);
-  }
-  assert.ok(log.every((g) => new Set(g.stats).size === g.stats.length)); // never more than 1 a game each
-  assert.equal(sum(grown(hom, 120, "s")), 26 + gains);
-  assert.deepEqual(growthLog(hom, 60, "s"), log.slice(0, 60)); // earlier gains never change
+  const log = growthLog(hom, 200, "s");
+  assert.equal(log.length, 200);
+  assert.deepEqual([...new Set(log.map((g) => g.die.points))].sort(), Array.from({ length: GROWTH_DIE }, (_, i) => i + 1));
+  assert.equal(new Set(log.map((g) => g.die.stat)).size, 26);
+  const extra = log.reduce((n, g) => n + g.extra.length, 0);
+  assert.ok(Math.abs(extra / (200 * 26) - GROWTH_CHANCE) < 0.02);
+  assert.ok(STAT_NAMES.every((s) => log.some((g) => g.extra.includes(s))));
+  assert.ok(log.some((g) => g.extra.includes(g.die.stat))); // the picked attribute can get the extra point too
+  assert.equal(sum(grown(hom, 200, "s")), 26 + extra + log.reduce((n, g) => n + g.die.points, 0));
+  assert.deepEqual(growthLog(hom, 90, "s"), log.slice(0, 90)); // earlier gains never change
   const { homunculus: _h, ...plain } = hom;
-  assert.equal(grown(plain, 120, "s"), plain);
+  assert.equal(grown(plain, 200, "s"), plain);
   assert.equal(sum(hom), 26); // the starting row is left alone
 });
 
