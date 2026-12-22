@@ -1,4 +1,4 @@
-// Tests for the homunculus (homunculus.ts): starts at 1 everywhere (Patheticism at 99, going down), +1d6 in a random attribute after each game, stops at the best.
+// Tests for the homunculus (homunculus.ts): starts at 1 everywhere (Patheticism at 99, going down), a 50% chance of +1 in every attribute after each game, stops at the best.
 
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { instantOf } from "./clock.js";
 import { makeSampleLeague } from "./data/sample.js";
 import { placeHomunculus, worstFirst } from "./homunculus-setup.js";
-import { GROWTH_DIE, REVERSED, grown, growthLog, homunculusGames, startPoints } from "./homunculus.js";
+import { REVERSED, grown, growthLog, homunculusGames, startPoints } from "./homunculus.js";
 import { runJob } from "./job.js";
 import { League } from "./league.js";
 import type { PublicData } from "./publicdata.js";
@@ -54,24 +54,28 @@ function withHomunculus(table: string[][], team: string): string[][] {
   })];
 }
 
-test("growth: one attribute per game, 1 to 6 points, nobody else grows", () => {
+test("growth: after each game every attribute has its own 50% chance of +1, and nobody else grows", () => {
   assert.equal(sum(grown(hom, 0, "s")), 26);
-  const log = growthLog(hom, 300, "s");
-  assert.equal(log.length, 300);
-  assert.ok(log.every((g) => g.points >= 1 && g.points <= GROWTH_DIE));
-  assert.equal(new Set(log.map((g) => g.points)).size, 6);
-  assert.equal(new Set(log.map((g) => g.stat)).size, 26);
-  assert.equal(sum(grown(hom, 300, "s")), 26 + log.reduce((n, g) => n + g.points, 0));
-  assert.deepEqual(growthLog(hom, 120, "s"), log.slice(0, 120)); // earlier gains never change
+  const log = growthLog(hom, 120, "s");
+  assert.equal(log.length, 120);
+  const gains = log.reduce((n, g) => n + g.stats.length, 0);
+  assert.ok(Math.abs(gains / (120 * 26) - 0.5) < 0.04);
+  for (const s of STAT_NAMES) {
+    const n = log.filter((g) => g.stats.includes(s)).length;
+    assert.ok(n > 35 && n < 85, `${s} improved ${n} times`);
+  }
+  assert.ok(log.every((g) => new Set(g.stats).size === g.stats.length)); // never more than 1 a game each
+  assert.equal(sum(grown(hom, 120, "s")), 26 + gains);
+  assert.deepEqual(growthLog(hom, 60, "s"), log.slice(0, 60)); // earlier gains never change
   const { homunculus: _h, ...plain } = hom;
-  assert.equal(grown(plain, 300, "s"), plain);
+  assert.equal(grown(plain, 120, "s"), plain);
   assert.equal(sum(hom), 26); // the starting row is left alone
 });
 
 test("growth: stops for good when the first attribute reaches its best, and never passes it", () => {
   for (const seed of ["a", "b", "c", "d"]) {
     const p = grown(hom, 5000, seed);
-    assert.equal(STAT_NAMES.filter((s) => p.stats[s] === (REVERSED.has(s) ? 0 : 1)).length, 1);
+    assert.equal(STAT_NAMES.filter((s) => p.stats[s] === (REVERSED.has(s) ? 0 : 1)).length >= 1, true);
     assert.ok(STAT_NAMES.every((s) => p.stats[s] >= 0 && p.stats[s] <= 1));
     assert.deepEqual(p, grown(hom, 9000, seed));
   }
