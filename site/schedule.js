@@ -86,6 +86,12 @@
   }
   function todayET() { return new Date().toLocaleDateString("en-CA", { timeZone: ET }); }
 
+  // Today first, then the days to come; days already played go to the bottom, the latest of them first.
+  function todayFirst(days) {
+    var t = todayET();
+    return days.filter(function (d) { return d.date >= t; }).concat(days.filter(function (d) { return d.date < t; }).reverse());
+  }
+
   function status(d) {
     var t = todayET();
     if (d.kind === "playoff" && !d.games.length) return d.date < t ? "played" : d.date === t ? "today" : "";
@@ -98,9 +104,8 @@
   function head(d) { return d.kind === "playoff" ? "Season " + d.season + " playoffs" : "Season " + d.season + ", match day " + d.seasonDay; }
 
   function byDay() {
-    var t = todayET(), firstOpen = -1;
-    data.days.forEach(function (d, i) { if (firstOpen < 0 && d.date >= t) firstOpen = i; });
-    return data.days.map(function (d, i) {
+    var days = todayFirst(data.days), firstOpen = days[0].date >= todayET() ? 0 : -1;
+    return days.map(function (d, i) {
       var open = openDays && d.date in openDays ? openDays[d.date] : i === firstOpen;
       var h = '<details class="sday" data-date="' + esc(d.date) + '"' + (open ? " open" : "") + "><summary><b>" + esc(dayText(d.date, d.games[0] ? d.games[0].sec : 43200)) + "</b> · " + esc(head(d)) + tag(d) + "</summary>";
       if (d.kind === "playoff") return h + bracket(d) + "</details>";
@@ -182,8 +187,11 @@
   }
   function gamesOf(id) {
     var out = [];
-    data.days.forEach(function (d) { d.games.forEach(function (g) { if (g.home === id || g.away === id) out.push({ d: d, g: g }); }); });
-    return out.sort(function (a, b) { return instant(a.d.date, a.g.sec) - instant(b.d.date, b.g.sec); });
+    todayFirst(data.days).forEach(function (d) {
+      d.games.filter(function (g) { return g.home === id || g.away === id; }).sort(function (a, b) { return a.sec - b.sec; })
+        .forEach(function (g) { out.push({ d: d, g: g }); });
+    });
+    return out;
   }
   // By team: the probable starters (this team's first) for a game not yet started.
   function probs(x, home) {
@@ -217,7 +225,7 @@
       logAsked = true;
       get("game-log.json").then(function (l) { log = l; }).catch(function () { log = null; }).then(function () { if (mode === "grid") draw(); });
     }
-    return DayCards.render(data, log) + '<p class="note">Away team on the left, home team on the right. The winner is in bold on a tint of its own colour; – means the game has not finished yet. Press 🎥 to watch a game again. Hide tucks a day away on this device.</p>';
+    return DayCards.render(Object.assign({}, data, { days: todayFirst(data.days) }), log) + '<p class="note">Away team on the left, home team on the right. The winner is in bold on a tint of its own colour; – means the game has not finished yet. Press 🎥 to watch a game again. Hide tucks a day away on this device.</p>';
   }
 
   var openDays = null; // which match days the viewer has opened or closed, kept across refreshes
