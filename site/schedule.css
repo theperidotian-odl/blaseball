@@ -76,3 +76,5 @@
 
 /* probable starting pitchers under a team (games not yet started) */
 .psp { display: block; color: var(--muted); font-size: .8em; font-weight: normal; white-space: nowrap; margin-top: .1em; }
+.sprec { white-space: nowrap; }
+@media (max-width: 700px) { .psp { white-space: normal; } } /* phones: the record drops under the name instead of running into the next column */

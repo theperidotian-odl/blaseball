@@ -39,6 +39,27 @@
       results[r[c.Date] + "|" + secOf(r[c.Start]) + "|" + idOf(r[c.Away]) + "|" + idOf(r[c.Home])] = { as: r[c["Away score"]], hs: r[c["Home score"]] };
     });
   }
+  // A starter's record this regular season, from the same game log: the win or loss goes to each team's starter, as on League stats.
+  var spRec = {};
+  function indexPitchers() {
+    spRec = {};
+    if (!log) return;
+    var c = {}; log.header.forEach(function (n, i) { c[n] = i; });
+    var add = function (season, team, who, won) {
+      var k = season + "|" + team + "|" + who, e = spRec[k] || (spRec[k] = [0, 0]);
+      e[won ? 0 : 1]++;
+    };
+    log.rows.forEach(function (r) {
+      if (r[c.Phase] !== "Regular") return;
+      var as = r[c["Away score"]], hs = r[c["Home score"]];
+      add(r[c.Season], idOf(r[c.Away]), r[c["Away starter"]], as > hs);
+      add(r[c.Season], idOf(r[c.Home]), r[c["Home starter"]], hs > as);
+    });
+  }
+  function starter(d, team, who) {
+    var e = spRec[d.season + "|" + team + "|" + who] || [0, 0];
+    return esc(who) + (log && !(B.byId(team) && B.byId(team).event) ? ' <span class="sprec" title="Win-loss record this season">(' + e[0] + "-" + e[1] + ")</span>" : "");
+  }
   function resultOf(d, g) {
     if (g.ev) return typeof g.as === "number" ? { as: g.as, hs: g.hs } : null; // the All-Star game and the Toilet Bowl carry their own score
     return results[d.date + "|" + g.sec + "|" + g.away + "|" + g.home] || null; }
@@ -52,10 +73,10 @@
   function gameCells(d, g) {
     var r = resultOf(d, g), live = isLive(d, g);
     var aw = r && r.as > r.hs, hw = r && r.hs > r.as;
-    var sp = function (n) { return !r && !live && n ? '<span class="psp" title="Probable starting pitcher">⚾ ' + esc(n) + "</span>" : ""; };
-    return '<td class="aw' + (aw ? ' won"' + tintOf(g.away) : '"') + ">" + label(g.away) + record(g.away) + sp(g.asp) + "</td>" +
+    var sp = function (n, team) { return !r && !live && n ? '<span class="psp" title="Probable starting pitcher">⚾ ' + starter(d, team, n) + "</span>" : ""; };
+    return '<td class="aw' + (aw ? ' won"' + tintOf(g.away) : '"') + ">" + label(g.away) + record(g.away) + sp(g.asp, g.away) + "</td>" +
       '<td class="at' + (r ? " final" : live ? " live" : "") + '">' + (r ? '<span class="score">' + r.as + " – " + r.hs + "</span>" : live ? '<a href="live.html" class="livetag">Live</a>' : "@") + "</td>" +
-      '<td class="hm' + (hw ? ' won"' + tintOf(g.home) : '"') + ">" + label(g.home) + record(g.home) + sp(g.hsp) + "</td>" +
+      '<td class="hm' + (hw ? ' won"' + tintOf(g.home) : '"') + ">" + label(g.home) + record(g.home) + sp(g.hsp, g.home) + "</td>" +
       (elo || g.ev ? '<td class="fv">' + favored(g) + (r ? " " + replay(d, g, r) : "") + "</td>" : r ? '<td class="fv">' + replay(d, g, r) + "</td>" : "");
   }
 
@@ -196,7 +217,7 @@
   // By team: the probable starters (this team's first) for a game not yet started.
   function probs(x, home) {
     var g = x.g; if (!g.asp || resultOf(x.d, g) || isLive(x.d, g)) return "";
-    return '<span class="psp" title="Probable starting pitchers">⚾ ' + esc(home ? g.hsp : g.asp) + " vs " + esc(home ? g.asp : g.hsp) + "</span>";
+    return '<span class="psp" title="Probable starting pitchers">⚾ ' + (home ? starter(x.d, g.home, g.hsp) + " vs " + starter(x.d, g.away, g.asp) : starter(x.d, g.away, g.asp) + " vs " + starter(x.d, g.home, g.hsp)) + "</span>";
   }
   function byTeam() {
     var all = ids();
@@ -230,7 +251,7 @@
 
   var openDays = null; // which match days the viewer has opened or closed, kept across refreshes
   function draw() {
-    indexResults();
+    indexResults(); indexPitchers();
     if (!data || !data.days.length) { view.innerHTML = '<p class="muted">The schedule is not published yet.</p>'; return; }
     var shown = view.querySelectorAll("details.sday");
     if (shown.length) { openDays = {}; shown.forEach(function (x) { openDays[x.dataset.date] = x.open; }); }
