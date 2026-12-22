@@ -225,3 +225,21 @@ html.cb .diamond .base.plate.flash { --flash: var(--ink); }
   #view.focusing .game .winbar .wtrack { height: 16px; }
   #view.focusing .game .winbar + .feed { top: calc(2.4rem + 14px + 1.9rem + 8px); }
 }
+/* Head to head on tablets and narrow windows (601 to 1199px): always a row of its own, so it doesn't jump about as names get longer
+   or shorter, with the five records side by side (three and two where that is too tight). Until there is room for one-line records,
+   each team's record takes its own line, so every column breaks the same way. Phones and wider screens are unchanged. */
+.h2hrow .nb { white-space: nowrap; }
+.h2hrow .sep { font-style: normal; }
+@media (min-width: 601px) and (max-width: 1199px) {
+  .h2h:not(.pitfinal) { container-type: inline-size; }
+  .game.tinted .h2h:not(.pitfinal) { flex: 1 1 100%; }
+  @container (min-width: 28em) {
+    .h2hrows { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 6px 14px; }
+    .h2hrows .h2hrow { margin: 0; }
+  }
+  @container (min-width: 39em) {
+    .h2hrows { grid-template-columns: repeat(5, auto); }
+    .h2hrows .h2hk { white-space: nowrap; }
+  }
+  @container (min-width: 39em) and (max-width: 55.99em) { .h2hrows .nb { display: block; } .h2hrows .sep { display: none; } }
+}

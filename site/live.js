@@ -329,7 +329,7 @@
     if (!rec) return "";
     var labels = [rec.day + "s", rec.tod, rec.day + " " + rec.tod];
     return labels.map(function (lbl, i) {
-      return '<div class="h2hrow"><span class="h2hk">' + esc(lbl) + "</span><b>" + esc(ca) + " " + rec.a[i][0] + "-" + rec.a[i][1] + " · " + esc(ch) + " " + rec.h[i][0] + "-" + rec.h[i][1] + "</b></div>";
+      return '<div class="h2hrow"><span class="h2hk">' + esc(lbl) + "</span><b><span class=\"nb\">" + esc(ca) + " " + rec.a[i][0] + "-" + rec.a[i][1] + "<i class=\"sep\"> ·</i></span> <span class=\"nb\">" + esc(ch) + " " + rec.h[i][0] + "-" + rec.h[i][1] + "</span></b></div>";
     }).join("");
   }
 
@@ -356,9 +356,9 @@
     if (w[0] + w[1] === 0) teams = "First Meeting";
     else if (w[0] === w[1]) teams = "Tied " + w[0] + "-" + w[1];
     else teams = (w[0] > w[1] ? emo(g.away.id) + esc(ca) : emo(g.home.id) + esc(ch)) + " leads " + Math.max(w[0], w[1]) + "-" + Math.min(w[0], w[1]);
-    return '<div class="h2h"><span class="lbl">Head to head</span>' +
-      '<div class="h2hrow"><span class="h2hk">Batter vs pitcher</span><b>' + esc(bvp) + "</b></div>" +
-      '<div class="h2hrow"><span class="h2hk">' + esc(ca) + " vs " + esc(ch) + " all-time</span><b>" + teams + "</b></div>" + dayTime(hh.rec, ca, ch) + "</div>";
+    return '<div class="h2h"><span class="lbl">Head to head</span><div class="h2hrows">' +
+      '<div class="h2hrow"><span class="h2hk">Batter vs pitcher</span><b>' + esc(bvp).replace(/ (\(\S+\))$/, ' <span class="nb">$1</span>') + "</b></div>" +
+      '<div class="h2hrow"><span class="h2hk">' + esc(ca) + " vs " + esc(ch) + " all-time</span><b>" + teams + "</b></div>" + dayTime(hh.rec, ca, ch) + "</div></div>";
   }
 
   // Each team's pitcher in a finished game, with H, R, ER, BB, K and pitches (every run is earned in this league).
