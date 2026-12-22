@@ -1,8 +1,9 @@
-// The Homunculus: a player who starts at 1 in every attribute and grows by playing (Peridot, 2026-12-22, a test run).
+// The Homunculus: a player who starts at the bottom in every attribute and grows by playing (Peridot, 2026-12-22, a test run).
 //
-// After each game they play they gain 1d4 points in one attribute picked at random from all 26. Growth stops for good once any
-// attribute reaches 100. Mark a player with "yes" in the Players tab's optional Homunculus column; their row holds the STARTING
-// attributes (1 in each) and is never written back to.
+// After each game they play they gain 1d6 points in one attribute picked at random from all 26. Growth stops for good once any
+// attribute reaches its best. A higher Patheticism is worse, so it works in reverse: it starts at 99, gains lower it, and its
+// best is 0. Mark a player with "yes" in the Players tab's optional Homunculus column; their row holds the STARTING attributes
+// and is never written back to. homunculus-setup.ts makes that row.
 //
 // Nothing is saved: the attributes are worked out from the starting row, the league's private seed and the number of games they
 // have played (from the stats book), so running a day again always gives the same player. The All-Star game and the Toilet Bowl
@@ -14,9 +15,18 @@ import type { Book } from "./stats.js";
 import { STAT_NAMES, type Player, type StatName, type Stats, type Team } from "./types.js";
 
 /** Sides on the growth die. */
-export const GROWTH_DIE = 4;
+export const GROWTH_DIE = 6;
 
+/** Attributes a homunculus improves by lowering (Peridot, 2026-12-22). */
+export const REVERSED: ReadonlySet<StatName> = new Set<StatName>(["patheticism"]);
+/** Starting points: 1 from the worst end in every attribute. */
+export const startPoints = (s: StatName): number => (REVERSED.has(s) ? CONFIG.statScale - 1 : 1);
+
+/** `points` is what was gained; a reversed attribute goes down by that much. */
 export interface Growth { game: number; stat: StatName; points: number }
+
+/** Points left before an attribute is at its best. */
+const room = (s: StatName, now: number): number => (REVERSED.has(s) ? now : CONFIG.statScale - now);
 
 const points = (v: number): number => Math.round(v * CONFIG.statScale);
 
@@ -25,11 +35,11 @@ export function growthLog(player: Player, games: number, seed: string): Growth[]
   const now = Object.fromEntries(STAT_NAMES.map((s) => [s, points(player.stats[s])])) as Record<StatName, number>;
   const out: Growth[] = [];
   for (let game = 1; game <= games; game++) {
-    if (STAT_NAMES.some((s) => now[s] >= CONFIG.statScale)) break;
+    if (STAT_NAMES.some((s) => room(s, now[s]) <= 0)) break;
     const rng = makeRng(`${seed}|homunculus|${player.id}|${game}`);
     const stat = STAT_NAMES[Math.floor(rng() * STAT_NAMES.length)]!;
-    const gain = Math.min(1 + Math.floor(rng() * GROWTH_DIE), CONFIG.statScale - now[stat]);
-    now[stat] += gain;
+    const gain = Math.min(1 + Math.floor(rng() * GROWTH_DIE), room(stat, now[stat]));
+    now[stat] += REVERSED.has(stat) ? -gain : gain;
     out.push({ game, stat, points: gain });
   }
   return out;
@@ -39,7 +49,7 @@ export function growthLog(player: Player, games: number, seed: string): Growth[]
 export function grown(player: Player, games: number, seed: string): Player {
   if (!player.homunculus) return player;
   const total = Object.fromEntries(STAT_NAMES.map((s) => [s, points(player.stats[s])])) as Record<StatName, number>;
-  for (const g of growthLog(player, games, seed)) total[g.stat] += g.points;
+  for (const g of growthLog(player, games, seed)) total[g.stat] += REVERSED.has(g.stat) ? -g.points : g.points;
   return { ...player, stats: Object.fromEntries(STAT_NAMES.map((s) => [s, total[s] / CONFIG.statScale])) as Stats };
 }
 

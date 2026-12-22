@@ -57,11 +57,13 @@ Free agents are left as they are. Discord template fields: `{numbered}` (hitter 
 ## Homunculus
 
 A player with `yes` in the Players tab's optional **Homunculus** column grows by playing. Their row holds the attributes they
-start with (1 in each). After every game they play, one attribute picked at random from all 26 goes up by 1d4, until one reaches
-100; then growth stops for good. The next game, even on the same day, uses the new attributes. The sheet row is never changed:
+start with: 1 in each, and 99 in Patheticism, where lower is better. After every game they play, one attribute picked at random from
+all 26 improves by 1d6 (Patheticism goes down), until one reaches its best; then growth stops for good. The next game, even on the same day, uses the new attributes. The sheet row is never changed:
 the attributes are worked out from the row, the private seed and the games played, so give a homunculus a new ID and do not reuse
 one. The All-Star game and the Toilet Bowl do not count. Swap a homunculus in or out only between match days (after the last game
-is shown), like any roster change. The code is in `src/homunculus.ts`.
+is shown), like any roster change. `npm run sheet -- homunculus` makes the new
+tab: the homunculus takes the spot of the team's worst fielder (lowest OPS this season) or pitcher (highest ERA), who becomes a free
+agent, and gets random boons and banes. The code is in `src/homunculus.ts` and `src/homunculus-setup.ts`.
 
 ## Schedule page
 
