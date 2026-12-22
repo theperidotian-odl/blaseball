@@ -19,6 +19,7 @@ import { clockAt, nextMatchDay, weekdayIndex } from "./calendar.js";
 import { instantOf } from "./clock.js";
 import { CONFIG } from "./config.js";
 import { simulateGame, validateTeam } from "./engine.js";
+import { grownTeam, homunculusGames } from "./homunculus.js";
 import { makeRng } from "./rng.js";
 import { playBracket, type Bracket, type TimedGame } from "./playoffs.js";
 import {
@@ -315,6 +316,12 @@ export class League {
     return last.homeScore > last.awayScore ? last.homeId : last.awayId;
   };
 
+  /** The teams with every homunculus as they are after the games revealed so far (for the rosters page's stars). */
+  currentTeams(): Team[] {
+    const played = homunculusGames(this.teams, this.book);
+    return this.teams.map((t) => grownTeam(t, played, this.seed));
+  }
+
   // ---- Simulating a game (changes nothing in the league) ----
 
   /**
@@ -373,9 +380,9 @@ export class League {
     });
   }
 
-  private simulateOne(req: PlayRequest, extra?: Map<string, Team>, turns?: Map<string, number>): GameRecord {
-    const home = extra?.get(req.homeId) ?? this.byId.get(req.homeId)!;
-    const away = extra?.get(req.awayId) ?? this.byId.get(req.awayId)!;
+  private simulateOne(req: PlayRequest, extra?: Map<string, Team>, turns?: Map<string, number>, played = new Map<string, number>()): GameRecord {
+    const home = grownTeam(extra?.get(req.homeId) ?? this.byId.get(req.homeId)!, played, this.seed);
+    const away = grownTeam(extra?.get(req.awayId) ?? this.byId.get(req.awayId)!, played, this.seed);
     const { date, hour } = clockAt(req.date, req.startSec);
     const homeStarterId = this.pickStarter(home, req.key, req.date, turns);
     const awayStarterId = this.pickStarter(away, req.key, req.date, turns);
@@ -391,6 +398,14 @@ export class League {
       ...(homeJersey !== undefined ? { homeJersey } : {}),
       ...(awayJersey !== undefined ? { awayJersey } : {}),
     });
+
+    // a homunculus grows after each game played, so the next game today is played with the gain
+    if (req.phase !== "exhibition") {
+      for (const id of [...home.lineup, homeStarterId, ...away.lineup, awayStarterId]) {
+        const n = played.get(id);
+        if (n !== undefined) played.set(id, n + 1);
+      }
+    }
 
     const tickSec = req.phase === "regular" ? CONFIG.schedule.regularTickSeconds : CONFIG.schedule.playoffTickSeconds;
     return {
@@ -563,6 +578,7 @@ export class League {
     const day = this.day;
     const base = { version: 1 as const, season: up.season, day, date: up.date, kind: up.kind, seasonDay: up.seasonDay };
     const turns = this.rotationCounts(up.date); // starters in turn (from CONFIG.rotationStart on)
+    const played = homunculusGames(this.teams, this.book); // moved on by simulateOne as the day's games are played
 
     if (up.kind === "regular") {
       const plan: DayPlan = up.season === 1
@@ -574,7 +590,7 @@ export class League {
           games.push(this.simulateOne({
             homeId: f.homeId, awayId: f.awayId, season: up.season, day, phase: "regular", date: up.date,
             startSec: slotStartSec(i), key: `s${up.season}|d${day}|slot${i}|${f.homeId}>${f.awayId}`, slot: i,
-          }, undefined, turns));
+          }, undefined, turns, played));
         }
       });
       // The season's last regular day: the All-Star game and the Toilet Bowl follow, drafted from the stats before today.
@@ -589,7 +605,7 @@ export class League {
           games.push(this.simulateOne({
             homeId: ev.homeId, awayId: ev.awayId, season: up.season, day, phase: "exhibition", date: up.date,
             startSec: ev.startSec, key: `s${up.season}|d${day}|${ev.key}`, round: ev.label,
-          }, extra));
+          }, extra, undefined, played));
         }
       }
       return { ...base, slots: plan.slots.length, games: games.sort(byFinish), ...(events ? { events } : {}) };
@@ -600,7 +616,7 @@ export class League {
       this.simulateOne({
         homeId: req.homeId, awayId: req.awayId, season: up.season, day, phase: "playoff", date: up.date, startSec: req.startSec,
         key: `s${up.season}|po|${req.round}|${req.series}|${req.gameNo}`, round: req.round, gameNo: req.gameNo,
-      }, undefined, turns),
+      }, undefined, turns, played),
     );
     const games = bracket.rounds.flatMap((r) => r.series.flatMap((s) => s.games)).sort(byFinish);
     return { ...base, slots: 0, games, bracket };

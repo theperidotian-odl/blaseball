@@ -94,6 +94,8 @@ export interface Player {
   stats: Stats;
   boons: Picks;
   banes: Picks;
+  /** A homunculus: `stats` are the starting attributes, and they grow after each game played (see homunculus.ts). */
+  homunculus?: true;
   /** Names of mods this player has (defined in GameSetup.modDefs; see mods.ts). */
   mods?: string[];
 }

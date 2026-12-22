@@ -54,6 +54,15 @@ number, the one listed second moves up to the next free number (and the next, wr
 Free agents are left as they are. Discord template fields: `{numbered}` (hitter lines: "#13 Name"), `{awayStarterNumbered}`,
 `{homeStarterNumbered}`, `{winnerPitcherNumbered}`, `{loserPitcherNumbered}`, plus the bare `{number}` and `{awayStarterNumber}`.
 
+## Homunculus
+
+A player with `yes` in the Players tab's optional **Homunculus** column grows by playing. Their row holds the attributes they
+start with (1 in each). After every game they play, one attribute picked at random from all 26 goes up by 1d4, until one reaches
+100; then growth stops for good. The next game, even on the same day, uses the new attributes. The sheet row is never changed:
+the attributes are worked out from the row, the private seed and the games played, so give a homunculus a new ID and do not reuse
+one. The All-Star game and the Toilet Bowl do not count. Swap a homunculus in or out only between match days (after the last game
+is shown), like any roster change. The code is in `src/homunculus.ts`.
+
 ## Schedule page
 
 `site/schedule.html` shows every match day in three views: by match day, by team and as a season grid. Data is

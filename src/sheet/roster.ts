@@ -51,7 +51,7 @@ function sequence(rows: { who: string; n: number; player: Player }[], what: stri
 export function teamsFromPlayersTable(table: string[][]): Team[] {
   let parsed;
   try {
-    parsed = parsePlayersTable(table, [...ROSTER_COLUMNS, "Number"]);
+    parsed = parsePlayersTable(table, [...ROSTER_COLUMNS, "Number", "Homunculus"]);
   } catch (e) {
     throw new SheetProblems([e instanceof Error ? e.message : String(e)]);
   }
@@ -80,6 +80,9 @@ export function teamsFromPlayersTable(table: string[][]): Team[] {
       if (!Number.isInteger(n) || n < 0 || n > 99) problems.push(`row ${r.row} (${r.name}): Number must be a whole number from 0 to 99 (got "${raw}")`);
       else player.number = n;
     }
+    const hom = (r.cells["Homunculus"] ?? "").toLowerCase();
+    if (hom === "yes") player.homunculus = true;
+    else if (hom !== "" && hom !== "no") problems.push(`row ${r.row} (${r.name}): Homunculus must be yes or blank (got "${r.cells["Homunculus"]}")`);
     const row: Row = { player, row: r.row, team, bat: r.cells["Batting order"]!, rot: r.cells["Rotation spot"]!, pos: r.cells["Fielding position"]! };
     byTeam.set(team, [...(byTeam.get(team) ?? []), row]);
   }
