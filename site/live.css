@@ -196,7 +196,8 @@ html.cb .diamond .base.plate.flash { --flash: var(--ink); }
 .game.tinted .sit { flex-wrap: wrap; align-items: stretch; gap: 10px; }
 .game.tinted .sit .diamond { align-self: center; }
 .game.tinted .counts { align-content: center; }
-.game.tinted .matchup { flex: 1 0 auto; }
+/* Never wider than the scoreboard: on phones "vs pitcher" drops under the name instead of running off the screen. */
+.game.tinted .matchup { flex: 1 0 auto; max-width: 100%; }
 .game.tinted .matchup b { white-space: nowrap; }
 .game.tinted .h2h { flex: 1 1 200px; min-width: 0; }
 .game.tinted .linescore { padding: 1px; }
