@@ -9,6 +9,8 @@ export interface SheetsApi {
   getValues(range: string): Promise<string[][]>;
   /** Writes values starting at the top left of the range, exactly as given (no formulas, no date guessing). */
   setValues(range: string, values: (string | number)[][]): Promise<void>;
+  /** Adds rows under the last filled row of a tab, making the tab longer if needed. Values go in exactly as given. */
+  appendValues(tab: string, values: (string | number)[][]): Promise<void>;
   clearValues(range: string): Promise<void>;
   /** Titles of the tabs. */
   tabs(): Promise<string[]>;
@@ -93,6 +95,12 @@ export class GoogleSheetsApi implements SheetsApi {
 
   async setValues(range: string, values: (string | number)[][]): Promise<void> {
     await this.call(`/values/${encodeURIComponent(range)}?valueInputOption=RAW`, { method: "PUT", body: { range, majorDimension: "ROWS", values } });
+  }
+
+  async appendValues(tab: string, values: (string | number)[][]): Promise<void> {
+    const range = `'${tab.replace(/'/g, "''")}'!A1`;
+    // Google may have added the rows even when the answer is an error, so the call is made once and never repeated here.
+    await this.call(`/values/${encodeURIComponent(range)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: "POST", body: { range, majorDimension: "ROWS", values } });
   }
 
   async clearValues(range: string): Promise<void> {

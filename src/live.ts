@@ -112,6 +112,12 @@ export function buildLiveDay(buf: DayBuffer, teams: Team[]): LiveDay {
   return { v: 1, date: buf.date, season: buf.season, kind: buf.kind, games };
 }
 
+/**
+ * While betting is on, a game's plays (and even that it is coming) stay off the website until its bets have closed, `lockMs`
+ * before first pitch. Without this the whole match day could be read from about 5 AM (see the note at the top).
+ */
+export const gateLive = (day: LiveDay, nowMs: number, lockMs: number): LiveDay => ({ ...day, games: day.games.filter((g) => g.s - lockMs <= nowMs) });
+
 /** Saved play-by-play of finished games, under the public data folder (committed) and copied to the website's data folder. */
 export const PLAYS_DIR = "plays";
 /** One game's file under PLAYS_DIR: <date>/<first-pitch seconds>-<away id>-<home id>.json (site/game.js builds the same path). */

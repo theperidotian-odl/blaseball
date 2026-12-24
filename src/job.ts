@@ -26,8 +26,11 @@ import type { Team } from "./types.js";
 import { EVENT_DRAFT_SEC, EVENT_TEAM_IDS, type EventDraft } from "./events.js";
 import { buildRosterPage } from "./rosterpage.js";
 import { computeElo, eloSite, gameKey, headToHead, idsOf, type PlaysInput } from "./elo.js";
-import { buildLiveDay, encodeLive, PLAYS_DIR, playsPath, type LiveGame } from "./live.js";
+import { buildLiveDay, encodeLive, gateLive, PLAYS_DIR, playsPath, type LiveGame } from "./live.js";
 import { League, type DayBuffer, type NextDay, type StandingRow } from "./league.js";
+import { BETS_FILE, buildBoard, lockMs, resultsFrom } from "./bets/board.js";
+import { publicBook, settle } from "./bets/book.js";
+import { BetStore } from "./bets/store.js";
 import { CONFIG } from "./config.js";
 import { buildDirectory, buildGrid, siteDataFiles, tableSource, type PublicData } from "./publicdata.js";
 import type { SheetsApi } from "./sheet/api.js";
@@ -43,6 +46,8 @@ export interface JobOptions {
   /** Where to write the website's data files (index.json and the tables); skipped if absent. */
   siteDataDir?: string;
   now: Date;
+  /** Betting on or off (default: CONFIG.betting.enabled). */
+  betting?: boolean;
   log?: (message: string) => void;
 }
 
@@ -120,8 +125,9 @@ function buildElo(league: League, directory: ReturnType<typeof buildDirectory>, 
   return Object.assign(computeElo(directory.teams.map((t) => t.id), league.book.games, plays), { plays, book: league.book.games });
 }
 
-function eloSiteOf(res: ReturnType<typeof buildElo>, liveBuf?: DayBuffer) {
-  const rated = (liveBuf?.games ?? []).filter((g) => g.phase !== "exhibition");
+/** `shownBy`: leave out games whose first pitch is after this time (while betting is on, see gateLive). */
+function eloSiteOf(res: ReturnType<typeof buildElo>, liveBuf?: DayBuffer, shownBy = Infinity) {
+  const rated = (liveBuf?.games ?? []).filter((g) => g.phase !== "exhibition" && instantOf(liveBuf!.date, g.startSec) <= shownBy);
   const live = rated.map((g) => ({ k: g.key, away: g.awayId, home: g.homeId, key: gameKey(liveBuf!.date, g.startSec, g.awayId, g.homeId) }));
   const site = eloSite(res, live);
   const h2h = headToHead(rated.map((g) => ({ k: g.key, away: g.awayId, home: g.homeId, date: liveBuf!.date, startSec: g.startSec, season: g.season })), res.book, res.plays);
@@ -131,6 +137,7 @@ function eloSiteOf(res: ReturnType<typeof buildElo>, liveBuf?: DayBuffer) {
 export async function runJob(opts: JobOptions): Promise<JobReport> {
   const log = opts.log ?? (() => {});
   const { sheets } = opts;
+  const betting = opts.betting ?? CONFIG.betting.enabled;
   const nowMs = opts.now.getTime();
   const today = simNow(nowMs).date;
   const warnings: string[] = [];
@@ -350,7 +357,7 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
       writeAtomic(join(opts.siteDataDir, GRID_FILE), JSON.stringify(buildGrid(league)));
       writeAtomic(join(opts.siteDataDir, ELIMINATED_FILE), JSON.stringify({ v: 1, teams: league.eliminated() }));
       writeAtomic(join(opts.siteDataDir, RACE_FILE), JSON.stringify(raceSite(league, teams, opts.now)));
-      writeAtomic(join(opts.siteDataDir, ELO_FILE), JSON.stringify(eloSiteOf(eloRes(), liveBuf && (liveBuf.date === today || league.open) ? liveBuf : undefined)));
+      writeAtomic(join(opts.siteDataDir, ELO_FILE), JSON.stringify(eloSiteOf(eloRes(), liveBuf && (liveBuf.date === today || league.open) ? liveBuf : undefined, betting ? nowMs + lockMs() : Infinity)));
     }
     if (opts.siteDataDir) {
       const days = league.schedule();
@@ -363,8 +370,22 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
       }
     }
     if (opts.siteDataDir && liveBuf && (liveBuf.date === today || league.open)) {
-      writeAtomic(join(opts.siteDataDir, LIVE_FILE), encodeLive(buildLiveDay(liveBuf, teams)));
+      writeAtomic(join(opts.siteDataDir, LIVE_FILE), encodeLive(betting ? gateLive(buildLiveDay(liveBuf, teams), nowMs, lockMs()) : buildLiveDay(liveBuf, teams)));
       report.live = true;
+    }
+    if (betting) {
+      // A problem with the bets never stops the league: it is reported, and the next run tries again.
+      try {
+        const bets = new BetStore(sheets);
+        await bets.ensure();
+        const book = await bets.load();
+        const settled = settle(book, resultsFrom(league, opts.dataDir, directory.players), nowMs);
+        await bets.addResults(settled);
+        if (opts.siteDataDir) { writeAtomic(join(opts.siteDataDir, BETS_FILE), JSON.stringify({ ...buildBoard(league, liveBuf, nowMs), ...publicBook(book) })); report.live = true; }
+        if (settled.length) log(`Settled ${settled.length} bet(s).`);
+      } catch (e) {
+        warnings.push(`Betting: ${e instanceof Error ? e.message : String(e)}`);
+      }
     }
     log(`Revealed ${report.revealed} game(s); public data ${report.changed ? "changed" : "unchanged"}.`);
     return report;

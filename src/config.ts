@@ -52,6 +52,28 @@ export const CONFIG = {
   rosterUnlockMatchDays: 4,
   /** Walk-up songs: off means they are read from the Players tab but never published to the website's data. */
   walkUpSongs: false,
+  /**
+   * Betting with play money (src/bets). While `enabled` is false nothing is published, no bets are taken and the live page's
+   * file is unchanged. Decided by the commissioner (2026-12-24): fair odds, no
+   * biggest bet (people can go all in), first used in season 2. The rest are starting points.
+   */
+  betting: {
+    enabled: false as boolean,
+    /** Bets on a game close this long before first pitch. Its plays reach the website only after that (see gateLive in live.ts). */
+    lockMinutes: 15,
+    /** The house's cut: every payout is priced as if its chance were this much higher. 0 = fair odds. */
+    houseCut: 0 as number,
+    /** Money is counted in hundredths (100 = one whole coin or dollar), so small bets don't lose their winnings to rounding. */
+    minStake: 100,
+    /** Most one ticket can stake, and most it can pay (0 = no limit). */
+    maxStake: 0 as number,
+    maxPayout: 0 as number,
+    /** Bets in one parlay. */
+    maxLegs: 6,
+    /** Bets less likely or more likely than this are not offered. */
+    minChance: 0.02,
+    maxChance: 0.94,
+  },
   /** Seconds after midnight (Eastern) of a regular-season match day when the end-of-day standings go to Discord: 4:20 PM. Games still going then are left out. */
   dayStandingsSec: 16 * 3600 + 20 * 60,
 

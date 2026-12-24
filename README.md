@@ -281,3 +281,23 @@ Keep player CSVs and any `league.json` out of the repository (`.gitignore` alrea
 - **Colorblind mode.** A header checkbox, saved on the device. Team cards keep the page colours with a team-colour stripe,
   every team name gets its code (ATL), the matchup grid shows W or L instead of a colour fill, and the live scoreboard's bases
   and lamps are filled or hollow rather than told apart by colour.
+
+## Betting (built, switched off)
+
+Play-money betting on games, players and seasons lives in `src/bets`. `CONFIG.betting.enabled` is `false`, so nothing is
+published, no bets are taken and no sheet tabs are made.
+
+- `model.ts` sets the odds from public numbers only (stats, batting orders, probable starters), by playing each matchup 10,000
+  times with a small stand-in game. It never reads attributes, boons, banes, the seed or a simulated result. `npx tsx
+  src/bets/backtest.ts` checks the odds against the games already played; add `--sweep` to compare settings.
+- `markets.ts` lists the bets and settles them: winner, run line, total runs, one team's runs, a batter's hits, home runs and
+  total bases, a pitcher's strikeouts, and (season-long) the champion and the playoff teams. Playoff games themselves are not
+  offered one by one, because they follow each other too closely.
+- `book.ts` takes bets, pays them and keeps balances, which are always added up from the lists of money, tickets and results.
+- `store.ts` keeps those lists in three tabs of a Google Sheet. `board.ts` is what the daily run does.
+
+Bets on a game close `lockMinutes` before first pitch. While betting is on, that is also when the game's plays first reach the
+website (`gateLive` in `src/live.ts`), because otherwise `live.dat` would give the whole day away from about 5 AM. If the job
+runs late, a game can appear on the live page late.
+
+Not built: the login, the Bets page and the small web service that takes a bet and stamps it with its own clock.

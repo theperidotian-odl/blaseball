@@ -93,6 +93,11 @@ export class MemorySheets implements SheetsApi {
     }));
   }
 
+  async appendValues(tab: string, values: (string | number)[][]): Promise<void> {
+    const n = this.rows(tab).length;
+    await this.setValues(`'${tab}'!A${n + 1}`, values);
+  }
+
   async clearValues(range: string): Promise<void> {
     this.check();
     this.calls.push(`clear ${range}`);
