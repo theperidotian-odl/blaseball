@@ -86,11 +86,12 @@ export type Picks = Partial<Record<FactorName, string>>;
  */
 export type JerseyAdjustment = Partial<Record<StatName, number>>;
 
-/** A player's walk-up song: what to show, and optionally where to hear it. */
+/** A player's walk-up song: what to show, and optionally the YouTube video to hear it from. */
 export interface WalkUpSong {
   title: string;
-  /** An https address, if one was given. */
-  url?: string;
+  /** YouTube video id, and the second of the video to start from (0 when left out). */
+  yt?: string;
+  start?: number;
 }
 
 export interface Player {

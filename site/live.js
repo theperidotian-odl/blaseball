@@ -29,7 +29,7 @@
     return JSON.parse(new TextDecoder().decode(bytes));
   }
 
-  var recs = {}, orders = {}, pitchers = {}, sched = null, log = null;
+  var recs = {}, orders = {}, pitchers = {}, songs = {}, anySongs = false, sched = null, log = null;
   function recOf(id) { var t = B.byId(id); return recs[id] || (t && recs[t.name]) || ""; }
   function load() {
     fetch("data/standings.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -50,11 +50,11 @@
     fetch("data/roster.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.teams) return;
       // Fielders only: a pitcher's order is his rotation spot, not a place in the batting order.
-      var o = {}, ps = {}; j.teams.forEach(function (t) {
+      var o = {}, ps = {}, so = {}; j.teams.forEach(function (t) {
         o[t.id] = (t.players || []).filter(function (p) { return p.order && p.pos !== "P"; }).sort(function (a, b) { return a.order - b.order; }).map(function (p) { return p.name; });
-        (t.players || []).forEach(function (p) { if (p.pos === "P") ps[p.name] = true; });
+        (t.players || []).forEach(function (p) { if (p.pos === "P") ps[p.name] = true; if (p.song) so[p.name] = p.song; });
       });
-      orders = o; pitchers = ps; lastHtml = "";
+      orders = o; pitchers = ps; songs = so; anySongs = Object.keys(so).length > 0; lastHtml = "";
     }).catch(function () { /* no rosters yet */ });
     fetch("data/elo.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { elo = j; lastHtml = ""; }).catch(function () { /* no ratings yet */ });
     return fetch("data/live.dat?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
@@ -421,6 +421,38 @@
     return own ? ' <span class="pmark" title="Pitcher" aria-label="Pitcher">⚾</span>' : "";
   }
 
+  // ---- Walk-up songs ------------------------------------------------------------------------------------
+  // The batter's song sits under his name: the title opens YouTube, 🔊 Play plays it in a small YouTube player in the corner.
+  // The player sits outside the cards (they are redrawn every second) and loads only once Play is pressed.
+  var songOn = null; // name of the player whose song is on
+  function songLine(g, cur) {
+    if (!anySongs) return "";
+    var name = g.P[cur.h], s = songs[name];
+    // An empty line keeps the card the same height when a batter has no song.
+    if (!s) return '<div class="song"></div>';
+    var href = s.yt ? "https://www.youtube.com/watch?v=" + encodeURIComponent(s.yt) + (s.start ? "&t=" + Number(s.start) + "s" : "") : "";
+    var on = songOn === name;
+    return '<div class="song"><span aria-hidden="true">🎵</span>' +
+      (href ? '<a href="' + esc(href) + '" target="_blank" rel="noopener" title="' + esc(s.title) + ' (opens YouTube)">' + esc(s.title) + "</a>" : '<span class="stitle" title="' + esc(s.title) + '">' + esc(s.title) + "</span>") +
+      (href && focusable ? '<button type="button" class="songbtn" data-song="' + esc(name) + '" aria-pressed="' + String(on) + '" aria-label="' + esc((on ? "Stop " : "Play ") + s.title) + '">' + (on ? "🔇 Stop" : "🔊 Play") + "</button>" : "") + "</div>";
+  }
+  function playSong(name) {
+    var old = document.getElementById("songdock"), s = name && songs[name];
+    if (old) old.parentNode.removeChild(old);
+    songOn = s && s.yt ? name : null;
+    if (songOn) {
+      var dock = document.createElement("section");
+      dock.id = "songdock";
+      dock.setAttribute("aria-label", "Walk-up song");
+      dock.innerHTML = '<div class="sdhead"><span>🎵 <b>' + esc(name) + "</b> · " + esc(s.title) + '</span><button type="button" title="Stop the song" aria-label="Stop the song">✕</button></div>' +
+        '<iframe title="' + esc(s.title + " on YouTube") + '" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(s.yt) + "?autoplay=1&playsinline=1&rel=0" + (s.start ? "&start=" + Number(s.start) : "") +
+        '" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+      dock.querySelector("button").addEventListener("click", function () { playSong(null); });
+      document.body.appendChild(dock);
+    }
+    lastHtml = ""; draw();
+  }
+
   function watch(g, now) {
     var st = stateAt(g, now), sx = statusOf(g, st, now), cur = st.current, pre = preElo(g), up = upset(g, st);
     // Each team's record (the standings as published; a game in progress is not in them yet).
@@ -474,7 +506,7 @@
       h += '<div class="sit">' + diamond(cur.bs, batT && batT.primary, plateFlash(g, st, now)) +
         '<div class="counts"><span>Balls</span>' + lamps(3, c.b) + "<span>Strikes</span>" + lamps(2, c.s) + "<span>Outs</span>" + lamps(2, cur.o, "out") + "</div>" +
         '<div class="matchup"><span class="lbl">⚾ Pitching</span><b>' + emo(cur.b === 0 ? g.home.id : g.away.id) + esc(pn(g, cur.p)) + playerElo(g, cur.p) + "</b>" +
-          '<span class="lbl">🏏 Batting</span><b class="hasbvp"><span>' + emo(batId) + esc(pn(g, cur.h)) + pitcherMark(g, st, cur, cur.h) + playerElo(g, cur.h) + "</span>" + batterVsPitcher(g, st, cur, cur.h) + "</b>" +
+          '<span class="lbl">🏏 Batting</span><b class="hasbvp"><span>' + emo(batId) + esc(pn(g, cur.h)) + pitcherMark(g, st, cur, cur.h) + playerElo(g, cur.h) + "</span>" + batterVsPitcher(g, st, cur, cur.h) + "</b>" + songLine(g, cur) +
           (function () { var d = onDeck(g, st, cur); return d >= 0 && d !== cur.h ? '<span class="lbl">🔜 On deck</span><b class="ondeck hasbvp"><span>' + emo(batId) + esc(pn(g, d)) + pitcherMark(g, st, cur, d) + "</span>" + batterVsPitcher(g, st, cur, d) + "</b>" : ""; })() +
           "</div>" + headToHead(g, st, cur) + "</div>";
     }
@@ -646,6 +678,8 @@
   view.addEventListener("click", function (e) {
     // A click on the dimmed area around the focused game (the page itself, not the card) closes the focus view.
     if (focusK !== null && e.target === view) { setFocus(null); return; }
+    var sb = e.target.closest && e.target.closest(".songbtn");
+    if (sb) { var who = sb.getAttribute("data-song"); playSong(songOn === who ? null : who); return; }
     var bx = e.target.closest && e.target.closest(".boxbtn");
     if (bx && day && window.BoxScore) {
       var bg = (day.games || []).filter(function (x) { return x.k === bx.getAttribute("data-box"); })[0];

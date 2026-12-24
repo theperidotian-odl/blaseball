@@ -57,11 +57,12 @@ Free agents are left as they are. Discord template fields: `{numbered}` (hitter 
 ## Walk-up songs (not switched on yet)
 
 The Players tab may have an optional **Walk-up song** column (free text, such as `Song title - Artist`) and an optional
-**Walk-up song link** column (an address starting with `https://`). They are labels only and never affect a game. A sheet without
-them still works, and a link that is not a proper https address is ignored instead of stopping the job.
+**Walk-up song link** column (a YouTube link; a start time in it, such as `&t=43`, is kept). They never affect a game. A sheet
+without them still works, and a link that is not a YouTube video is ignored instead of stopping the job.
 
 `CONFIG.walkUpSongs` is `false`, so songs are read but never published. Set to `true`, each song is added to its player in
-`data/roster.json` as `song: { title, url? }`. No page shows or plays them yet.
+`data/roster.json` as `song: { title, yt?, start? }`, and the live card shows the song under the batter at the plate (pitchers get theirs
+only when they bat). The title opens YouTube, and 🔊 Play plays it on the page in YouTube's own player, which loads only after that click.
 
 ## Schedule page
 

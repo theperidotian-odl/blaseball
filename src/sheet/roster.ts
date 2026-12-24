@@ -34,18 +34,30 @@ function order(raw: string, what: string, who: string, problems: string[]): numb
   return n;
 }
 
+/** The video and start time in a YouTube link (watch, share, Shorts, live, embed or YouTube Music), or undefined for anything else. */
+export function youTubeOf(link: string): { yt: string; start?: number } | undefined {
+  let u: URL;
+  try { u = new URL(/^https?:\/\//i.test(link) ? link : `https://${link}`); } catch { return undefined; }
+  const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, "");
+  const parts = u.pathname.split("/").filter(Boolean);
+  let id: string | null | undefined;
+  if (host === "youtu.be") id = parts[0];
+  else if (host === "youtube.com" || host === "youtube-nocookie.com") id = parts[0] === "watch" ? u.searchParams.get("v") : ["shorts", "live", "embed"].includes(parts[0] ?? "") ? parts[1] : undefined;
+  if (!id || !/^[\w-]{11}$/.test(id)) return undefined;
+  // "90", "90s" or "1h2m3s"
+  const t = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(u.searchParams.get("t") ?? u.searchParams.get("start") ?? "");
+  const start = t ? Number(t[1] ?? 0) * 3600 + Number(t[2] ?? 0) * 60 + Number(t[3] ?? 0) : 0;
+  return { yt: id, ...(start > 0 ? { start } : {}) };
+}
+
 /**
- * A walk-up song from its two cells, or undefined when the song cell is blank. A song is decoration, so a bad link is dropped
- * instead of being a problem: it must never stop the day's games.
+ * A walk-up song from its two cells, or undefined when there is nothing to show. A song is decoration, so a link that is not a
+ * YouTube video is dropped instead of being a problem: it must never stop the day's games.
  */
 export function songOf(title: string, link: string): WalkUpSong | undefined {
-  if (title === "") return undefined;
-  let url: string | undefined;
-  try {
-    const u = new URL(link);
-    if (u.protocol === "https:") url = u.href;
-  } catch { /* blank or not an address */ }
-  return { title, ...(url !== undefined ? { url } : {}) };
+  const video = youTubeOf(link);
+  if (title === "" && !video) return undefined;
+  return { title: title || "Walk-up song", ...video };
 }
 
 /** Players listed by their position in an order (1, 2, 3 ...): the order must have no repeats and no gaps. */

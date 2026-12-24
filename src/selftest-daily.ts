@@ -19,7 +19,7 @@ import { simulateGame } from "./engine.js";
 import { buildDirectory, buildGrid, siteDataFiles, tableSource } from "./publicdata.js";
 import { buildTables } from "./export.js";
 import { playersSheetTable, uniqueJerseyNumbers } from "./sheet/template.js";
-import { teamsFromPlayersTable } from "./sheet/roster.js";
+import { teamsFromPlayersTable, youTubeOf } from "./sheet/roster.js";
 import { League, season1PlayoffDate, type DayBuffer, type PublicLeagueState } from "./league.js";
 
 let passed = 0;
@@ -299,14 +299,19 @@ test("walk-up songs: optional, never stop the sheet, never change a game, and st
   }
   const plain = playersSheetTable(league);
   const withSongs = plain.map((r, i) => [...r, ...(i === 0 ? ["Walk-up song", "Walk-up song link"]
-    : i === 1 ? ["Song A - Artist", "https://example.com/a"]
+    : i === 1 ? ["Song A - Artist", "https://youtu.be/dQw4w9WgXcQ?si=abc&t=43"]
     : i === 2 ? ["Song B - Artist", "javascript:alert(1)"]
-    : i === 3 ? ["", "https://example.com/c"] : ["", ""])]);
+    : i === 3 ? ["", "https://example.com/watch?v=dQw4w9WgXcQ"] : ["", ""])]);
   const teams = teamsFromPlayersTable(withSongs);
   const songs = new Map(teams.flatMap((t) => t.players.map((p) => [p.id, p.song] as const)));
-  assert.deepStrictEqual(songs.get(plain[1]![0]!), { title: "Song A - Artist", url: "https://example.com/a" });
-  assert.deepStrictEqual(songs.get(plain[2]![0]!), { title: "Song B - Artist" }, "a link that is not https is dropped, the song stays");
-  assert.equal(songs.get(plain[3]![0]!), undefined, "a link without a song is no song");
+  assert.deepStrictEqual(songs.get(plain[1]![0]!), { title: "Song A - Artist", yt: "dQw4w9WgXcQ", start: 43 });
+  assert.deepStrictEqual(songs.get(plain[2]![0]!), { title: "Song B - Artist" }, "a link that is not YouTube is dropped, the song stays");
+  assert.equal(songs.get(plain[3]![0]!), undefined, "no song and no YouTube link is no song");
+  const id = "dQw4w9WgXcQ";
+  for (const l of [`https://www.youtube.com/watch?v=${id}&list=x`, `youtube.com/watch?v=${id}`, `https://m.youtube.com/shorts/${id}`, `https://music.youtube.com/watch?v=${id}`, `https://www.youtube.com/live/${id}?t=0`])
+    assert.deepStrictEqual(youTubeOf(l), { yt: id }, l);
+  assert.deepStrictEqual(youTubeOf(`https://www.youtube.com/watch?v=${id}&t=1m30s`), { yt: id, start: 90 });
+  for (const l of ["", "a song", "https://youtube.com.evil.com/watch?v=" + id, "https://youtu.be/short", `https://youtu.be/${id}"x`, "https://www.youtube.com/@channel"]) assert.equal(youTubeOf(l), undefined, l);
   const without = teamsFromPlayersTable(plain);
   const play = (ts: typeof teams) => json(simulateGame(ts[0]!, ts[1]!, { date: "2026-12-07", hour: 9 }, "song"));
   assert.equal(play(teams), play(without), "the game is the same with and without songs");
