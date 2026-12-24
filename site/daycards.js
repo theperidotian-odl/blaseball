@@ -6,25 +6,10 @@
   function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
   function name(id) { var t = B.byId(id); return t ? t.name : id; }
   function emoji(id) { var t = B.byId(id); return t && t.emoji ? t.emoji : id; }
-  // Eastern wall-clock (date + seconds after midnight) to a real instant, shown in the viewer's own time zone (as on the schedule).
-  var ET = "America/New_York";
-  function offsetAt(ms) {
-    var p = {}; new Intl.DateTimeFormat("en-US", { timeZone: ET, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" })
-      .formatToParts(new Date(ms)).forEach(function (x) { p[x.type] = +x.value; });
-    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
-  }
-  function instant(date, sec) {
-    var d = date.split("-").map(Number), guess = Date.UTC(d[0], d[1] - 1, d[2]) + sec * 1000;
-    return guess - offsetAt(guess - offsetAt(guess));
-  }
-  var TZ = (function () {
-    var z = "";
-    try { z = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { /* very old browser */ }
-    return z && !/^(UTC|Etc\/(UTC|GMT|Unknown|Universal|Zulu))$/i.test(z) ? z : ET;
-  })();
-  function timeText(date, sec) { return new Date(instant(date, sec)).toLocaleTimeString([], { timeZone: TZ, hour: "numeric", minute: "2-digit", timeZoneName: "short" }); }
-  function dayText(date, sec) { return new Date(instant(date, sec)).toLocaleDateString([], { timeZone: TZ, weekday: "short", month: "short", day: "numeric" }); }
-  function secOf(hhmm) { var p = String(hhmm).split(":").map(Number); return p[0] * 3600 + p[1] * 60 + (p[2] || 0); }
+  // An Eastern date and seconds after midnight, written in the viewer's own time zone (when.js).
+  var W = window.When, secOf = W.secOf;
+  function timeText(date, sec) { return W.time(W.instant(date, sec)); }
+  function dayText(date, sec) { return W.day(W.instant(date, sec)); }
   function idOf(teamName) { var t = B.byName(teamName); return t ? t.id : teamName; }
 
   // Cards the viewer hid stay hidden on this device.
@@ -73,7 +58,7 @@
         var played = r && r.as !== "" && r.as !== undefined && r.as !== null;
         var as = played ? +r.as : null, hs = played ? +r.hs : null;
         var mid = played
-          ? '<a class="cam" href="game.html#d=' + encodeURIComponent(d.date) + "&s=" + g.sec + "&a=" + encodeURIComponent(g.away) + "&h=" + encodeURIComponent(g.home) + '" title="' + esc("Watch " + name(g.away) + " at " + name(g.home) + ": " + as + "–" + hs) + '" aria-label="' + esc("Replay " + name(g.away) + " at " + name(g.home)) + '">🎥</a>'
+          ? '<a class="cam" href="game.html#d=' + encodeURIComponent(d.date) + "&s=" + g.sec + "&a=" + encodeURIComponent(g.away) + "&h=" + encodeURIComponent(g.home) + '" title="' + esc("Watch " + name(g.away) + " @ " + name(g.home) + ": " + as + "–" + hs) + '" aria-label="' + esc("Replay " + name(g.away) + " @ " + name(g.home)) + '">🎥</a>'
           : '<span class="cam none" title="Not played yet">·</span>';
         body += '<div class="match">' + side(g.away, as, played && as > hs, false) + mid + side(g.home, hs, played && hs > as, true) + "</div>";
       });

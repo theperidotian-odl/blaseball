@@ -46,7 +46,7 @@
       '<p class="note">Standings carry over between seasons: each home-versus-away matchup keeps its most recent result. Streak and last 10 count every regular-season game played.' +
       (r[3] ? " Elo is a lifetime rating that never resets: every team started at 1500, and every game, playoffs included, moves the winner up and the loser down by up to 20 points, more for beating a stronger team. The arrow is the change over the team’s last 7 games." : "") + "</p>" +
       '<h2>Elo by games played</h2><div id="elograph"></div>' +
-      '<p class="note">One line per team, in its own colours: its Elo after each game of the season. The dashed line is 1500, where every team started. Hover or tap the graph to see a game; press a team below to bring its line forward (your team is highlighted).</p>';
+      '<p class="note">One line per team, in its own colors: its Elo after each game of the season. The dashed line is 1500, where every team started. Hover or tap the graph to see a game; press a team below to bring its line forward (your team is highlighted).</p>';
     EloGraph.render(document.getElementById("elograph"), r[3]);
   }
   window.addEventListener("prefs", function () { if (loaded) show(loaded); });

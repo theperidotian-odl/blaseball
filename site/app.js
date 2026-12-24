@@ -37,6 +37,15 @@
     return d === undefined ? String(v) : v.toFixed(d);
   }
 
+  // The Game Log's Date and Start, in the viewer's own time zone like everywhere else (the data holds the Eastern clock).
+  function whenCell(header, row, h) {
+    if (h !== "Date" && h !== "Start") return "";
+    var W = window.When, d = row[header.indexOf("Date")], s = row[header.indexOf("Start")];
+    if (!/^\d{4}-\d\d-\d\d$/.test(d || "") || !/^\d+:\d\d/.test(s || "")) return "";
+    var ms = W.instant(d, W.secOf(s));
+    return esc(h === "Date" ? W.day(ms) : W.time(ms));
+  }
+
   function getJson(file) {
     if (cache[file]) return cache[file];
     cache[file] = fetch(DATA + file, { cache: "no-cache" }).then(function (r) {
@@ -158,7 +167,7 @@
           var cls = (h in TEXT_COLS || typeof v === "string" ? "l" : "") + (i === sticky ? " first" : "");
           var teamAt = header.indexOf("Team");
           if (h === "Player" && typeof v === "string" && teamAt >= 0 && window.Brand && window.Brand.playerLink) return '<td class="' + cls + '">' + window.Brand.playerLink(r[teamAt], v) + "</td>";
-          return '<td class="' + cls + '">' + fmt(h, v) + "</td>";
+          return '<td class="' + cls + '">' + (whenCell(header, r, h) || fmt(h, v)) + "</td>";
         }).join("") + "</tr>";
       }).join("") + "</tbody>";
       var scrollTop = wrap.scrollTop, scrollLeft = wrap.scrollLeft;
@@ -191,10 +200,10 @@
 
   function showAbout() {
     var seasons = index ? index.seasons : 0;
-    var last = index && index.lastPlayed ? index.lastPlayed : "n/a";
+    var last = index && index.lastPlayed ? window.When.day(window.When.instant(index.lastPlayed, 43200)) : "n/a";
     view.innerHTML =
       '<div class="about">' +
-      "<h2>League stats</h2>" +
+      "<h2>Stats</h2>" +
       "<p>Seasons played: " + esc(seasons) + ". Last playoffs ended " + esc(last) + ".</p>" +
       "<h2>How to read this site</h2>" +
       "<p>Every table has filters above it. Use them to pick a Scope (Career or a single season), a Phase (Regular or Playoffs), a player or a team. Click a column heading to sort.</p>" +
@@ -236,11 +245,7 @@
     });
   }
 
-  function fmtUpdated(iso) {
-    try {
-      return new Intl.DateTimeFormat(undefined, { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)) + " ET";
-    } catch (e) { return ""; }
-  }
+  function fmtUpdated(iso) { return window.When.dayTime(Date.parse(iso)); }
 
   (window.Brand ? window.Brand.ready : Promise.resolve()).then(function () { return getJson("index.json"); }).then(function (idx) {
     index = idx;

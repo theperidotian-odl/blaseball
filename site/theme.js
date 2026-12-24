@@ -31,6 +31,14 @@
       night:     { bg: "#16121e", panel: "#1f1a2a", stripe: "#251f32", hover: "#2c253b", line: "#3c3350", muted: "#b3a8c9", accent: "#bba4ee", accentInk: "#1d1238", head: "#3a2468", headInk: "#efe8fd", follow: "#33255a", focus: "#bba4ee", chip: "#4f3289", chipInk: "#efe8fd" },
     },
   };
+  // Text colours that carry a meaning, the same all day: good (an Elo gain, a win), bad (a loss) and live. Colorblind mode swaps
+  // green and red for blue and orange.
+  var STATUS = {
+    light: { good: "#1a6b38", bad: "#b3261e", live: "#b3261e" },
+    dark: { good: "#6fdc98", bad: "#ffa8a0", live: "#ff8a80" },
+    lightCb: { good: "#00598c", bad: "#964200", live: "#964200" },
+    darkCb: { good: "#7cc4f5", bad: "#ffb070", live: "#ffb070" },
+  };
   var INK = { light: "#1c1f23", dark: "#e8eaed" };
   var ORDER = ["night", "dawn", "morning", "midday", "afternoon"];
   var LABEL = { dawn: "Dawn", morning: "Morning", midday: "Midday", afternoon: "Afternoon", night: "Night" };
@@ -91,7 +99,8 @@
   function apply() {
     var s = scheme(), ph = phaseAt(Date.now());
     var a = PALETTES[s][ph.from], b = PALETTES[s][ph.to];
-    var vars = { "--ink": INK[s] };
+    var vars = { "--ink": INK[s] }, st = STATUS[s + (prefs.cb ? "Cb" : "")];
+    Object.keys(st).forEach(function (k) { vars["--" + k] = st[k]; });
     Object.keys(a).forEach(function (k) { vars["--" + k.replace(/[A-Z]/g, function (c) { return "-" + c.toLowerCase(); })] = mix(a[k], b[k], ph.t); });
     var key = JSON.stringify(vars) + ph.block;
     clock();
@@ -153,14 +162,18 @@
 
   function read(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
   function write(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* private mode: keep it for this page only */ } }
-  var prefs = { follow: read("odl.follow"), cb: read("odl.colorblind") === "1", theme: read("odl.theme") };
-  function applyCb() { root.classList.toggle("cb", prefs.cb); }
+  var prefs = { follow: read("odl.follow"), cb: read("odl.colorblind") === "1", theme: read("odl.theme"), plain: read("odl.emojiBackground") === "off" };
+  function applyCb() { root.classList.toggle("cb", prefs.cb); root.classList.toggle("plain", prefs.plain); }
 
   window.Prefs = {
     followed: function () { return prefs.follow; },
     setFollowed: function (id) { prefs.follow = id || ""; write("odl.follow", prefs.follow); changed(); },
     colorblind: function () { return prefs.cb; },
-    setColorblind: function (on) { prefs.cb = !!on; write("odl.colorblind", on ? "1" : ""); applyCb(); changed(); },
+    setColorblind: function (on) { prefs.cb = !!on; write("odl.colorblind", on ? "1" : ""); applyCb(); apply(); changed(); },
+    /** The faint pattern of both teams' emoji behind a game card. */
+    emojiBackground: function () { return !prefs.plain; },
+    setEmojiBackground: function (on) { prefs.plain = !on; write("odl.emojiBackground", on ? "" : "off"); applyCb(); changed(); },
+    mix: mix,
     /** "light" or "dark", as the page is showing now. */
     scheme: function () { return scheme(); },
     /** Switches between light and dark and remembers it on this device. */
@@ -171,6 +184,7 @@
     order: ORDER,
     palettes: PALETTES,
     ink: INK,
+    status: STATUS,
   };
   function changed() { window.dispatchEvent(new CustomEvent("prefs")); }
 

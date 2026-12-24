@@ -18,7 +18,7 @@
   }
   // The favourite by Elo and its chance of winning (no home-field edge).
   function favored(g) {
-    if (g.ev) return '<span class="evname">' + (g.ev === "Toilet Bowl" ? "🚽 " : "🌟 ") + esc(g.ev) + "</span>" + (g.tbd ? ' <span class="muted" title="A coin flip at the 1 AM draft decides who bats first; the team that picks second is at home">· drafted at 1 AM ET</span>' : "");
+    if (g.ev) return '<span class="evname">' + (g.ev === "Toilet Bowl" ? "🚽 " : "🌟 ") + esc(g.ev) + "</span>" + (g.tbd ? ' <span class="muted" title="A coin flip at the 1 AM draft decides who bats first; the team that picks second is at home">· drafted at ' + esc(timeText(todayET(), 3600)) + "</span>" : "");
     var a = rating(g.away), h = rating(g.home);
     if (a === null || h === null) return "";
     var pa = 1 / (1 + Math.pow(10, (h - a) / 400)), fav = pa >= 0.5 ? g.away : g.home, p = Math.round(Math.max(pa, 1 - pa) * 100);
@@ -64,7 +64,7 @@
   function isLive(d, g) { return !resultOf(d, g) && instant(d.date, g.sec) <= Date.now() && d.date === todayET(); }
   function replay(d, g, r) {
     return '<a class="rcam" href="game.html#d=' + encodeURIComponent(d.date) + "&s=" + g.sec + "&a=" + encodeURIComponent(g.away) + "&h=" + encodeURIComponent(g.home) +
-      '" title="' + esc("Watch " + name(g.away) + " at " + name(g.home) + " again: " + r.as + "–" + r.hs) + '" aria-label="' + esc("Replay " + name(g.away) + " at " + name(g.home)) + '">🎥</a>';
+      '" title="' + esc("Watch " + name(g.away) + " @ " + name(g.home) + " again: " + r.as + "–" + r.hs) + '" aria-label="' + esc("Replay " + name(g.away) + " @ " + name(g.home)) + '">🎥</a>';
   }
   function tintOf(id) { var t = B.byId(id); return t && t.primary ? ' style="--tint:' + esc(t.primary) + '"' : ""; }
   // The cells of one game row: away, the middle (score, Live or @), home, and Favored (with the replay link once final).
@@ -73,36 +73,15 @@
     var aw = r && r.as > r.hs, hw = r && r.hs > r.as;
     var sp = function (n) { return !r && !live && n ? '<span class="psp" title="Probable starting pitcher">⚾ ' + starter(n) + "</span>" : ""; };
     return '<td class="aw' + (aw ? ' won"' + tintOf(g.away) : '"') + ">" + label(g.away) + record(g.away) + sp(g.asp) + "</td>" +
-      '<td class="at' + (r ? " final" : live ? " live" : "") + '">' + (r ? '<span class="score">' + r.as + " – " + r.hs + "</span>" : live ? '<a href="live.html" class="livetag">Live</a>' : "@") + "</td>" +
+      '<td class="at' + (r ? " final" : live ? " live" : "") + '">' + (r ? '<span class="score">' + r.as + " – " + r.hs + "</span>" : live ? '<a href="live.html" class="livetag">● LIVE</a>' : "@") + "</td>" +
       '<td class="hm' + (hw ? ' won"' + tintOf(g.home) : '"') + ">" + label(g.home) + record(g.home) + sp(g.hsp) + "</td>" +
       (elo || g.ev ? '<td class="fv">' + favored(g) + (r ? " " + replay(d, g, r) : "") + "</td>" : r ? '<td class="fv">' + replay(d, g, r) + "</td>" : "");
   }
 
-  // Eastern wall-clock (date + seconds after midnight) to a real instant.
-  function offsetAt(ms) {
-    var p = {}; new Intl.DateTimeFormat("en-US", { timeZone: ET, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" })
-      .formatToParts(new Date(ms)).forEach(function (x) { p[x.type] = +x.value; });
-    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
-  }
-  function instant(date, sec) {
-    var d = date.split("-").map(Number), guess = Date.UTC(d[0], d[1] - 1, d[2]) + sec * 1000;
-    var ms = guess - offsetAt(guess);
-    return guess - offsetAt(ms);
-  }
-  // The viewer's own time zone. Browsers that will not say where the viewer is report none, "Etc/Unknown" or plain UTC
-  // (privacy modes); the league's Eastern clock is used then.
-  var LOCAL = (function () {
-    var z = "";
-    try { z = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { /* very old browser */ }
-    return z && !/^(UTC|Etc\/(UTC|GMT|Unknown|Universal|Zulu))$/i.test(z) ? z : "";
-  })();
-  var SHOWN_TZ = LOCAL || ET;
-  function timeText(date, sec) {
-    return new Date(instant(date, sec)).toLocaleTimeString([], { timeZone: SHOWN_TZ, hour: "numeric", minute: "2-digit", timeZoneName: "short" });
-  }
-  function dayText(date, sec) {
-    return new Date(instant(date, sec)).toLocaleDateString([], { timeZone: SHOWN_TZ, weekday: "short", month: "short", day: "numeric" });
-  }
+  // An Eastern date and seconds after midnight, written in the viewer's own time zone (when.js).
+  var W = window.When, instant = W.instant;
+  function timeText(date, sec) { return W.time(instant(date, sec)); }
+  function dayText(date, sec) { return W.day(instant(date, sec)); }
   function todayET() { return new Date().toLocaleDateString("en-CA", { timeZone: ET }); }
 
   // Today first, then the days to come; days already played go to the bottom, the latest of them first.
@@ -189,8 +168,8 @@
         var wa = w[a] || 0, wb = w[b] || 0, winner = wa >= need ? a : wb >= need ? b : null;
         var show = real && a && b;
         h += '<div class="bmatch">' +
-          seedLine(a, a ? seedOf[a] : "", show ? wa : null, winner ? (winner === a ? "won" : "lost") : a ? "" : (ri === 1 ? "Winner of " + FIRST[i * 2].join(" v ") : "Winner of semifinal 1")) +
-          seedLine(b, b ? seedOf[b] : "", show ? wb : null, winner ? (winner === b ? "won" : "lost") : b ? "" : (ri === 1 ? "Winner of " + FIRST[i * 2 + 1].join(" v ") : "Winner of semifinal 2")) + "</div>";
+          seedLine(a, a ? seedOf[a] : "", show ? wa : null, winner ? (winner === a ? "won" : "lost") : a ? "" : (ri === 1 ? "Winner of " + FIRST[i * 2].join(" vs ") : "Winner of semifinal 1")) +
+          seedLine(b, b ? seedOf[b] : "", show ? wb : null, winner ? (winner === b ? "won" : "lost") : b ? "" : (ri === 1 ? "Winner of " + FIRST[i * 2 + 1].join(" vs ") : "Winner of semifinal 2")) + "</div>";
         if (i % 2 === 0) next.push([winner, null]); else next[next.length - 1][1] = winner;
       });
       h += "</div></div>";
@@ -231,7 +210,7 @@
       if (r) {
         var mine = home ? r.hs : r.as, theirs = home ? r.as : r.hs, won = mine > theirs;
         res = '<span class="res' + (won ? ' won"' + tintOf(pickedTeam) : '"') + "><b>" + (won ? "W" : "L") + "</b> " + mine + "–" + theirs + "</span> " + replay(x.d, x.g, r);
-      } else if (live) res = '<a href="live.html" class="livetag">Live</a>';
+      } else if (live) res = '<a href="live.html" class="livetag">● LIVE</a>';
       h += "<tr><td>" + esc(dayText(x.d.date, x.g.sec)) + "</td><td>" + esc(timeText(x.d.date, x.g.sec)) + "</td><td>" + (home ? "vs" : "@") + "</td><td>" + label(opp) + record(opp) + (res ? " " + res : "") + probs(x, home) + "</td></tr>";
     });
     return h + "</tbody></table>";
@@ -244,7 +223,7 @@
       logAsked = true;
       get("game-log.json").then(function (l) { log = l; }).catch(function () { log = null; }).then(function () { if (mode === "grid") draw(); });
     }
-    return DayCards.render(Object.assign({}, data, { days: todayFirst(data.days) }), log) + '<p class="note">Away team on the left, home team on the right. The winner is in bold on a tint of its own colour; – means the game has not finished yet. Press 🎥 to watch a game again. Hide tucks a day away on this device.</p>';
+    return DayCards.render(Object.assign({}, data, { days: todayFirst(data.days) }), log) + '<p class="note">Away team on the left, home team on the right. The winner is in bold on a tint of its own color; – means the game has not finished yet. Press 🎥 to watch a game again. Hide tucks a day away on this device.</p>';
   }
 
   var openDays = null; // which match days the viewer has opened or closed, kept across refreshes
@@ -256,7 +235,7 @@
     var tabs = [["day", "By match day"], ["team", "By team"], ["grid", "Season grid"]];
     view.innerHTML = '<div class="tabs">' + tabs.map(function (t) { return '<button type="button" data-mode="' + t[0] + '" aria-pressed="' + (mode === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
       (mode === "day" ? byDay() : mode === "team" ? byTeam() : grid()) +
-      '<p class="note">' + (LOCAL ? "Start times are shown in your time zone (" + esc(LOCAL) + ")." : "Your browser did not share a time zone, so start times are shown in Eastern time (the league's clock).") + " Records are the current standings." + (elo ? " The number after each record is the team’s lifetime Elo, and Favored is the better-rated team’s chance to win." : "") + "</p>";
+      '<p class="note">' + esc(W.note) + " Records are the current standings." + (elo ? " The number after each record is the team’s lifetime Elo, and Favored is the better-rated team’s chance to win." : "") + "</p>";
   }
 
   view.addEventListener("click", function (ev) {

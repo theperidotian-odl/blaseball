@@ -15,10 +15,8 @@ h2 { font-size: 1.15rem; margin: 22px 0 8px; }
 .trend { display: inline-block; width: 2.6em; text-align: left; font-size: .75em; font-weight: 600; margin-left: .3em; }
 /* "Elo" sits over the ratings, not over the arrows */
 .stand thead th.elo:not(.l):not(.c) { padding-right: calc(12px + 2.175rem - .05em); }
-.trend.up { color: #2e9d57; }
-.trend.down { color: #d64545; }
-html.cb .trend.up { color: #0072b2; }
-html.cb .trend.down { color: #d55e00; }
+.trend.up { color: var(--good); }
+.trend.down { color: var(--bad); }
 
 /* Playoff cutoff: the top 8 make the playoffs */
 .stand tr.cut td { padding: 0; height: 0; border-bottom: 0; text-align: center; background: var(--panel); }
@@ -45,8 +43,7 @@ html.cb .trend.down { color: #d55e00; }
 .eglabels text.on { font-size: 12px; }
 .egdot { stroke: var(--panel); stroke-width: 2; pointer-events: none; }
 .egtip { position: absolute; z-index: 2; pointer-events: none; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: .8rem; line-height: 1.35; box-shadow: 0 4px 14px rgba(0,0,0,.18); white-space: nowrap; }
-.egtip .up { color: #2e9d57; } .egtip .down { color: #d64545; }
-html.cb .egtip .up { color: #0072b2; } html.cb .egtip .down { color: #d55e00; }
+.egtip .up { color: var(--good); } .egtip .down { color: var(--bad); }
 .eglegend { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
 .eglegend button { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 999px; padding: 3px 10px; font: inherit; font-size: .8rem; cursor: pointer; font-variant-numeric: tabular-nums; }
 .eglegend button i { width: 14px; height: 4px; border-radius: 2px; background: var(--c); }

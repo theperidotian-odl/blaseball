@@ -22,7 +22,14 @@
 
   function cb() { return !!(window.Prefs && window.Prefs.colorblind()); }
 
-  // The viewer's choices, in the page header: the team to follow and colorblind mode, saved on this device (theme.js).
+  // The ⚙️ Settings menu's switches, with the same names and order as the sister leagues' sites.
+  var SWITCHES = [
+    { key: "cb", label: "Colorblind mode", on: cb, flip: function () { window.Prefs.setColorblind(!cb()); } },
+    { key: "dark", label: "Dark mode", on: function () { return window.Prefs.scheme() === "dark"; }, flip: function () { window.Prefs.setScheme(window.Prefs.scheme() === "dark" ? "light" : "dark"); } },
+    { key: "emoji", label: "Emoji background", on: function () { return window.Prefs.emojiBackground(); }, flip: function () { window.Prefs.setEmojiBackground(!window.Prefs.emojiBackground()); } },
+  ];
+
+  // The viewer's choices, in the page header: the team to follow and the Settings menu, saved on this device (theme.js).
   function controls() {
     var top = document.querySelector("header.top");
     if (!top || !window.Prefs || document.getElementById("prefs")) return;
@@ -31,14 +38,16 @@
     var bar = document.createElement("div");
     bar.id = "prefs";
     bar.className = "prefs";
-    bar.innerHTML = '<div class="tod" id="todclock" title="The league\'s time of day and the time in New York. The site\'s colours follow it."></div><div class="prefrow">' +
+    bar.innerHTML = '<div class="tod" id="todclock" title="The league\'s time of day and the time in New York. The site\'s colors follow it."></div><div class="prefrow">' +
       '<div class="follow"><button type="button" class="pill" id="followbtn" aria-haspopup="true" aria-expanded="false" aria-controls="followmenu"></button>' +
       '<ul class="menu" id="followmenu" role="menu" hidden>' +
       '<li role="none"><button type="button" role="menuitemradio" data-id="">No team</button></li>' +
       teams.map(function (t) { return '<li role="none"><button type="button" role="menuitemradio" data-id="' + esc(t.id) + '">' + esc(t.name) + (t.emoji ? " " + esc(t.emoji) : "") + "</button></li>"; }).join("") +
       "</ul></div>" +
-      '<button type="button" class="pill" id="cbbtn" aria-pressed="false">Colorblind</button>' +
-      '<button type="button" class="pill" id="themebtn" aria-pressed="false"></button></div>';
+      '<div class="follow settings"><button type="button" class="pill" id="setbtn" aria-haspopup="true" aria-expanded="false" aria-controls="setmenu" aria-label="Settings" title="Settings">⚙️<span class="setlbl"> Settings</span></button>' +
+      '<ul class="menu" id="setmenu" role="menu" hidden>' +
+      SWITCHES.map(function (s) { return '<li role="none"><button type="button" role="menuitemcheckbox" data-set="' + s.key + '"><span>' + s.label + '</span><i class="switch" aria-hidden="true"></i></button></li>'; }).join("") +
+      "</ul></div></div>";
     // the title and these controls share the title strip, a deeper shade than the rest of the header
     var strip = document.createElement("div");
     strip.className = "titlebar";
@@ -54,35 +63,40 @@
     strip.appendChild(track);
     strip.appendChild(bar);
     if (window.Prefs && window.Prefs.tick) window.Prefs.tick();
-    var btn = bar.querySelector("#followbtn"), menu = bar.querySelector("#followmenu"), cbb = bar.querySelector("#cbbtn"), thb = bar.querySelector("#themebtn");
+    var btn = bar.querySelector("#followbtn"), menu = bar.querySelector("#followmenu"), setBtn = bar.querySelector("#setbtn"), setMenu = bar.querySelector("#setmenu");
     function sync() {
       var t = byId[window.Prefs.followed()];
       btn.innerHTML = "Your team" + (t && t.emoji ? " " + esc(t.emoji) : "") + ' <span aria-hidden="true">▾</span>';
       btn.title = t ? "Following " + t.name : "Follow a team";
       Array.prototype.forEach.call(menu.querySelectorAll("button"), function (b) { b.setAttribute("aria-checked", String(b.getAttribute("data-id") === (t ? t.id : ""))); });
-      cbb.setAttribute("aria-pressed", String(cb()));
-      var dark = window.Prefs.scheme && window.Prefs.scheme() === "dark";
-      thb.textContent = dark ? "🌙 Dark" : "☀️ Light";
-      thb.setAttribute("aria-pressed", String(dark));
-      thb.title = dark ? "Dark mode is on. Switch to light mode" : "Light mode is on. Switch to dark mode";
+      SWITCHES.forEach(function (s) { setMenu.querySelector('[data-set="' + s.key + '"]').setAttribute("aria-checked", String(s.on())); });
     }
-    function open(on) { menu.hidden = !on; btn.setAttribute("aria-expanded", String(on)); if (on) { var c = menu.querySelector('[aria-checked="true"]') || menu.querySelector("button"); c.focus(); } }
-    btn.addEventListener("click", function () { open(menu.hidden); });
+    // Both menus: a click on the button opens or closes, arrows move, Esc or a click elsewhere closes.
+    function dropdown(b, m) {
+      function open(on) { m.hidden = !on; b.setAttribute("aria-expanded", String(on)); if (on) (m.querySelector('[role="menuitemradio"][aria-checked="true"]') || m.querySelector("button")).focus(); }
+      b.addEventListener("click", function () { open(m.hidden); });
+      m.addEventListener("keydown", function (e) {
+        var items = Array.prototype.slice.call(m.querySelectorAll("button")), i = items.indexOf(document.activeElement);
+        if (e.key === "ArrowDown") { e.preventDefault(); items[Math.min(items.length - 1, i + 1)].focus(); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); items[Math.max(0, i - 1)].focus(); }
+        else if (e.key === "Escape") { open(false); b.focus(); }
+      });
+      document.addEventListener("click", function (e) { if (!m.hidden && !b.parentNode.contains(e.target)) open(false); });
+      return open;
+    }
+    var openTeams = dropdown(btn, menu);
+    dropdown(setBtn, setMenu);
+    // The switches stay open while the viewer tries them.
+    setMenu.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-set]");
+      if (b) SWITCHES.filter(function (s) { return s.key === b.getAttribute("data-set"); })[0].flip();
+    });
     menu.addEventListener("click", function (e) {
       var b = e.target.closest("button[data-id]");
       if (!b) return;
       window.Prefs.setFollowed(b.getAttribute("data-id"));
-      open(false); btn.focus();
+      openTeams(false); btn.focus();
     });
-    menu.addEventListener("keydown", function (e) {
-      var items = Array.prototype.slice.call(menu.querySelectorAll("button")), i = items.indexOf(document.activeElement);
-      if (e.key === "ArrowDown") { e.preventDefault(); items[Math.min(items.length - 1, i + 1)].focus(); }
-      else if (e.key === "ArrowUp") { e.preventDefault(); items[Math.max(0, i - 1)].focus(); }
-      else if (e.key === "Escape") { open(false); btn.focus(); }
-    });
-    document.addEventListener("click", function (e) { if (!menu.hidden && !e.target.closest(".follow")) open(false); });
-    cbb.addEventListener("click", function () { window.Prefs.setColorblind(!cb()); });
-    thb.addEventListener("click", function () { window.Prefs.setScheme(window.Prefs.scheme() === "dark" ? "light" : "dark"); });
     window.addEventListener("prefs", sync);
     sync();
     if (window.Prefs.tick) window.Prefs.tick();
@@ -142,6 +156,17 @@
       return "background:linear-gradient(90deg," + t.primary + " 0," + t.primary + " 88%," + sec + " 88%," + sec + " 100%);color:" + textOn(t.primary) + ";--on2:" + textOn(sec) + ";";
     },
     textOn: textOn,
+    /** A team colour for a bar or line on the background `bg`: the colour itself, or, when it would fade into the background, the
+     *  nearest mix towards white (dark mode) or black (light mode) that stands out at 3 to 1. */
+    visible: function (hex, bg) {
+      var dark = window.Prefs && window.Prefs.scheme() === "dark", b = luminance(bg), out = hex;
+      for (var t = 0.05; t <= 1; t += 0.05) {
+        var l = luminance(out);
+        if ((Math.max(l, b) + 0.05) / (Math.min(l, b) + 0.05) >= 3) break;
+        out = window.Prefs.mix(hex, dark ? "#ffffff" : "#000000", t);
+      }
+      return out;
+    },
     /** The team the viewer follows on this device ("" for none). */
     followed: function () { return window.Prefs ? window.Prefs.followed() : ""; },
     /** True when the game, row or team involves the followed team. Takes team ids or names. */
