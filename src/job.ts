@@ -58,6 +58,8 @@ export const GRID_FILE = "grid.json";
 export const ELO_FILE = "elo.json";
 /** The awards race: the top 10 for every award so far, or the last finished season's winners (published to the website only). */
 export const RACE_FILE = "award-race.json";
+/** Teams that can no longer make the playoffs, for the standings page (published to the website only; see elimination.ts). */
+export const ELIMINATED_FILE = "eliminated.json";
 
 export interface JobReport {
   /** False when something needs the commissioner's attention before the league can go on (the sheet is wrong, or a saved day is missing). */
@@ -346,6 +348,7 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
       for (const f of siteDataFiles(tables, league, opts.now)) writeAtomic(join(opts.siteDataDir, f.path), f.content);
       writeAtomic(join(opts.siteDataDir, ROSTER_FILE), JSON.stringify(buildRosterPage(teams, league.book, tables, league.schedule())));
       writeAtomic(join(opts.siteDataDir, GRID_FILE), JSON.stringify(buildGrid(league)));
+      writeAtomic(join(opts.siteDataDir, ELIMINATED_FILE), JSON.stringify({ v: 1, teams: league.eliminated() }));
       writeAtomic(join(opts.siteDataDir, RACE_FILE), JSON.stringify(raceSite(league, teams, opts.now)));
       writeAtomic(join(opts.siteDataDir, ELO_FILE), JSON.stringify(eloSiteOf(eloRes(), liveBuf && (liveBuf.date === today || league.open) ? liveBuf : undefined)));
     }

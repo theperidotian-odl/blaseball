@@ -346,6 +346,7 @@ test("job: a whole season, hour by hour, with edits, missed runs and nothing rev
   assert.equal(state.league.book.seasons.length, 0);
 
   assert.equal(state.league.run?.standings?.length, 20);
+  assert.deepStrictEqual((JSON.parse(readFileSync(join(t.site, "eliminated.json"), "utf8")) as { teams: string[] }).teams, state.league.run!.standings!.slice(8).map((r) => r.teamId), "the website is told who missed the playoffs");
   await run("2027-01-01", "08:00");
   rep = await run("2027-01-02", "03:00"); // everything has ended by the small hours
   state = readState(t.dir);
