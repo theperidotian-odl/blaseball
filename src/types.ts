@@ -86,11 +86,20 @@ export type Picks = Partial<Record<FactorName, string>>;
  */
 export type JerseyAdjustment = Partial<Record<StatName, number>>;
 
+/** A player's walk-up song: what to show, and optionally where to hear it. */
+export interface WalkUpSong {
+  title: string;
+  /** An https address, if one was given. */
+  url?: string;
+}
+
 export interface Player {
   id: string;
   name: string;
   /** Jersey number (0 to 99). A label only: it never affects a game. */
   number?: number;
+  /** Walk-up song. A label only: it never affects a game. */
+  song?: WalkUpSong;
   stats: Stats;
   boons: Picks;
   banes: Picks;

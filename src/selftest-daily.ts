@@ -15,6 +15,7 @@ import { season1Plan } from "./schedule.js";
 import { makeRng } from "./rng.js";
 import { buildRosterPage, publicStars, starsFor, unlockOf } from "./rosterpage.js";
 import { emptyBook } from "./stats.js";
+import { simulateGame } from "./engine.js";
 import { buildDirectory, buildGrid, siteDataFiles, tableSource } from "./publicdata.js";
 import { buildTables } from "./export.js";
 import { playersSheetTable, uniqueJerseyNumbers } from "./sheet/template.js";
@@ -286,6 +287,33 @@ test("site/branding.json lists every team once, with an emoji and two #rrggbb co
     assert.ok(filled === 0 || filled === 3, `${t.id}: give the emoji and both colours, or none`);
     if (filled) assert.ok(/^#[0-9a-fA-F]{6}$/.test(t.primary) && /^#[0-9a-fA-F]{6}$/.test(t.secondary), `${t.id}: colours look like #1a2b3c`);
   }
+});
+
+test("walk-up songs: optional, never stop the sheet, never change a game, and stay unpublished while switched off", () => {
+  const league = makeSampleLeague(20, "song");
+  for (const t of league) { // a team is 13 players with positions, as the sheet holds them
+    t.rotation = t.rotation.slice(0, 5);
+    t.players = t.players.filter((p) => t.lineup.includes(p.id) || t.rotation.includes(p.id));
+    t.bullpen = [];
+    t.positions = Object.fromEntries(t.lineup.map((id, i) => [id, FIELD_POSITIONS[i]!]));
+  }
+  const plain = playersSheetTable(league);
+  const withSongs = plain.map((r, i) => [...r, ...(i === 0 ? ["Walk-up song", "Walk-up song link"]
+    : i === 1 ? ["Song A - Artist", "https://example.com/a"]
+    : i === 2 ? ["Song B - Artist", "javascript:alert(1)"]
+    : i === 3 ? ["", "https://example.com/c"] : ["", ""])]);
+  const teams = teamsFromPlayersTable(withSongs);
+  const songs = new Map(teams.flatMap((t) => t.players.map((p) => [p.id, p.song] as const)));
+  assert.deepStrictEqual(songs.get(plain[1]![0]!), { title: "Song A - Artist", url: "https://example.com/a" });
+  assert.deepStrictEqual(songs.get(plain[2]![0]!), { title: "Song B - Artist" }, "a link that is not https is dropped, the song stays");
+  assert.equal(songs.get(plain[3]![0]!), undefined, "a link without a song is no song");
+  const without = teamsFromPlayersTable(plain);
+  const play = (ts: typeof teams) => json(simulateGame(ts[0]!, ts[1]!, { date: "2026-12-07", hour: 9 }, "song"));
+  assert.equal(play(teams), play(without), "the game is the same with and without songs");
+  const off = buildRosterPage(teams, emptyBook(), [], []);
+  assert.equal(json(off), json(buildRosterPage(without, emptyBook(), [], [])), "switched off: the published file is unchanged");
+  const on = buildRosterPage(teams, emptyBook(), [], [], true);
+  assert.equal(on.teams.flatMap((t) => t.players).filter((p) => p.song).length, 2, "switched on: both songs are published");
 });
 
 test("rosters page: batting order from the start, star ratings only once season 1's fourth match day has been shown in full", () => {

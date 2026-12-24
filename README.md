@@ -54,6 +54,15 @@ number, the one listed second moves up to the next free number (and the next, wr
 Free agents are left as they are. Discord template fields: `{numbered}` (hitter lines: "#13 Name"), `{awayStarterNumbered}`,
 `{homeStarterNumbered}`, `{winnerPitcherNumbered}`, `{loserPitcherNumbered}`, plus the bare `{number}` and `{awayStarterNumber}`.
 
+## Walk-up songs (not switched on yet)
+
+The Players tab may have an optional **Walk-up song** column (free text, such as `Song title - Artist`) and an optional
+**Walk-up song link** column (an address starting with `https://`). They are labels only and never affect a game. A sheet without
+them still works, and a link that is not a proper https address is ignored instead of stopping the job.
+
+`CONFIG.walkUpSongs` is `false`, so songs are read but never published. Set to `true`, each song is added to its player in
+`data/roster.json` as `song: { title, url? }`. No page shows or plays them yet.
+
 ## Schedule page
 
 `site/schedule.html` shows every match day in three views: by match day, by team and as a season grid. Data is

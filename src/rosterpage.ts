@@ -16,7 +16,7 @@ import type { Table } from "./export.js";
 import type { UpcomingDay } from "./league.js";
 import type { Book } from "./stats.js";
 import { CONFIG } from "./config.js";
-import type { Player, Team } from "./types.js";
+import type { Player, Team, WalkUpSong } from "./types.js";
 
 export interface RosterPlayer {
   name: string;
@@ -29,6 +29,8 @@ export interface RosterPlayer {
   /** Only once unlocked: three star ratings. Fielders: batting, baserunning, defense. Pitchers: batting, baserunning, pitching.
    *  The fourth rating (pitching for a fielder, defense for a pitcher) is never published (Peridot, 2026-12-12). */
   stars?: [number, number, number];
+  /** Walk-up song, if the player has one. Only while CONFIG.walkUpSongs is on. */
+  song?: WalkUpSong;
   /** A short career line, once the player has one. */
   line?: string;
 }
@@ -100,7 +102,7 @@ function lineOf(tables: Table[], name: string, team: string, pitcher: boolean): 
   return pitcher ? `${v("W")}-${v("L")}, ${f("ERA", 2)} ERA, ${v("K")} K` : `${f("AVG", 3).replace(/^0/, "")} AVG, ${v("HR")} HR, ${v("RBI")} RBI, ${v("SB")} SB`;
 }
 
-export function buildRosterPage(teams: Team[], book: Book, tables: Table[], schedule: UpcomingDay[]): RosterPage {
+export function buildRosterPage(teams: Team[], book: Book, tables: Table[], schedule: UpcomingDay[], songs: boolean = CONFIG.walkUpSongs): RosterPage {
   const { unlocked, date: unlocksOn, at: unlocksAt } = unlockOf(book, schedule);
   const out: RosterTeam[] = teams.map((t) => {
     const byId = new Map<string, Player>(t.players.map((p) => [p.id, p]));
@@ -112,6 +114,7 @@ export function buildRosterPage(teams: Team[], book: Book, tables: Table[], sche
         name: p.name, ...(p.number !== undefined ? { num: p.number } : {}), pos,
         ...(order !== undefined ? { order } : {}),
         ...(unlocked ? { stars: publicStars(starsFor(p.stats), pos === "P") } : {}),
+        ...(songs && p.song ? { song: p.song } : {}),
         ...(line ? { line } : {}),
       };
     });

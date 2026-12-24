@@ -8,9 +8,11 @@
 import { parsePlayersTable } from "../commandcenter.js";
 import { EXAMPLE_TEAMS } from "../data/sample.js";
 import { validateTeam } from "../engine.js";
-import { FIELD_POSITIONS, ORIENTATION_KEYS, type FieldPosition, type Player, type Team } from "../types.js";
+import { FIELD_POSITIONS, ORIENTATION_KEYS, type FieldPosition, type Player, type Team, type WalkUpSong } from "../types.js";
 
 export const ROSTER_COLUMNS = ["Team", "Batting order", "Rotation spot", "Fielding position"] as const;
+/** Optional columns: a sheet without them is fine. */
+export const OPTIONAL_COLUMNS = ["Number", "Walk-up song", "Walk-up song link"] as const;
 export const MAX_ROTATION = 5;
 export const TEAM_SIZE = 13;
 
@@ -32,6 +34,20 @@ function order(raw: string, what: string, who: string, problems: string[]): numb
   return n;
 }
 
+/**
+ * A walk-up song from its two cells, or undefined when the song cell is blank. A song is decoration, so a bad link is dropped
+ * instead of being a problem: it must never stop the day's games.
+ */
+export function songOf(title: string, link: string): WalkUpSong | undefined {
+  if (title === "") return undefined;
+  let url: string | undefined;
+  try {
+    const u = new URL(link);
+    if (u.protocol === "https:") url = u.href;
+  } catch { /* blank or not an address */ }
+  return { title, ...(url !== undefined ? { url } : {}) };
+}
+
 /** Players listed by their position in an order (1, 2, 3 ...): the order must have no repeats and no gaps. */
 function sequence(rows: { who: string; n: number; player: Player }[], what: string, team: string, problems: string[], max?: number): Player[] {
   const sorted = [...rows].sort((a, b) => a.n - b.n);
@@ -51,7 +67,7 @@ function sequence(rows: { who: string; n: number; player: Player }[], what: stri
 export function teamsFromPlayersTable(table: string[][]): Team[] {
   let parsed;
   try {
-    parsed = parsePlayersTable(table, [...ROSTER_COLUMNS, "Number"]);
+    parsed = parsePlayersTable(table, [...ROSTER_COLUMNS, ...OPTIONAL_COLUMNS]);
   } catch (e) {
     throw new SheetProblems([e instanceof Error ? e.message : String(e)]);
   }
@@ -80,6 +96,8 @@ export function teamsFromPlayersTable(table: string[][]): Team[] {
       if (!Number.isInteger(n) || n < 0 || n > 99) problems.push(`row ${r.row} (${r.name}): Number must be a whole number from 0 to 99 (got "${raw}")`);
       else player.number = n;
     }
+    const song = songOf(r.cells["Walk-up song"] ?? "", r.cells["Walk-up song link"] ?? "");
+    if (song) player.song = song;
     const row: Row = { player, row: r.row, team, bat: r.cells["Batting order"]!, rot: r.cells["Rotation spot"]!, pos: r.cells["Fielding position"]! };
     byTeam.set(team, [...(byTeam.get(team) ?? []), row]);
   }
