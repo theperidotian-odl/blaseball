@@ -16,7 +16,7 @@
 
   // ---- Rates ---------------------------------------------------------------------------------
 
-  var DEC = { "OPS+": 0, "ERA+": 0, AVG: 3, OBP: 3, SLG: 3, OPS: 3, PCT: 3, "Opp AVG": 3, ERA: 2, WHIP: 2, "K/9": 2, "BB/9": 2, "H/9": 2, "K/BB": 2, "RS/G": 2, "RA/G": 2, IP: 1 };
+  var DEC = { WAR: 1, WAA: 1, "Bat runs": 1, "Steal runs": 1, "DP runs": 1, "Field runs": 1, "Pitch runs": 1, "OPS+": 0, "ERA+": 0, AVG: 3, OBP: 3, SLG: 3, OPS: 3, PCT: 3, "Opp AVG": 3, ERA: 2, WHIP: 2, "K/9": 2, "BB/9": 2, "H/9": 2, "K/BB": 2, "RS/G": 2, "RA/G": 2, IP: 1 };
 
   function num(v) { return typeof v === "number" ? v : 0; }
   // Rate stats and OPS+ / ERA+ are worked out in rates.js (shared with the player page).
@@ -34,7 +34,7 @@
     if (v === Infinity) return "–";
     if (typeof v !== "number") return window.Brand ? window.Brand.label(v) : esc(v);
     var d = DEC[header];
-    return d === undefined ? String(v) : v.toFixed(d);
+    return d === undefined ? String(v) : window.Rates.minus(v.toFixed(d));
   }
 
   // The Game Log's Date and Start, in the viewer's own time zone like everywhere else (the data holds the Eastern clock).
@@ -58,9 +58,9 @@
 
   // ---- Table view ---------------------------------------------------------------------------------
 
-  var FILTERS = ["Scope", "Phase", "Category", "Value", "Season", "Round", "Team", "Opponent", "Batter's team", "Pitcher's team", "Made playoffs", "Result", "Higher seed", "Lower seed", "Winner", "Away", "Home"];
+  var FILTERS = ["Scope", "Phase", "Category", "Value", "Season", "Round", "Pos", "Team", "Opponent", "Batter's team", "Pitcher's team", "Made playoffs", "Result", "Higher seed", "Lower seed", "Winner", "Away", "Home"];
   var SEARCH = ["Player", "Batter", "Pitcher", "Team", "Opponent", "Away", "Home", "Higher seed", "Lower seed", "Winner"];
-  var TEXT_COLS = { Scope: 1, Phase: 1, Category: 1, Value: 1, Player: 1, Team: 1, Opponent: 1, Batter: 1, Pitcher: 1, "Batter's team": 1, "Pitcher's team": 1, Round: 1, Date: 1, Start: 1, Away: 1, Home: 1, "Away starter": 1, "Home starter": 1, "Higher seed": 1, "Lower seed": 1, Winner: 1, Result: 1, Tiebreak: 1, Streak: 1, "Last 10": 1, "Made playoffs": 1, "Series (high-low)": 1, Home_: 1, Away_: 1 };
+  var TEXT_COLS = { Scope: 1, Phase: 1, Category: 1, Value: 1, Player: 1, Pos: 1, Team: 1, Opponent: 1, Batter: 1, Pitcher: 1, "Batter's team": 1, "Pitcher's team": 1, Round: 1, Date: 1, Start: 1, Away: 1, Home: 1, "Away starter": 1, "Home starter": 1, "Higher seed": 1, "Lower seed": 1, Winner: 1, Result: 1, Tiebreak: 1, Streak: 1, "Last 10": 1, "Made playoffs": 1, "Series (high-low)": 1, Home_: 1, Away_: 1 };
 
   function distinct(rows, i) {
     var seen = {}, out = [];
@@ -212,6 +212,7 @@
       "<p>Standings carry over between seasons: each home-versus-away matchup keeps its most recent result. Standings History holds each season’s final table.</p>" +
       "<h2>Definitions</h2>" +
       "<p>PA = plate appearances. AB = PA minus walks. AVG = H / AB. OBP = (H + BB) / PA. SLG = total bases / AB. OPS = OBP + SLG. OPS+ compares a hitter's OPS with the league's in the same season and phase: 100 is league average, 120 is 20% better. OPS+ = 100 × (OBP ÷ league OBP + SLG ÷ league SLG − 1), divided by the park factor (every park is neutral for now).</p>" +
+      "<p>WAR (wins above replacement) is how many more games a team has won with a player than it would have with a fill-in anyone could pick up. It follows Baseball-Reference’s method: a player’s runs against the league average, turned into wins, plus the wins an average player is worth over a fill-in. A team of fill-ins would win 29.4% of its games. 0 is a fill-in and below 0 is worse than one. Fielders are credited for batting, steals, avoiding double plays and fielding (counted from Wed, Dec 9, 2026). Unlike MLB, no position gets a bonus, because balls go to every fielder equally often here. Pitchers are credited for runs allowed, after taking out the help from the fielders behind them, and their batting is compared with other pitchers’. The WAR on the Batting table is everything but pitching; the WAR tab has the total. Regular season only.</p>" +
       "<p>RBI = runs that scored on the play (none on a double play). The sim has no errors, hit-by-pitch or sacrifices.</p>" +
       "<p>IP is written the baseball way: 6.2 means six and two thirds innings. ERA = 9 x ER / IP. Every run allowed is earned. WHIP = (BB + H) / IP. ERA+ = 100 × league ERA ÷ ERA, times the park factor: 100 is league average and higher is better. A pitcher who has allowed no runs shows a dash.</p>" +
       "<p>W and L go to the two starting pitchers. Pitchers also bat, so they appear on the Batting tables.</p>" +

@@ -6,12 +6,13 @@ import {
   batRates, blankBat, blankPit, blankTeam, addInto, pitRates, CATEGORIES, valueLabel,
   type BatLine, type PitLine, type TeamLine, type Book,
 } from "./stats.js";
+import { warByScope, type WarPlayer } from "./war.js";
 import { fmtClock } from "./calendar.js";
 
 /** What the tables are built from: the stats book, the teams (with the names of their players) and the current standings. A League fits. */
 export interface TableSource {
   book: Book;
-  teams: { id: string; name: string; players: { id: string; name: string; number?: number }[] }[];
+  teams: { id: string; name: string; players: { id: string; name: string; number?: number }[]; positions?: Record<string, string> }[];
   standings(): StandingRow[];
 }
 
@@ -79,20 +80,40 @@ export function buildTables(league: TableSource): Table[] {
   const pt = (id: string) => player.get(id)?.team ?? "";
   const tables: Table[] = [];
 
+  // ---- WAR: regular season only, so playoff rows stay blank ----
+  const war = warByScope(book, new Map(league.teams.flatMap((t) => t.players.map((p): [string, WarPlayer] => [p.id, { team: t.id }]))));
+  const warOf = (k: string[], part: "batWar" | "pitWar"): number | null => (k[1] === "Regular" ? r2(war.get(`${k[0]}|${k[2]}`)?.[part] ?? null) : null);
+
   // ---- Batting and pitching, whole season and career ----
   const bat = group(book.bat, blankBat);
   tables.push({
     name: "Batting",
-    header: ["Scope", "Phase", "Player", "#", "Team", ...plusCols(BAT_COLS, "OPS", "OPS+")],
+    header: ["Scope", "Phase", "Player", "#", "Team", "WAR", ...plusCols(BAT_COLS, "OPS", "OPS+")],
     rows: [...bat].map(([k, l]) => ({ k: k.split("|") as [string, string, string], l })).filter((x) => x.l.pa > 0)
-      .sort(byScopeThen((x) => x.k)).map(({ k, l }) => [k[0], k[1], pn(k[2]), jn(k[2]), pt(k[2]), ...plusCells(BAT_COLS, "OPS", batCells(l))]),
+      .sort(byScopeThen((x) => x.k)).map(({ k, l }) => [k[0], k[1], pn(k[2]), jn(k[2]), pt(k[2]), warOf(k, "batWar"), ...plusCells(BAT_COLS, "OPS", batCells(l))]),
   });
   const pit = group(book.pit, blankPit);
   tables.push({
     name: "Pitching",
-    header: ["Scope", "Phase", "Player", "#", "Team", ...plusCols(PIT_COLS, "ERA", "ERA+")],
+    header: ["Scope", "Phase", "Player", "#", "Team", "WAR", ...plusCols(PIT_COLS, "ERA", "ERA+")],
     rows: [...pit].map(([k, l]) => ({ k: k.split("|") as [string, string, string], l })).filter((x) => x.l.bf > 0)
-      .sort(byScopeThen((x) => x.k)).map(({ k, l }) => [k[0], k[1], pn(k[2]), jn(k[2]), pt(k[2]), ...plusCells(PIT_COLS, "ERA", pitCells(l))]),
+      .sort(byScopeThen((x) => x.k)).map(({ k, l }) => [k[0], k[1], pn(k[2]), jn(k[2]), pt(k[2]), warOf(k, "pitWar"), ...plusCells(PIT_COLS, "ERA", pitCells(l))]),
+  });
+
+  // ---- WAR and the runs behind it, best first ----
+  const lastSpot = new Map(Object.entries(book.spot ?? {}).sort(([a], [b]) => parseInt(a) - parseInt(b)).map(([k, [, pos]]) => [k.split("|")[1]!, pos]));
+  const nowPos = new Map(league.teams.flatMap((t) => Object.entries(t.positions ?? {})));
+  const threw = new Set(Object.keys(book.pit).map((k) => k.split("|")[2]!));
+  const posOf = (scope: string, id: string): string | null =>
+    threw.has(id) ? "P" : book.spot?.[`${scope.replace("Season ", "")}|${id}`]?.[1] ?? nowPos.get(id) ?? lastSpot.get(id) ?? null;
+  tables.push({
+    name: "WAR",
+    header: ["Scope", "Player", "WAR", "#", "Team", "Pos", "G", "WAA", "Bat runs", "Steal runs", "DP runs", "Field runs", "Pitch runs"],
+    rows: [...war].map(([k, l]) => ({ k: k.split("|") as [string, string], l }))
+      .sort((a, b) => scopeOrder(a.k[0]) - scopeOrder(b.k[0]) || b.l.war - a.l.war || pn(a.k[1]).localeCompare(pn(b.k[1])))
+      .map(({ k: [scope, id], l }) => [scope, pn(id), r2(l.war), jn(id), pt(id), posOf(scope, id), l.g, r2(l.waa), ...(threw.has(id)
+        ? [r2(l.batting), r2(l.baserunning), r2(l.doublePlays), null, r2(l.pitching)]
+        : [r2(l.batting), r2(l.baserunning), r2(l.doublePlays), r2(l.fielding), null])]),
   });
 
   // ---- Splits by game condition ----

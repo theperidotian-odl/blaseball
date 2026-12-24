@@ -10,7 +10,8 @@
   function get(f) { return fetch("data/" + f + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
   function stars(v, label) { return '<span class="stars" style="--v:' + v + '" role="img" aria-label="' + label + " " + v + ' out of 5 stars">★★★★★</span>'; }
   var POS = { C: "Catcher", "1B": "First base", "2B": "Second base", "3B": "Third base", SS: "Shortstop", LF: "Left field", CF: "Center field", RF: "Right field", P: "Pitcher" };
-  var DEC = { "OPS+": 0, "ERA+": 0, AVG: 3, OBP: 3, SLG: 3, OPS: 3, "Opp AVG": 3, ERA: 2, WHIP: 2, "K/9": 2, "BB/9": 2, "H/9": 2, "K/BB": 2, IP: 1 };
+  var DEC = { WAR: 1, WAA: 1, "Bat runs": 1, "Steal runs": 1, "DP runs": 1, "Field runs": 1, "Pitch runs": 1, "OPS+": 0, "ERA+": 0, AVG: 3, OBP: 3, SLG: 3, OPS: 3, "Opp AVG": 3, ERA: 2, WHIP: 2, "K/9": 2, "BB/9": 2, "H/9": 2, "K/BB": 2, IP: 1 };
+  var WAR = ["G", "WAR", "WAA", "Bat runs", "Steal runs", "DP runs", "Field runs"], PWAR = ["G", "WAR", "WAA", "Pitch runs", "Bat runs", "Steal runs", "DP runs"];
   var BAT = ["G", "PA", "AB", "R", "H", "2B", "3B", "HR", "RBI", "BB", "K", "SB", "AVG", "OBP", "SLG", "OPS", "OPS+"];
   var PIT = ["G", "W", "L", "IP", "BF", "H", "R", "ER", "HR", "BB", "K", "ERA", "ERA+", "WHIP", "K/9"];
 
@@ -22,7 +23,7 @@
   function fmt(h, v) {
     if (v === null || v === undefined || v === "" || v === Infinity) return "–";
     if (typeof v !== "number") return esc(v);
-    var d = DEC[h], s = d === undefined ? String(v) : v.toFixed(d);
+    var d = DEC[h], s = d === undefined ? String(v) : window.Rates.minus(v.toFixed(d));
     return d === 3 ? s.replace(/^0\./, ".") : s;
   }
   // Rows of a stats table for this player, seasons first (regular then playoffs), career last.
@@ -34,6 +35,14 @@
     function rank(r) { var m = /^Season (\d+)$/.exec(r[c.Scope]); return (m ? +m[1] : 1e6) * 2 + (r[c.Phase] === "Regular" ? 0 : 1); }
     rows.sort(function (a, b) { return rank(a) - rank(b); });
     return rows.map(function (r) { return { label: r[c.Scope] + (r[c.Phase] === "Regular" ? "" : " · " + r[c.Phase]), career: r[c.Scope] === "Career", v: cols.map(function (k) { return r[c[k]]; }) }; });
+  }
+  // WAR and the runs behind it: one row a season, career last (the table has no playoff rows).
+  function warRows(table, name, teamName, cols) {
+    if (!table) return [];
+    var c = {}; table.header.forEach(function (n, i) { c[n] = i; });
+    var rows = table.rows.filter(function (r) { return r[c.Player] === name && r[c.Team] === teamName; });
+    return rows.filter(function (r) { return r[c.Scope] !== "Career"; }).concat(rows.filter(function (r) { return r[c.Scope] === "Career"; }))
+      .map(function (r) { return { label: r[c.Scope], career: r[c.Scope] === "Career", v: cols.map(function (k) { return r[c[k]]; }) }; });
   }
   function statTable(title, cols, rows) {
     if (!rows.length) return "";
@@ -122,7 +131,7 @@
     var q = params(), name = q.p || "", teamId = q.t || "";
     if (!name) { view.innerHTML = '<p>No player picked. Find one on <a href="rosters.html">Team Rosters</a>.</p>'; return; }
     document.title = name + " · ODL's Blaseball";
-    Promise.all([get("roster.json"), get("batting.json"), get("pitching.json"), get("game-log.json"), get("awards.json"), get("award-race.json"), get("index.json")]).then(function (r) {
+    Promise.all([get("roster.json"), get("batting.json"), get("pitching.json"), get("game-log.json"), get("awards.json"), get("award-race.json"), get("index.json"), get("war.json")]).then(function (r) {
       var pf = r[6] && r[6].parkFactors;
       var roster = r[0], teams = roster ? roster.teams : [];
       var has = function (t) { return t.players.some(function (x) { return x.name === name; }); };
@@ -142,8 +151,9 @@
       }
       var bat = statTable("Batting", BAT, rowsFor(r[1], name, team.name, BAT, pf));
       var pit = statTable("Pitching", PIT, rowsFor(r[2], name, team.name, PIT, pf));
+      var war = statTable("WAR", pitcher ? PWAR : WAR, warRows(r[7], name, team.name, pitcher ? PWAR : WAR));
       var games = recentGames(r[3], name, team, pitcher, idOf);
-      var body = '<div class="roster pbody">' + ratings + (pitcher ? pit + bat : bat + pit) + '<div id="recent">' + recentTable(games, [], name, pitcher, team.id) + "</div>" + awardsBlock(r[4], r[5], name, team.name) + "</div>";
+      var body = '<div class="roster pbody">' + ratings + war + (pitcher ? pit + bat : bat + pit) + '<div id="recent">' + recentTable(games, [], name, pitcher, team.id) + "</div>" + awardsBlock(r[4], r[5], name, team.name) + "</div>";
       view.innerHTML = head + body;
       // each recent game's line, from its saved plays
       Promise.all(games.map(function (g) {

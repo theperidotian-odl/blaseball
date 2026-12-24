@@ -112,6 +112,8 @@ export interface Book {
   bvp: Record<string, BatLine>;
   /** Fielding, keyed "season|phase|playerId", plus "season|phase|team:<teamId>" for the team's games that recorded fielding. Absent before 2026-12-09. */
   fld?: Record<string, FldLine>;
+  /** Team and fielding position ("P" for pitchers) each player last played at, keyed "season|playerId", for the WAR table. Absent before 2026-12-24. */
+  spot?: Record<string, [team: string, pos: string]>;
   games: GameLogRow[];
   seasons: SeasonSummary[];
 }
@@ -200,6 +202,16 @@ export function addGame(book: Book, g: GameInput, teams: Map<string, Team>): voi
   for (const [k, line] of bvp) {
     const [b, p] = k.split("|") as [string, string];
     bump(book.bvp, `${phase}|${b}|${p}`, blankBat, line);
+  }
+
+  // Where everyone played, for WAR (regular season only; a later game replaces an earlier one).
+  if (phase === "Regular") {
+    book.spot ??= {};
+    for (const [id, s] of side) {
+      const t = teams.get(s === "home" ? g.homeId : g.awayId)!;
+      const pos = id === starter[s] ? "P" : t.positions?.[id];
+      if (pos) book.spot[`${g.season}|${id}`] = [t.id, pos];
+    }
   }
 
   // Fielding: only games that record where each ball in play went count (from 2026-12-09).
