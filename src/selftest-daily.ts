@@ -14,6 +14,7 @@ import { checkSeason1, coverageProblems, report } from "./schedulecheck.js";
 import { season1Plan } from "./schedule.js";
 import { makeRng } from "./rng.js";
 import { buildRosterPage, publicStars, starsFor, unlockOf } from "./rosterpage.js";
+import { eliminatedTeams, type RaceTeam } from "./elimination.js";
 import { emptyBook } from "./stats.js";
 import { simulateGame } from "./engine.js";
 import { buildDirectory, buildGrid, siteDataFiles, tableSource } from "./publicdata.js";
@@ -126,6 +127,65 @@ test("edits apply from the next match day; a day's games are fixed once it has b
   const day2e = edited.simulateDay();
   assert.notEqual(json(day2.games.map((g) => [g.homeScore, g.awayScore])), json(day2e.games.map((g) => [g.homeScore, g.awayScore])), "the next day uses the edited players");
   assert.ok(day2e.games.reduce((a, g) => a + g.homeScore + g.awayScore, 0) > day2.games.reduce((a, g) => a + g.homeScore + g.awayScore, 0), "better hitters score more");
+});
+
+test("eliminated teams: exactly the teams no set of results can put in the playoffs (checked against every set of results)", () => {
+  const rng = makeRng("elimination");
+  let out = 0, onlyByRivalGames = 0;
+  for (let n = 0; n < 400; n++) {
+    const teams: RaceTeam[] = Array.from({ length: 6 }, (_, i) => ({ id: `T${i}`, w: Math.floor(rng() * 6), diff: i }));
+    const left = Array.from({ length: Math.floor(rng() * 9) }, () => {
+      const h = Math.floor(rng() * 6), a = (h + 1 + Math.floor(rng() * 5)) % 6;
+      return { homeId: `T${h}`, awayId: `T${a}` };
+    });
+    const spots = 2 + Math.floor(rng() * 2);
+    const plays = (id: string) => left.some((f) => f.homeId === id || f.awayId === id);
+    const alive = new Set<string>();
+    for (let mask = 0; mask < 1 << left.length; mask++) {
+      const w = new Map(teams.map((t) => [t.id, t.w]));
+      left.forEach((f, i) => { const id = mask >> i & 1 ? f.homeId : f.awayId; w.set(id, w.get(id)! + 1); });
+      for (const me of teams) {
+        const over = teams.filter((t) => t !== me && (w.get(t.id)! > w.get(me.id)! || (w.get(t.id) === w.get(me.id) && !plays(me.id) && !plays(t.id) && t.diff > me.diff)));
+        if (over.length < spots) alive.add(me.id);
+      }
+    }
+    const got = eliminatedTeams(teams, left, spots);
+    assert.deepStrictEqual(got, teams.filter((t) => !alive.has(t.id)).map((t) => t.id), json({ teams, left, spots }));
+    out += got.length;
+    // Out although fewer than `spots` rivals already have more wins than it can reach: only their games against each other settle it.
+    for (const id of got) {
+      const best = teams.find((t) => t.id === id)!.w + left.filter((f) => f.homeId === id || f.awayId === id).length;
+      if (teams.filter((t) => t.w > best).length < spots && plays(id)) onlyByRivalGames++;
+    }
+  }
+  assert.ok(out > 100 && onlyByRivalGames > 5, `${out} ${onlyByRivalGames}`);
+});
+
+test("eliminated teams: never taken back, never in the playoffs, and everyone below the cut at the end (season 1 and a later season)", () => {
+  const l = fresh("out", 20);
+  for (const season of [1, 2]) {
+    if (season === 2) l.nextSeasonStart = mondayAfter(l.lastPlayed);
+    let before: string[] = [], early = 0;
+    for (;;) {
+      const next = l.nextDay()!;
+      if (next.kind === "playoff") break;
+      const buf = l.simulateDay();
+      l.reveal(buf, Math.min(...buf.games.map((g) => instantOf(buf.date, g.endSec))) - 1);
+      if (next.seasonDay === 1) { before = []; assert.deepStrictEqual(l.eliminated(), [], "a new season starts with everyone in"); }
+      for (const g of [...buf.games]) {
+        l.reveal(buf, instantOf(buf.date, g.endSec));
+        const now = l.eliminated();
+        assert.ok(before.every((id) => now.includes(id)), "once out, always out");
+        if (l.run!.phase === "regular") early = now.length;
+        if (season === 2 && l.run!.phase === "regular" && l.run!.lastDay === undefined) assert.deepStrictEqual(now, [], "no last day yet, so nobody is out");
+        before = now;
+      }
+    }
+    assert.ok(early > 0, "some teams are out before the last game");
+    assert.deepStrictEqual(before, l.run!.standings!.slice(8).map((r) => r.teamId));
+    l.reveal(l.simulateDay());
+    assert.deepStrictEqual(l.eliminated(), before, "still marked once the playoffs are over");
+  }
 });
 
 test("a game depends only on the seed, its key and the attributes when the day was simulated", () => {

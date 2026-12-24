@@ -24,7 +24,8 @@ import { playBracket, type Bracket, type TimedGame } from "./playoffs.js";
 import {
   checkLeagueSize, laterDayPlan, peakConcurrent, season1DaySizes, season1Plan, slotStartSec, teamOverlaps,
   type DayPlan,
-} from "./schedule.js";
+  type Fixture } from "./schedule.js";
+import { eliminatedTeams } from "./elimination.js";
 import { buildStandings, type StandingRow } from "./standings.js";
 import { awardRace, computeAwards } from "./awards.js";
 import { draftEvents, EVENTS, eventTeam, type EventDraft } from "./events.js";
@@ -455,6 +456,55 @@ export class League {
   standingsBeforeDay(day: number): StandingRow[] {
     const rng = makeRng(`${this.seed}|season${this.season}|tiebreak|${this.gameSeq}`);
     return buildStandings(this.ids, [...this.ledger.values()].filter((e) => e.day < day), this.lastMeetingWinner, rng);
+  }
+
+  /**
+   * The regular-season games still to play, or undefined when the season's length is not known yet (a later season before the
+   * roll that ends it). The games of an open match day that have not been revealed are still to play.
+   */
+  private gamesLeft(): Fixture[] | undefined {
+    const run = this.run;
+    if (!run) return undefined;
+    if (run.phase === "playoffs") return [];
+    // Season 1 plays every matchup once, so a matchup without a stored result is still to come.
+    if (run.season === 1) return this.ids.flatMap((homeId) => this.ids.filter((id) => id !== homeId && !this.ledger.has(`${homeId}>${id}`)).map((awayId) => ({ homeId, awayId })));
+    if (run.lastDay === undefined) return undefined;
+    const out: Fixture[] = [];
+    for (let d = run.daysDone + 1; d <= run.lastDay; d++) {
+      const plan = laterDayPlan(this.ids, makeRng(`${this.seed}|season${run.season}|day${d}`));
+      out.push(...plan.slots.flat());
+    }
+    const open = this.open;
+    if (!open) return out;
+    for (const g of this.book.games) {
+      if (g.season !== open.season || g.day !== open.day || g.phase !== "Regular") continue;
+      const i = out.findIndex((f) => f.homeId === g.home && f.awayId === g.away);
+      if (i >= 0) out.splice(i, 1);
+    }
+    return out;
+  }
+
+  /**
+   * Teams that can no longer make the playoffs, whatever happens in the games left (see elimination.ts). Once the regular
+   * season is over, everyone below the cut, until the next season starts. None while a later season has no known last day.
+   */
+  eliminated(): string[] {
+    const final = this.run ? this.run.standings : this.book.seasons.at(-1)?.standings;
+    if (final) return final.slice(CONFIG.playoffs.teams).map((r) => r.teamId);
+    const left = this.gamesLeft();
+    if (!left) return [];
+    // A rematch replaces the matchup's stored result, so that old result no longer counts for anyone.
+    const replaced = new Set(left.map((f) => `${f.homeId}>${f.awayId}`));
+    const w = new Map(this.ids.map((id) => [id, { id, w: 0, diff: 0 }]));
+    for (const [key, e] of this.ledger) {
+      if (replaced.has(key)) continue;
+      const h = w.get(e.homeId)!, a = w.get(e.awayId)!, d = e.homeScore - e.awayScore;
+      h.diff += d; a.diff -= d;
+      if (d > 0) h.w++; else if (d < 0) a.w++;
+    }
+    // Two games of one matchup on the last day store only the later result, so only one of them counts.
+    const seen = new Set<string>();
+    return eliminatedTeams([...w.values()], left.filter((f) => { const k = `${f.homeId}>${f.awayId}`; return !seen.has(k) && !!seen.add(k); }));
   }
 
   // ---- The calendar: simulate a day, then reveal it ----

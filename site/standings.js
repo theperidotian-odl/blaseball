@@ -20,7 +20,8 @@
       '<span class="trend' + (d ? (d > 0 ? " up" : " down") : "") + '">' + (d ? (d > 0 ? "▲" : "▼") + Math.abs(d) : "") + "</span></td>";
   }
 
-  function table(st, rec, elo) {
+  // `out`: ids of the teams that can no longer reach the top 8 (data/eliminated.json); their rows are shaded and carry a mark.
+  function table(st, rec, elo, out) {
     var c = {}; st.header.forEach(function (n, i) { c[n] = i; });
     var form = {};
     if (rec) {
@@ -33,7 +34,10 @@
       // The top 8 make the playoffs: a line under 8th place.
       if (n === 8) h += '<tr class="cut"><td colspan="' + ncol + '"><span>🎟️ Playoff line</span></td></tr>';
       var t = row[c.Team], f = form[t] || {}, d = row[c.Diff];
-      h += "<tr" + (B.isFollowed(t) ? ' class="followed"' : "") + "><td>" + esc(row[c.Rank]) + '</td><td class="l">' + B.label(t) + "</td><td>" + esc(row[c.W]) + "</td><td>" + esc(row[c.L]) + "</td><td>" +
+      var bt = B.byName(t), gone = out.indexOf(bt ? bt.id : t) >= 0;
+      var cls = [B.isFollowed(t) ? "followed" : "", gone ? "out" : ""].filter(Boolean).join(" ");
+      h += "<tr" + (cls ? ' class="' + cls + '"' : "") + "><td>" + esc(row[c.Rank]) + '</td><td class="l">' + B.label(t) +
+        (gone ? ' <span class="outtag" title="Eliminated from the playoffs">❌<span class="outword"> Eliminated</span></span>' : "") + "</td><td>" + esc(row[c.W]) + "</td><td>" + esc(row[c.L]) + "</td><td>" +
         esc(pct(row[c.W], row[c.L])) + "</td><td>" + esc(row[c.RS]) + "</td><td>" + esc(row[c.RA]) + "</td><td>" + (d > 0 ? "+" + d : d < 0 ? "\u2212" + Math.abs(d) : esc(d)) + '</td><td class="c">' +
         esc(f.streak || "") + '</td><td class="c">' + esc(f.last10 || "") + "</td>" + (elo ? eloCell(elo, t) : "") + "</tr>";
     });
@@ -42,8 +46,10 @@
 
   var loaded = null;
   function show(r) {
-    view.innerHTML = "<h2>Standings</h2>" + table(r[0], r[1], r[3]) +
+    var out = r[2] && r[2].teams ? r[2].teams : [];
+    view.innerHTML = "<h2>Standings</h2>" + table(r[0], r[1], r[3], out) +
       '<p class="note">Standings carry over between seasons: each home-versus-away matchup keeps its most recent result. Streak and last 10 count every regular-season game played.' +
+      (out.length ? " Shaded teams marked ❌ are eliminated from the playoffs: no results in the games left can put them in the top 8." : "") +
       (r[3] ? " Elo is a lifetime rating that never resets: every team started at 1500, and every game, playoffs included, moves the winner up and the loser down by up to 20 points, more for beating a stronger team. The arrow is the change over the team’s last 7 games." : "") + "</p>" +
       '<h2>Elo by games played</h2><div id="elograph"></div>' +
       '<p class="note">One line per team, in its own colors: its Elo after each game of the season. The dashed line is 1500, where every team started. Hover or tap the graph to see a game; press a team below to bring its line forward (your team is highlighted).</p>';
@@ -52,7 +58,7 @@
   window.addEventListener("prefs", function () { if (loaded) show(loaded); });
 
   B.ready.then(function () {
-    return Promise.all([get("standings.json"), get("team-records.json").catch(function () { return null; }), null, get("elo.json").catch(function () { return null; })]);
+    return Promise.all([get("standings.json"), get("team-records.json").catch(function () { return null; }), get("eliminated.json").catch(function () { return null; }), get("elo.json").catch(function () { return null; })]);
   }).then(function (r) {
     loaded = r;
     show(r);
