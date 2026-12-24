@@ -63,8 +63,7 @@
     return (d ? d + "d " : "") + pad(hh) + "h " + pad(mm) + "m " + pad(ss) + "s";
   }
   function when() {
-    var f = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
-    return "Expected " + f.format(new Date(data.unlocksAt)) + ", the first site update after that day's last game";
+    return "Expected " + window.When.dayTime(Date.parse(data.unlocksAt)) + ", the first site update after that day's last game";
   }
   var lastCheck = 0;
   function tick() {

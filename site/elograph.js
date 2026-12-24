@@ -8,7 +8,8 @@
   var state = { season: null, focus: null };
   function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
   function team(id) { return B().byId(id) || { id: id, code: id, name: id, emoji: "", primary: "" }; }
-  function fmtDate(d) { var p = d.split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" }); }
+  // Games are played in the daytime, so noon Eastern stands in for the start time the file leaves out.
+  function fmtDate(d) { return window.When.day(window.When.instant(d, 43200)); }
 
   // Per season, per team: [{ elo, game info }...] starting with the rating carried in.
   function series(games) {

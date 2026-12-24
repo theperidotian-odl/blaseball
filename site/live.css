@@ -1,14 +1,8 @@
-.livepage { --live: #e0392b; --lamp-off: #3a424b; --lamp-on: #ffc233; --out-on: #e0392b; --field: #1d3a2c; }
+.livepage { --lamp-off: #3a424b; --lamp-on: #ffc233; --out-on: #e0392b; --field: #1d3a2c; }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .livepage { --lamp-off: #c4cad1; --field: #cfe3d4; } }
 :root[data-theme="light"] .livepage { --lamp-off: #c4cad1; --field: #cfe3d4; }
-.glist { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 10px 0; }
-.gcard { display: block; text-align: left; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer; width: 100%; }
-.gcard:hover { background: var(--hover); }
-.gcard:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.gcard .row { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.gcard .status { margin-top: 8px; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-.tag-live, .gcard .status.tag-live { color: var(--live); font-weight: 700; }
-.tag-live::before { content: "● "; }
+.livemark { color: var(--live); font-weight: 800; margin-right: .3em; }
+.inning.on { color: var(--ink); font-weight: 600; }
 .back { margin: 6px 0 10px; }
 .board { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
 .scorehead { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
@@ -41,12 +35,10 @@
 .feed li.run { font-weight: 700; border-left: 6px solid var(--rc, var(--lamp-on)); background: var(--rc, var(--panel)); color: var(--rci, inherit); }
 .feed li.pitch { color: var(--muted); font-size: .9rem; padding: 5px 12px 5px 22px; }
 .feed li.final { font-weight: 700; text-align: center; }
-.gcard .row { padding: 4px 8px; border-radius: 8px; margin-bottom: 3px; }
 .teamrow { padding: 6px 10px; border-radius: 10px; margin-bottom: 4px; }
 .teamrow.bat { outline: 3px solid var(--lamp-on); outline-offset: -3px; color: inherit; }
-.gcard .row > span:last-child, .teamrow > span:last-child { color: var(--on2, inherit); margin: -4px -8px -4px 0; padding: 4px 8px; min-width: 2.2em; text-align: right; }
+.teamrow > span:last-child { color: var(--on2, inherit); text-align: right; }
 /* Colorblind mode: lit and unlit lamps and bases differ by shape and lightness, not only hue */
-html.cb .livepage { --live: #d55e00; }
 html.cb .lamp { background: transparent; border: 2px solid var(--muted); }
 html.cb .lamp.on, html.cb .lamp.out.on { background: var(--ink); border-color: var(--ink); }
 html.cb .diamond .base { fill: transparent; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 3 2; }
@@ -177,13 +169,13 @@ html.cb .diamond .base.plate.flash { --flash: var(--ink); }
 .winbar { display: flex; align-items: center; gap: 8px; font-size: .85rem; font-weight: 700; font-variant-numeric: tabular-nums; margin: 0 0 8px; white-space: nowrap; }
 .winbar .wtrack { flex: 1 1 auto; display: flex; height: 12px; border-radius: 999px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); min-width: 60px; }
 .winbar .wtrack i { display: block; height: 100%; transition: width .8s ease; }
-.winbar .wtrack i:last-child { flex: 1 1 auto; }
+.winbar .wtrack i:last-child { flex: 1 1 auto; border-left: 2px solid var(--panel); }
 .winbar.pre { opacity: .85; }
 @media (min-width: 800px) {
   .game .plays { display: flex; flex-direction: column; }
-  .game .winbar { padding-right: 5.6rem; min-height: 24px; }
+  .game .winbar { padding-right: 4rem; min-height: 24px; }
   .game .winbar + .feed { top: 32px; }
-  #view.focusing .game .winbar { position: absolute; top: 0; left: 0; right: 0; height: calc(2.4rem + 4px); margin: 0; padding-right: calc(2.4rem + 8px + 6.2rem); font-size: 1rem; }
+  #view.focusing .game .winbar { position: absolute; top: 0; left: 0; right: 0; height: calc(2.4rem + 4px); margin: 0; padding-right: calc(4.8rem + 24px); font-size: 1rem; }
 }
 
 /* Solid panes over the data (count, batter/pitcher, head to head, line score, each play) so the emoji pattern shows only in the gaps around them. */
@@ -206,20 +198,19 @@ html.cb .diamond .base.plate.flash { --flash: var(--ink); }
   #view.focusing .game .feed { max-height: 60vh; overflow: auto; overscroll-behavior: contain; }
   #view.focusing .game .feed li:nth-child(n+5) { display: list-item; }
 }
-/* Focus view in a narrow window: no empty band at the top. The ✕ and 📋 buttons are round, stacked, and sit centred on the
+/* Focus view in a narrow window: no empty band at the top. The ✕ and 📊 buttons are round, stacked, and sit centred on the
    scoreboard pane's right edge (half inside the pane's padding, half outside), scrolling with the card. */
 @media (max-width: 799px) {
   html #view.focusing .game { padding-top: 1.2rem; padding-right: 1.6rem; }
   html #view.focusing .game .focusbtn, html #view.focusing .game .boxbtn { position: absolute; right: calc(1.6rem - 1.2rem); width: 2.4rem; height: 2.4rem; padding: 0; justify-content: center; }
   html #view.focusing .game .focusbtn { top: calc(1.2rem + 10px); }
   html #view.focusing .game .boxbtn { top: calc(1.2rem + 10px + 2.4rem + 8px); }
-  html #view.focusing .game .boxbtn .bxlbl { display: none; }
   html #view.focusing .game .board { padding-right: calc(1.2rem + 8px); }
 }
 /* 🔜 On deck: the next batter, a step quieter than the batter at the plate */
 .matchup .pmark { font-size: .9em; cursor: help; }
 .matchup b.ondeck { font-size: .95rem; font-weight: 600; color: var(--muted); }
-/* Focus view on computers: 📋 Box and ✕ get the top row of the play-by-play column to themselves; the win-chance bar runs the full
+/* Focus view on computers: 📊 and ✕ get the top row of the play-by-play column to themselves; the win-chance bar runs the full
    width of the column on its own row below them, and the plays start under the bar (so the bar's labels never slide under Box). */
 @media (min-width: 800px) {
   #view.focusing .game .winbar { top: calc(2.4rem + 14px); height: 1.9rem; padding-right: 0; font-size: 1rem; }
@@ -254,3 +245,32 @@ html.cb .diamond .base.plate.flash { --flash: var(--ink); }
 .matchup b.hasbvp { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 14px; }
 .matchup .bvp { font-size: .8rem; font-weight: 400; color: var(--muted); white-space: nowrap; }
 .matchup .bvp b { display: inline; font-size: inherit; color: var(--ink); font-weight: 700; white-space: nowrap; }
+
+/* ⚙️ Settings > Emoji background off: the card keeps its tint, without the pattern of the teams' emoji */
+html.plain .game.tinted { --tile: none !important; }
+
+/* Live page sections: Live now, Up next, Recent results */
+.livepage:not(.replaypage) #view > h2 { font-size: 1.15rem; margin: 22px 0 8px; }
+.livepage:not(.replaypage) #view > h2:first-child { margin-top: 8px; }
+.livepage .none { margin: 0 0 8px; }
+.livepage .note { color: var(--muted); font-size: .85rem; margin-top: 12px; }
+.glines { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; }
+.glines tr:last-child td { border-bottom: 0; }
+.glines td { padding: 9px 12px; }
+.glines .when { text-align: left; color: var(--muted); width: 1%; }
+.glines .aw { text-align: right; width: 50%; }
+.glines .mid { text-align: center; color: var(--muted); width: 1%; }
+.glines .mid b { color: var(--ink); }
+.glines .hm { text-align: left; width: 50%; }
+.glines .won { font-weight: 800; }
+.glines .rec { color: var(--muted); font-size: .85em; }
+.glines .cam { width: 1%; }
+.glines .cam a { text-decoration: none; }
+.glines .nmcode { display: none; }
+@media (max-width: 700px) {
+  .glines td { padding: 9px 6px; }
+  .glines .when span { display: block; }
+  .glines .nmfull { display: none; }
+  .glines .nmcode { display: inline; }
+  .glines .rec { display: block; }
+}

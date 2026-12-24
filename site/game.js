@@ -8,7 +8,6 @@
   var view = document.getElementById("view");
   var B = window.Brand;
   function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
-  function clock(sec) { var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60); return ((h + 11) % 12 + 1) + ":" + (m < 10 ? "0" : "") + m + (h < 12 ? " AM" : " PM") + " ET"; }
   function withNo(n, name) { return (n !== null && n !== undefined && n !== "" ? "#" + esc(n) + " " : "") + esc(name); }
   function notFound() { view.innerHTML = '<p class="muted">That game is not in the game log (yet). <a href="stats.html#game-log">Open the game log</a>.</p>'; }
 
@@ -27,7 +26,7 @@
         return r[c.Date] === d && p[0] * 3600 + p[1] * 60 + (p[2] || 0) === s && r[c.Away] === A.name && r[c.Home] === H.name;
       })[0];
       if (!row) return notFound();
-      document.title = A.name + " at " + H.name;
+      document.title = A.name + " @ " + H.name;
       return fetch("data/plays/" + d + "/" + s + "-" + encodeURIComponent(a) + "-" + encodeURIComponent(h) + ".json", { cache: "no-cache" })
         .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
         .then(function (g) { show(row, c, A, H, g); });
@@ -44,9 +43,9 @@
     shown = [row, c, A, H, g];
       var round = row[c.Round] ? " · " + esc(row[c.Round]) : "";
       view.innerHTML =
-        '<h2>' + B.label(A.name) + " " + esc(row[c["Away score"]]) + " at " + B.label(H.name) + " " + esc(row[c["Home score"]]) + "</h2>" +
-        '<p class="muted">' + esc(row[c.Date]) + ", " + esc(clock(s)) + " · season " + esc(row[c.Season]) + round + (row[c.Innings] > 9 ? " · " + esc(row[c.Innings]) + " innings" : "") + "</p>" +
-        (g && window.BoxScore ? '<p><button type="button" class="boxopen">📋 Box score</button></p>' : "") +
+        '<h2>' + B.label(A.name) + " " + esc(row[c["Away score"]]) + " @ " + B.label(H.name) + " " + esc(row[c["Home score"]]) + "</h2>" +
+        '<p class="muted">' + esc(window.When.dayTime(window.When.instant(d, s))) + " · Season " + esc(row[c.Season]) + round + (row[c.Innings] > 9 ? " · " + esc(row[c.Innings]) + " innings" : "") + "</p>" +
+        (g && window.BoxScore ? '<p><button type="button" class="boxopen">📊 Box score</button></p>' : "") +
         (g && window.LiveView ? window.LiveView.watch(g, Infinity) : '<p class="note">The play-by-play was not saved for this game (only games from December 7, 2026 on have it).</p>') +
         "<table><thead><tr><th>Starting pitchers</th><th></th></tr></thead><tbody>" +
         "<tr><td>" + B.label(A.name) + "</td><td>" + withNo(row[c["Away starter #"]], row[c["Away starter"]]) + "</td></tr>" +

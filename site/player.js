@@ -81,7 +81,6 @@
   function pitText(p, dec) {
     return (dec ? dec + ", " : "") + Math.floor(p.outs / 3) + "." + (p.outs % 3) + " IP, " + p.h + " H, " + p.r + " R, " + p.bb + " BB, " + p.k + " K, " + p.pc + " pitches";
   }
-  function dateText(d) { var p = d.split("-").map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2], 12)).toLocaleDateString([], { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }); }
   function recentTable(games, lines, name, pitcher, teamId) {
     if (!games.length) return "<h2>Last 10 games</h2><p class=\"muted\">No games yet.</p>";
     var h = '<h2>Last 10 games</h2><div class="pscroll"><table class="pstats recent"><thead><tr><th class="l">Date</th><th class="l">Opponent</th><th class="l">Result</th><th class="l">' + (pitcher ? "Pitching" : "Batting") + '</th><th class="l"></th></tr></thead><tbody>';
@@ -90,7 +89,7 @@
       var t = B.byId(opp), l = lines[i];
       var line = !l ? "–" : pitcher ? (l.pit ? pitText(l.pit, l.dec) : "–") + (l.bat ? '<div class="line">At bat: ' + esc(batText(l.bat)) + "</div>" : "") : batText(l.bat);
       var href = "game.html#d=" + encodeURIComponent(g.date) + "&s=" + g.sec + "&a=" + encodeURIComponent(g.away) + "&h=" + encodeURIComponent(g.home);
-      h += '<tr><td class="l">' + esc(dateText(g.date)) + (g.phase !== "Regular" ? ' <span class="muted">' + esc(g.phase) + "</span>" : "") + '</td><td class="l">' + (g.mineAway ? "@ " : "vs ") + (t ? B.label(t.name) : esc(opp)) +
+      h += '<tr><td class="l">' + esc(window.When.day(window.When.instant(g.date, g.sec))) + (g.phase !== "Regular" ? ' <span class="muted">' + esc(g.phase) + "</span>" : "") + '</td><td class="l">' + (g.mineAway ? "@ " : "vs ") + (t ? B.label(t.name) : esc(opp)) +
         '</td><td class="l"><span class="res' + (won ? ' won" style="--tint:' + esc((B.byId(teamId) || {}).primary || "") + '"' : '"') + "><b>" + (won ? "W" : "L") + "</b> " + mine + "–" + theirs + "</span></td><td class=\"l\">" + line +
         '</td><td class="l"><a class="rcam" href="' + href + '" title="Watch this game again" aria-label="Replay">🎥</a></td></tr>';
     });

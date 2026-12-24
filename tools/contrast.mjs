@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const src = readFileSync(new URL("../site/theme.js", import.meta.url), "utf8");
 const store = {};
-const ctx = { window: {}, location: { search: "" }, document: { documentElement: { style: { setProperty() {} }, setAttribute() {}, classList: { toggle() {} } }, addEventListener() {}, getElementById() { return null; } },
+const ctx = { window: {}, location: { search: "" }, document: { documentElement: { style: { setProperty() {} }, setAttribute() {}, removeAttribute() {}, classList: { toggle() {} } }, addEventListener() {}, getElementById() { return null; } },
   localStorage: { getItem: (k) => store[k] ?? null, setItem() {}, removeItem() {} }, Intl, Date, setInterval() {}, CustomEvent: class {}, JSON, Object, Math };
 vm.createContext(ctx);
 vm.runInContext(src, ctx);
@@ -32,6 +32,22 @@ for (const s of ["light", "dark"]) {
     const a = pal[order[i]], z = pal[order[(i + 1) % order.length]];
     for (const t of [0.25, 0.5, 0.75]) check(`${s} ${order[i]}>${order[(i + 1) % order.length]} @${t}`, Object.fromEntries(Object.keys(a).map((k) => [k, mix(a[k], z[k], t)])), P.ink[s]);
   }
+}
+// The status colours (Elo gains and losses, W and L, ● LIVE) on every background they can sit on, in every block and halfway through
+// each fade; ● LIVE also on a card tinted with each team's colour (6% of it, see .game.tinted in live.css).
+const teams = JSON.parse(readFileSync(new URL("../site/branding.json", import.meta.url), "utf8")).teams;
+for (const s of ["light", "dark"]) for (const cb of ["", "Cb"]) {
+  const st = P.status[s + cb], pal = P.palettes[s], order = P.order;
+  order.forEach((b, i) => {
+    const z = pal[order[(i + 1) % order.length]];
+    for (const t of [0, 0.5]) for (const bg of ["panel", "stripe", "follow", "hover"]) for (const k of ["good", "bad", "live"]) {
+      if (k === "live" && bg !== "panel") continue;
+      const back = mix(pal[b][bg], z[bg], t), r = ratio(st[k], back);
+      worst = Math.min(worst, r);
+      if (r < 4.5) { bad++; console.log(`FAIL ${s}${cb} ${b}: ${k} on ${bg} ${r.toFixed(2)}`); }
+    }
+    for (const tm of teams) { const r = ratio(st.live, mix(pal[b].panel, tm.primary, 0.06)); worst = Math.min(worst, r); if (r < 4.5) { bad++; console.log(`FAIL ${s}${cb} ${b}: live on ${tm.id} ${r.toFixed(2)}`); } }
+  });
 }
 console.log(bad ? `${bad} failing pairs` : `All pairs pass (lowest text contrast ${worst.toFixed(2)}:1)`);
 process.exit(bad ? 1 : 0);

@@ -7,9 +7,8 @@
 
   var SHIFT = 19; // the same number as LIVE_SHIFT in src/live.ts
   var ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  var B = window.Brand;
+  var B = window.Brand, W = window.When;
   var view = document.getElementById("view");
-  var updatedEl = document.getElementById("updated");
   var day = null;
   var elo = null; // lifetime Elo (data/elo.json); the game page has none
   var UPSET_GAP = 150, UPSET_INNING = 7;
@@ -30,7 +29,7 @@
     return JSON.parse(new TextDecoder().decode(bytes));
   }
 
-  var recs = {}, orders = {}, pitchers = {};
+  var recs = {}, orders = {}, pitchers = {}, sched = null, log = null;
   function recOf(id) { var t = B.byId(id); return recs[id] || (t && recs[t.name]) || ""; }
   function load() {
     fetch("data/standings.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -39,6 +38,14 @@
       var out = {}; j.rows.forEach(function (row) { out[row[c.Team]] = row[c.W] + "-" + row[c.L]; });
       recs = out; lastHtml = "";
     }).catch(function () { /* no standings yet */ });
+    // The schedule and the game log, for Up next and Recent results (the game page has neither section).
+    if (focusable) ["schedule", "game-log"].forEach(function (f) {
+      fetch("data/" + f + ".json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        if (!j) return;
+        if (f === "schedule") sched = j; else log = j;
+        lastHtml = "";
+      }).catch(function () { /* not published yet */ });
+    });
     // Batting orders (public on the Rosters page), for the on-deck batter.
     fetch("data/roster.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.teams) return;
@@ -197,12 +204,8 @@
 
   // ---- Drawing --------------------------------------------------------------------------------------
 
-  function etTime(ms) {
-    return new Date(ms).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }) + " ET";
-  }
-
   function statusOf(g, st, now) {
-    if (!st.started) return { text: "Starts " + etTime(g.s), live: false };
+    if (!st.started) return { text: "Starts " + W.time(g.s), live: false };
     if (st.final) return { text: "Final" + (g.e.length && g.e[g.e.length - 1].i > 9 ? " / " + g.e[g.e.length - 1].i : ""), live: false };
     return { text: halfName(st.current.i, st.current.b), live: true };
   }
@@ -301,16 +304,21 @@
     var aw = runsDist(awayFull, HALF * (1 + e), cur.b === 0 ? re * (1 + e) : null), hm = runsDist(homeFull, HALF * (1 - e), cur.b === 1 ? re * (1 - e) : null);
     return Math.min(0.995, Math.max(0.005, awayWins(st.away - st.home, aw, hm, ex)));
   }
+  // The colour a card shows behind its win bar: the page's stripe colour with 15% of the home team's (see .game.tinted).
+  function cardColor(homeT) {
+    var base = document.documentElement.style.getPropertyValue("--stripe").trim() || "#ffffff";
+    return homeT && homeT.primary ? window.Prefs.mix(base, homeT.primary, 0.15) : base;
+  }
   function winBar(g, st) {
     if (!preElo(g)) return "";
-    var p = st.final ? preOdds(g) : winChance(g, st), a = Math.round(p * 100), A = B.byId(g.away.id), H = B.byId(g.home.id);
+    var p = st.final ? preOdds(g) : winChance(g, st), a = Math.round(p * 100), A = B.byId(g.away.id), H = B.byId(g.home.id), bg = cardColor(H);
     var aw = st.final && st.away > st.home, hw = st.final && st.home > st.away;
     function side(t, id, pct, won, right) {
       var code = esc(t ? t.code : id), emo = t && t.emoji ? esc(t.emoji) : "", ck = won ? " ✅" : "";
       return '<span class="wside' + (right ? " r" : "") + '">' + (right ? pct + "% " + code + " " + emo + ck : ck.trim() + (ck ? " " : "") + emo + " " + code + " " + pct + "%") + "</span>";
     }
     return '<div class="winbar' + (st.final ? " pre" : "") + '" title="' + (st.final ? "Pre-game odds (Elo)" : "Win chance") + '">' + side(A, g.away.id, a, aw, false) +
-      '<span class="wtrack"><i style="width:' + a + "%;background:" + esc(A && A.primary || "var(--muted)") + '"></i><i style="background:' + esc(H && H.primary || "var(--line)") + '"></i></span>' +
+      '<span class="wtrack"><i style="width:' + a + "%;background:" + esc(A && A.primary ? B.visible(A.primary, bg) : "var(--muted)") + '"></i><i style="background:' + esc(H && H.primary ? B.visible(H.primary, bg) : "var(--line)") + '"></i></span>' +
       side(H, g.home.id, 100 - a, hw, true) + "</div>";
   }
 
@@ -455,12 +463,12 @@
     function emo(id) { var t = B.byId(id); return t && t.emoji ? esc(t.emoji) + " " : ""; }
     var h = '<section class="game' + (B.isFollowed(g.away.id, g.home.id) ? " followed-card" : "") + (tint ? " tinted" : "") + (up ? " upset-card" : "") + (focusable && st.final ? " finished" : "") + '"' + tint + ' data-k="' + esc(g.k) + '" aria-label="' + esc(g.away.n + " at " + g.home.n) + '">' +
       (focusable ? '<button type="button" class="focusbtn" data-focus="' + esc(g.k) + '" aria-pressed="' + String(focusK === g.k) + '" title="' + (focusK === g.k ? "Show all games" : "Show only this game") + '">' + (focusK === g.k ? "✕" : "⛶") + "</button>" : "") +
-      (focusable && window.BoxScore && st.started ? '<button type="button" class="boxbtn" data-box="' + esc(g.k) + '" title="Box score" aria-label="Box score">📋<span class="bxlbl"> Box</span></button>' : "") +
+      (focusable && window.BoxScore && st.started ? '<button type="button" class="boxbtn" data-box="' + esc(g.k) + '" title="Box score" aria-label="Box score">📊</button>' : "") +
       '<div class="board">' + (g.x ? '<div class="evtag">' + (g.x === "Toilet Bowl" ? "🚽 " : "🌟 ") + esc(g.x) + " · exhibition</div>" : "") + upsetBanner(up, st);
     h += '<div class="scorehead"><div class="teams">' +
       '<div class="teamrow' + (cur && cur.b === 0 ? " bat" : "") + '" style="' + B.cardStyle(g.away.id) + '"><span>' + named(g.away.id, g.away.n) + tElo(0) + role(0) + "</span><span>" + (st.started ? st.away : "–") + "</span></div>" +
       '<div class="teamrow' + (cur && cur.b === 1 ? " bat" : "") + '" style="' + B.cardStyle(g.home.id) + '"><span>' + named(g.home.id, g.home.n) + tElo(1) + role(1) + "</span><span>" + (st.started ? st.home : "–") + "</span></div>" +
-      '<div class="inning' + (sx.live ? " tag-live" : "") + '">' + esc(sx.text) + "</div></div></div>";
+      '<div class="inning' + (sx.live ? " on" : "") + '">' + (sx.live ? '<b class="livemark">● LIVE</b> ' : "") + esc(sx.text) + "</div></div></div>";
     if (cur) {
       var c = countAt(cur.pc, cur.pt, st.tick);
       h += '<div class="sit">' + diamond(cur.bs, batT && batT.primary, plateFlash(g, st, now)) +
@@ -506,7 +514,7 @@
       lines = lines.concat(pitchLines(cur.pc, cur.pt, st.tick, false));
     }
     if (st.final) lines.push({ k: "final", t: "Game over. " + g.away.n + " " + st.away + ", " + g.home.n + " " + st.home + "." });
-    if (!st.started) lines.push({ k: "final", t: "The game starts at " + etTime(g.s) + "." });
+    if (!st.started) lines.push({ k: "final", t: "The game starts at " + W.time(g.s) + "." });
     h += '<div class="plays">' + winBar(g, st) + '<ul class="feed">' + lines.reverse().map(function (l) { return '<li class="' + l.k + '"' + (l.c ? ' style="--rc:' + esc(l.c) + ";--rci:" + esc(B.textOn(l.c)) + '"' : "") + ">" + esc(l.t) + "</li>"; }).join("") + "</ul></div></section>";
     return h;
   }
@@ -515,18 +523,65 @@
   // leaves the page when the next round starts. Not on the game page, which shows one game anyway.
   var focusK = null, focusable = !document.body.classList.contains("replaypage");
 
-  // Only the games being played right now, one under the other, the followed team's first.
+  // ---- Up next and Recent results ---------------------------------------------------------------------
+  var NEXT = 6, RECENT = 8;
+  function gameKey(g) { return g.s + "|" + g.away + "|" + g.home; }
+  function idOf(n) { var t = B.byName(n); return t ? t.id : n; }
+  /** The next games on the schedule, up to six, all from one match day. */
+  function upNext(now) {
+    var out = [], date = null;
+    ((sched && sched.days) || []).forEach(function (d) {
+      d.games.forEach(function (g) { var s = W.instant(d.date, g.sec); if (s > now) out.push({ s: s, date: d.date, away: g.away, home: g.home, ev: g.ev, tbd: g.tbd }); });
+    });
+    out.sort(function (a, b) { return a.s - b.s; });
+    if (out.length) date = out[0].date;
+    return out.filter(function (g) { return g.date === date; }).slice(0, NEXT);
+  }
+  /** The last eight finished games, newest first, leaving out the ones still up as cards. Games that just ended come from today's
+   *  plays; they get their replay link once they are in the game log. */
+  function recent(now, shown) {
+    var out = [], seen = {};
+    if (log) {
+      var c = {}; log.header.forEach(function (n, i) { c[n] = i; });
+      log.rows.forEach(function (r) {
+        var sec = W.secOf(r[c.Start]);
+        out.push({ s: W.instant(r[c.Date], sec), away: idOf(r[c.Away]), home: idOf(r[c.Home]), as: r[c["Away score"]], hs: r[c["Home score"]], href: "d=" + r[c.Date] + "&s=" + sec });
+      });
+    }
+    out.forEach(function (g) { seen[gameKey(g)] = 1; });
+    ((day && day.games) || []).forEach(function (g) {
+      var st = stateAt(g, now), x = { s: g.s, away: g.away.id, home: g.home.id, as: st.away, hs: st.home };
+      if (st.final && !seen[gameKey(x)]) out.push(x);
+    });
+    return out.filter(function (g) { return g.s <= now && !shown[gameKey(g)]; }).sort(function (a, b) { return b.s - a.s; }).slice(0, RECENT);
+  }
+  function sideName(id) {
+    var t = B.byId(id), code = B.colorblind() ? "" : '<span class="nmcode">' + esc(t ? t.code : id) + "</span>";
+    if (!t) return esc(id);
+    return (t.emoji ? esc(t.emoji) + " " : "") + (B.colorblind() ? '<span class="abbr">' + esc(t.code) + "</span> " : code) + '<span class="nmfull">' + esc(t.name) + "</span>";
+  }
+  /** Rows of games: when, away, "@" or the score, home. The date shows whenever the list isn't all today's. */
+  function rows(list, now) {
+    var today = W.day(now), dated = list.some(function (g) { return W.day(g.s) !== today; });
+    return '<table class="glines"><tbody>' + list.map(function (g) {
+      var done = g.as !== undefined, aw = done && g.as > g.hs, hw = done && g.hs > g.as, rec = function (id) { var r = done ? "" : recOf(id); return r ? ' <span class="rec">(' + esc(r) + ")</span>" : ""; };
+      return "<tr" + (B.isFollowed(g.away, g.home) ? ' class="followed"' : "") + '><td class="when">' + (dated ? "<span>" + esc(W.day(g.s)) + " · </span>" : "") + "<span>" + esc(W.time(g.s)) + "</span></td>" +
+        '<td class="aw' + (aw ? " won" : "") + '">' + (g.tbd ? "Drafted that day" : sideName(g.away) + rec(g.away)) + '</td><td class="mid">' + (done ? "<b>" + g.as + "–" + g.hs + "</b>" : "@") +
+        '</td><td class="hm' + (hw ? " won" : "") + '">' + (g.tbd ? esc(g.ev) : sideName(g.home) + rec(g.home) + (g.ev ? " · " + esc(g.ev) : "")) + "</td>" +
+        (done ? '<td class="cam">' + (g.href ? '<a href="game.html#' + esc(g.href + "&a=" + encodeURIComponent(g.away) + "&h=" + encodeURIComponent(g.home)) + '" title="Watch this game again" aria-label="' + esc("Replay " + ((B.byId(g.away) || {}).name || g.away) + " @ " + ((B.byId(g.home) || {}).name || g.home)) + '">🎥</a>' : "") + "</td>" : "") + "</tr>";
+    }).join("") + "</tbody></table>";
+  }
+
+  // Three sections, as on the sister leagues' sites: Live now (the games being played, one under the other, the followed team's
+  // first), Up next and Recent results.
   function draw() {
     var now = Date.now();
-    if (!day || !day.games.length) {
-      html('<p class="muted">No games are scheduled to watch right now. Games appear here on match days, starting at the first pitch.</p>');
-      return;
-    }
     // The latest round to start stays up, finished games marked Final, until the next round starts. A game from an
     // earlier round that is still being played stays too.
     var live = [], next = Infinity, round = -Infinity;
-    day.games.forEach(function (g) { if (g.s <= now) round = Math.max(round, g.s); else next = Math.min(next, g.s); });
-    day.games.forEach(function (g, i) {
+    var games = (day && day.games) || [];
+    games.forEach(function (g) { if (g.s <= now) round = Math.max(round, g.s); else next = Math.min(next, g.s); });
+    games.forEach(function (g, i) {
       var st = stateAt(g, now);
       if (st.started && (g.s === round || !st.final)) live.push({ g: g, i: i, f: B.isFollowed(g.away.id, g.home.id), done: st.final });
     });
@@ -537,15 +592,18 @@
     view.classList.toggle("focusing", focusK !== null);
     document.documentElement.classList.toggle("focusmode", focusK !== null);
     if (focusK !== null) live = live.filter(function (x) { return x.g.k === focusK; });
-    var h;
-    if (!live.length) {
-      h = '<p class="muted">No games are being played right now. ' + (next < Infinity ? "The next game starts at " + esc(etTime(next)) + "." : "Today's games are over.") + "</p>";
-    } else {
-      h = '<p class="count">' + (day.kind === "playoff" ? "Playoffs, " : "") + "season " + day.season + ", " + esc(day.date) + " · " + playing + (playing === 1 ? " game" : " games") + " live" + (live.length > playing ? ", " + (live.length - playing) + " final" : "") + (next < Infinity ? " · next round " + esc(etTime(next)) : "") + (focusK !== null ? " · showing one game (✕ or Esc shows all)" : "") + "</p>" +
-        live.map(function (x) { return watch(x.g, now); }).join("");
-    }
-    html(h);
-    updatedEl.textContent = "Times are Eastern. This page follows your clock.";
+    var cards = live.map(function (x) { return watch(x.g, now); }).join("");
+    if (focusK !== null) { html('<p class="count">Showing one game (✕ or Esc shows all)</p>' + cards); return; }
+    var soon = upNext(now), shown = {};
+    live.forEach(function (x) { shown[x.g.s + "|" + x.g.away.id + "|" + x.g.home.id] = 1; });
+    if (soon.length) next = Math.min(next, soon[0].s);
+    var nextText = next < Infinity ? (W.day(next) === W.day(now) ? "at " + W.time(next) : W.dayTime(next)) : "", past = recent(now, shown);
+    var h = "<h2>Live now</h2>";
+    if (playing) h += '<p class="count">' + (day.kind === "playoff" ? "Playoffs, season " : "Season ") + esc(day.season) + " · " + esc(W.day(round)) + " · " + playing + (playing === 1 ? " game" : " games") + " live" + (live.length > playing ? ", " + (live.length - playing) + " final" : "") + "</p>";
+    else h += '<p class="muted none">No games are being played right now. ' + (nextText ? "The next game starts " + esc(nextText) + "." : "The next games appear here once they are scheduled.") + "</p>";
+    h += cards + "<h2>Up next</h2>" + (soon.length ? rows(soon, now) : '<p class="muted none">' + (nextText ? "The next game starts " + esc(nextText) + "." : "No more games are scheduled yet.") + "</p>");
+    h += "<h2>Recent results</h2>" + (past.length ? rows(past, now) : '<p class="muted none">No games have finished yet. Results appear here as games end.</p>');
+    html(h + '<p class="note">' + esc(W.note) + " The away team is always first.</p>");
   }
 
   // Redraws only when something changed, keeping each play list where its reader scrolled it.

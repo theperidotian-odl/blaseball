@@ -110,11 +110,13 @@
     });
     return h + "</tbody></table></div></div>";
   }
+  // A time on the Eastern clock (seconds after midnight) in the viewer's own time zone.
+  function at(sec, date) { return window.When.time(window.When.instant(date || window.When.todayET(), sec)); }
   // After the 1 AM draft: each event's two teams, in pick order (snake: 1, 4, 5, 8 ... for the team that picked first).
   function draftView(drafts) {
-    var h = '<h2 id="events">All-Star Game and Toilet Bowl</h2><p class="note">Drafted at 1 AM ET from the regular-season stats before the last day: a coin flip picked who chose first, then a snake draft. The team that picked second is at home. These games don\'t count toward any stats, standings or Elo.</p>';
+    var h = '<h2 id="events">All-Star Game and Toilet Bowl</h2><p class="note">Drafted at ' + esc(at(3600)) + ' from the regular-season stats before the last day: a coin flip picked who chose first, then a snake draft. The team that picked second is at home. These games don\'t count toward any stats, standings or Elo.</p>';
     drafts.slice().sort(function (a, b) { return b.startSec - a.startSec; }).forEach(function (d) {
-      var icon = d.key === "toiletBowl" ? "🚽 " : "🌟 ", hr = Math.floor(d.startSec / 3600), when = (hr > 12 ? hr - 12 : hr) + " PM ET";
+      var icon = d.key === "toiletBowl" ? "🚽 " : "🌟 ", when = at(d.startSec);
       var score = d.score ? " · Final: " + esc(d.sides[0].name) + " " + d.score.away + ", " + esc(d.sides[1].name) + " " + d.score.home : " · " + when;
       h += "<h3>" + icon + esc(d.label) + score + "</h3>";
       h += '<div class="evgrid">' + d.sides.map(function (side, t) {
@@ -131,12 +133,12 @@
   }
   function eventLists(ev, final) {
     if (!ev || final) return "";
-    var when = ev.date ? new Date(ev.date + "T12:00:00Z").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }) : "the last day of the regular season";
+    var when = ev.date ? window.When.day(window.When.instant(ev.date, 57600)) : "the last day of the regular season";
     var h = '<h2 id="events">Tentative All-Stars and Toilet Bowl players</h2><p class="note">If the season ended now, these players would make the two exhibition games on ' + esc(when) +
-      ": the two best (or worst) qualified players at each position, hitters by MVP value and pitchers by Bly Bloung value. The lists lock at 1 AM ET that day (that day's games don't count), then a coin-flip snake draft splits each list into two teams. The games don't count toward any stats, standings or Elo.</p>";
+      ": the two best (or worst) qualified players at each position, hitters by MVP value and pitchers by Bly Bloung value. The lists lock at " + esc(at(3600, ev.date)) + " that day (that day's games don't count), then a coin-flip snake draft splits each list into two teams. The games don't count toward any stats, standings or Elo.</p>";
     h += '<div class="evgrid">' +
-      eventTable("🌟 All-Stars", "👑 Aurum vs 🪙 Gold · 5 PM ET", ev.allStar) +
-      eventTable("🚽 Toilet Bowl", "💦 Number 1 vs 💩 Number 2 · 4 PM ET", ev.toiletBowl) + "</div>";
+      eventTable("🌟 All-Stars", "👑 Aurum vs 🪙 Gold · " + esc(at(61200, ev.date)), ev.allStar) +
+      eventTable("🚽 Toilet Bowl", "💦 Number 1 vs 💩 Number 2 · " + esc(at(57600, ev.date)), ev.toiletBowl) + "</div>";
     return h;
   }
   function posTabs(kind, picked, list) {

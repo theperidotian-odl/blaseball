@@ -56,7 +56,7 @@ export const AWARD_RULES = {
   cy: "A pitcher's runs saved against the league rate, plus 0.3 for each win over his losses.",
   roy: "Runs above an average player (a hitter's runs created over the league rate, or a pitcher's runs saved against it), among rookies: players with no games in an earlier season. There is no Rookie of the Year in season 1.",
   ss: "The best hitter at each fielding position, pitchers included: highest OPS, then home runs, then RBI. Pitchers need one plate appearance per five team games.",
-  gg: "Out rate: the share of balls hit to a fielder (chances) that he turned into outs (plays made), then the most plays made. Counted from 2026-12-09; a fielder needs half his team's games and one chance per team game (a pitcher: the pitching qualifier and one chance per five team games).",
+  gg: "Out rate: the share of balls hit to a fielder (chances) that he turned into outs (plays made), then the most plays made. Counted from Wed, Dec 9, 2026; a fielder needs half his team's games and one chance per team game (a pitcher: the pitching qualifier and one chance per five team games).",
 } as const;
 
 const POSITIONS = [...FIELD_POSITIONS, "P"] as const;
