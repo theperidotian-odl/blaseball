@@ -288,3 +288,17 @@ html.plain .game.tinted { --tile: none !important; }
 #songdock .sdhead button { flex: none; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
 #songdock iframe { display: block; width: 100%; height: 200px; border: 0; }
 @media (max-width: 600px) { #songdock { right: 8px; bottom: 8px; } }
+
+/* From 800px the bases and the count sit above the plays, under the win-chance bar, instead of in the scoreboard.
+   Phones and narrow windows keep them in the scoreboard. */
+.sidesit { display: none; }
+@media (min-width: 800px) {
+  .game .sit .diamond, .game .sit .counts { display: none; }
+  .game .sidesit { display: flex; flex: none; justify-content: center; align-items: center; gap: 18px; height: 110px; }
+  .game .sidesit + .feed { top: 118px; }
+  .game .winbar + .sidesit + .feed { top: 150px; }
+  #view.focusing .plays { --fieldh: min(24vh, 15vw); }
+  #view.focusing .game .sidesit { position: absolute; left: 0; right: 0; top: calc(2.4rem + 14px + 1.9rem + 8px); height: var(--fieldh); }
+  #view.focusing .game .sidesit .diamond { width: auto; height: calc(var(--fieldh) - 1vh); }
+  #view.focusing .game .sidesit + .feed { top: calc(2.4rem + 14px + 1.9rem + 16px + var(--fieldh)); }
+}

@@ -526,10 +526,13 @@
       '<div class="teamrow' + (cur && cur.b === 0 ? " bat" : "") + '" style="' + B.cardStyle(g.away.id) + '"><span>' + named(g.away.id, g.away.n) + tElo(0) + role(0) + "</span><span>" + (st.started ? st.away : "–") + "</span></div>" +
       '<div class="teamrow' + (cur && cur.b === 1 ? " bat" : "") + '" style="' + B.cardStyle(g.home.id) + '"><span>' + named(g.home.id, g.home.n) + tElo(1) + role(1) + "</span><span>" + (st.started ? st.home : "–") + "</span></div>" +
       '<div class="inning' + (sx.live ? " on" : "") + '">' + (sx.live ? '<b class="livemark">● LIVE</b> ' : "") + esc(sx.text) + "</div></div></div>";
+    var field = "";
     if (cur) {
       var c = countAt(cur.pc, cur.pt, st.tick);
-      h += '<div class="sit">' + diamond(cur.bs, batT && batT.primary, plateFlash(g, st, now)) +
-        '<div class="counts"><span>Balls</span>' + lamps(3, c.b) + "<span>Strikes</span>" + lamps(2, c.s) + "<span>Outs</span>" + lamps(2, cur.o, "out") + "</div>" +
+      // The bases and the count: in the scoreboard on phones, above the plays from 800px (live.css shows one of the two copies).
+      field = diamond(cur.bs, batT && batT.primary, plateFlash(g, st, now)) +
+        '<div class="counts"><span>Balls</span>' + lamps(3, c.b) + "<span>Strikes</span>" + lamps(2, c.s) + "<span>Outs</span>" + lamps(2, cur.o, "out") + "</div>";
+      h += '<div class="sit">' + field +
         '<div class="matchup"><span class="lbl">⚾ Pitching</span><b class="hasbvp"><span>' + emo(cur.b === 0 ? g.home.id : g.away.id) + esc(pn(g, cur.p)) + playerElo(g, cur.p) + "</span>" + (focusable ? pitcherLine(g, st, cur) : "") + "</b>" +
           '<span class="lbl">🏏 Batting</span><b class="hasbvp"><span>' + emo(batId) + esc(pn(g, cur.h)) + pitcherMark(g, st, cur, cur.h) + playerElo(g, cur.h) + "</span>" + batterVsPitcher(g, st, cur, cur.h) + "</b>" + songLine(g, cur) +
           (function () { var d = onDeck(g, st, cur); return d >= 0 && d !== cur.h ? '<span class="lbl">🔜 On deck</span><b class="ondeck hasbvp"><span>' + emo(batId) + esc(pn(g, d)) + pitcherMark(g, st, cur, d) + "</span>" + batterVsPitcher(g, st, cur, d) + "</b>" : ""; })() +
@@ -572,7 +575,7 @@
     }
     if (st.final) lines.push({ k: "final", t: "Game over. " + g.away.n + " " + st.away + ", " + g.home.n + " " + st.home + "." });
     if (!st.started) lines.push({ k: "final", t: "The game starts at " + W.time(g.s) + "." });
-    h += '<div class="plays">' + winBar(g, st) + '<ul class="feed">' + lines.reverse().map(function (l) { return '<li class="' + l.k + '"' + (l.c ? ' style="--rc:' + esc(l.c) + ";--rci:" + esc(B.textOn(l.c)) + '"' : "") + ">" + esc(l.t) + "</li>"; }).join("") + "</ul></div></section>";
+    h += '<div class="plays">' + winBar(g, st) + (field ? '<div class="sidesit">' + field + "</div>" : "") + '<ul class="feed">' + lines.reverse().map(function (l) { return '<li class="' + l.k + '"' + (l.c ? ' style="--rc:' + esc(l.c) + ";--rci:" + esc(B.textOn(l.c)) + '"' : "") + ">" + esc(l.t) + "</li>"; }).join("") + "</ul></div></section>";
     return h;
   }
 
