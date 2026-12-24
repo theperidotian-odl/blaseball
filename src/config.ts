@@ -54,13 +54,13 @@ export const CONFIG = {
   walkUpSongs: false,
   /**
    * Betting with play money (src/bets). While `enabled` is false nothing is published, no bets are taken and the live page's
-   * file is unchanged. Decided by the commissioner (2026-12-24): fair odds, no
+   * file is unchanged. Decided by the commissioner (2026-12-24): fair odds, bets close 30 minutes before first pitch, no
    * biggest bet (people can go all in), first used in season 2. The rest are starting points.
    */
   betting: {
     enabled: false as boolean,
     /** Bets on a game close this long before first pitch. Its plays reach the website only after that (see gateLive in live.ts). */
-    lockMinutes: 15,
+    lockMinutes: 30,
     /** The house's cut: every payout is priced as if its chance were this much higher. 0 = fair odds. */
     houseCut: 0 as number,
     /** Money is counted in hundredths (100 = one whole coin or dollar), so small bets don't lose their winnings to rounding. */

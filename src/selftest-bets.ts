@@ -190,14 +190,14 @@ await test("a match day through the daily job: no unplayed game is published bef
     picks.forEach((s, i) => place(book, { id: `t${i}`, account: "a", stake: 100, legs: [s], at: 0 }, open, first.now, LIMITS));
     await store.addTickets(book.tickets);
 
-    for (const [h, m] of [[5, 44], [5, 45], [6, 50], [9, 0], [12, 30]] as const) {
+    for (const [h, m] of [[5, 29], [5, 30], [6, 50], [9, 0], [12, 30]] as const) {
       const { now, board } = await run(h, m);
       const live = decodeLive(readFileSync(join(site, "live.dat"), "utf8")).games;
       for (const g of live) assert.ok(g.s - lockMs() <= now, `${g.k} is out early at ${h}:${m}`);
       for (const g of board.games) assert.ok(g.lockAt > now && !live.some((l) => l.s === g.lockAt + lockMs() && l.home.id === g.home), `${g.key} is open to bets after its plays are out`);
       const ratings = Object.keys((JSON.parse(readFileSync(join(site, "elo.json"), "utf8")) as { live: object }).live);
       assert.equal(ratings.length, live.length);
-      if (h === 5) assert.equal(live.length, m === 45 ? 5 : 0);
+      if (h === 5) assert.equal(live.length, m === 30 ? 5 : 0);
     }
     const mid = await store.load();
     assert.ok(mid.results.length >= g0.markets.length && mid.results.length < picks.length, "the early game is settled, the late one is not");
