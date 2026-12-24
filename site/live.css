@@ -240,7 +240,7 @@ html.cb .diamond .base.plate.flash { --flash: var(--ink); }
   }
   @container (min-width: 39em) and (max-width: 55.99em) { .h2hrows .nb { display: block; } .h2hrows .sep { display: none; } }
 }
-/* Batter vs pitcher: at the right end of the batter's and on-deck batter's name lines, so it takes no extra height
+/* Batter vs pitcher (and the pitcher's record, strikeouts and pitches): at the right end of the name lines, so it takes no extra height
    (it drops under the name only when the box is too narrow for both) */
 .matchup b.hasbvp { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 14px; }
 .matchup .bvp { font-size: .8rem; font-weight: 400; color: var(--muted); white-space: nowrap; }

@@ -29,7 +29,7 @@
     return JSON.parse(new TextDecoder().decode(bytes));
   }
 
-  var recs = {}, orders = {}, pitchers = {}, songs = {}, anySongs = false, sched = null, log = null;
+  var recs = {}, orders = {}, pitchers = {}, songs = {}, anySongs = false, sched = null, log = null, pitching = null;
   function recOf(id) { var t = B.byId(id); return recs[id] || (t && recs[t.name]) || ""; }
   function load() {
     fetch("data/standings.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -38,11 +38,12 @@
       var out = {}; j.rows.forEach(function (row) { out[row[c.Team]] = row[c.W] + "-" + row[c.L]; });
       recs = out; lastHtml = "";
     }).catch(function () { /* no standings yet */ });
-    // The schedule and the game log, for Up next and Recent results (the game page has neither section).
-    if (focusable) ["schedule", "game-log"].forEach(function (f) {
+    // The schedule and the game log, for Up next and Recent results, and the pitchers' records (the game page has none of them:
+    // a replay would show today's record, not the one the pitcher had then).
+    if (focusable) ["schedule", "game-log", "pitching"].forEach(function (f) {
       fetch("data/" + f + ".json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
         if (!j) return;
-        if (f === "schedule") sched = j; else log = j;
+        if (f === "schedule") sched = j; else if (f === "pitching") pitching = j; else log = j;
         lastHtml = "";
       }).catch(function () { /* not published yet */ });
     });
@@ -364,6 +365,30 @@
     return '<span class="bvp" title="Against this pitcher, every game so far">vs pitcher: <b>' + esc(t) + "</b></span>";
   }
 
+  // The pitcher on the mound, at the right of his name in the matchup box: win-loss record this season (regular season, finished
+  // games only), then his strikeouts and pitches in this game so far, counting each pitch of the current at-bat as it shows.
+  function pitcherLine(g, st, cur) {
+    var k = 0, n = 0, rec = "";
+    st.done.forEach(function (e) {
+      if (e.p !== cur.p || !PAS[e.r]) return;
+      if (e.r === "K") k++;
+      n += e.pc ? e.pc.length : 0;
+    });
+    if (cur.pc) for (var i = 0; i < cur.pc.length && !(cur.pt && cur.pt[i] > st.tick); i++) n++;
+    if (pitching && day && day.season) {
+      var c = {}, team = cur.b === 0 ? g.home : g.away, num = g.N && g.N[cur.p], w = 0, l = 0;
+      pitching.header.forEach(function (h, j) { c[h] = j; });
+      pitching.rows.forEach(function (r) {
+        if (r[c.Scope] !== "Season " + day.season || r[c.Phase] !== "Regular" || r[c.Player] !== g.P[cur.p]) return;
+        // Two pitchers can share a name: go by team, or by jersey number in the exhibitions, where they play for another team.
+        if (g.x ? r[c["#"]] !== num : r[c.Team] !== team.n) return;
+        w += r[c.W] || 0; l += r[c.L] || 0;
+      });
+      rec = "season: <b>" + w + "-" + l + "</b> · ";
+    }
+    return '<span class="bvp" title="Win-loss record this season, before this game. Strikeouts and pitches in this game so far.">' + rec + "today: <b>" + k + " K, " + n + (n === 1 ? " pitch" : " pitches") + "</b></span>";
+  }
+
   function headToHead(g, st, cur) {
     var hh = elo && elo.h2h && elo.h2h[g.k];
     if (!hh || !g.I) return "";
@@ -505,7 +530,7 @@
       var c = countAt(cur.pc, cur.pt, st.tick);
       h += '<div class="sit">' + diamond(cur.bs, batT && batT.primary, plateFlash(g, st, now)) +
         '<div class="counts"><span>Balls</span>' + lamps(3, c.b) + "<span>Strikes</span>" + lamps(2, c.s) + "<span>Outs</span>" + lamps(2, cur.o, "out") + "</div>" +
-        '<div class="matchup"><span class="lbl">⚾ Pitching</span><b>' + emo(cur.b === 0 ? g.home.id : g.away.id) + esc(pn(g, cur.p)) + playerElo(g, cur.p) + "</b>" +
+        '<div class="matchup"><span class="lbl">⚾ Pitching</span><b class="hasbvp"><span>' + emo(cur.b === 0 ? g.home.id : g.away.id) + esc(pn(g, cur.p)) + playerElo(g, cur.p) + "</span>" + (focusable ? pitcherLine(g, st, cur) : "") + "</b>" +
           '<span class="lbl">🏏 Batting</span><b class="hasbvp"><span>' + emo(batId) + esc(pn(g, cur.h)) + pitcherMark(g, st, cur, cur.h) + playerElo(g, cur.h) + "</span>" + batterVsPitcher(g, st, cur, cur.h) + "</b>" + songLine(g, cur) +
           (function () { var d = onDeck(g, st, cur); return d >= 0 && d !== cur.h ? '<span class="lbl">🔜 On deck</span><b class="ondeck hasbvp"><span>' + emo(batId) + esc(pn(g, d)) + pitcherMark(g, st, cur, d) + "</span>" + batterVsPitcher(g, st, cur, d) + "</b>" : ""; })() +
           "</div>" + headToHead(g, st, cur) + "</div>";
