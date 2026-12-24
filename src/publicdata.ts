@@ -45,10 +45,11 @@ export function buildDirectory(league: League, prev?: Directory): Directory {
 
 /** The tables read names from here, so they never need the real rosters. */
 export function tableSource(league: League, dir: Directory): TableSource {
+  const positions = new Map(league.teams.map((t) => [t.id, t.positions]));
   return {
     book: league.book,
     teams: dir.teams.map((t) => ({
-      id: t.id, name: t.name,
+      id: t.id, name: t.name, ...(positions.get(t.id) ? { positions: positions.get(t.id)! } : {}),
       players: Object.entries(dir.players).filter(([, p]) => p.team === t.id).map(([id, p]) => ({ id, name: p.name, ...(p.number !== undefined ? { number: p.number } : {}) })),
     })),
     standings: () => league.standings(),

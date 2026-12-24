@@ -68,5 +68,8 @@
     });
   }
 
-  window.Rates = { fillRates: fillRates, fillPlus: fillPlus };
+  /** A number's text with a true minus sign, and no minus on a zero. */
+  function minus(s) { return /^-0(\.0*)?$/.test(s) ? s.slice(1) : s.replace(/^-/, "\u2212"); }
+
+  window.Rates = { fillRates: fillRates, fillPlus: fillPlus, minus: minus };
 })();

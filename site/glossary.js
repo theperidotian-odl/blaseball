@@ -7,6 +7,14 @@
   // header text -> [full name, meaning, formula or ""]
   var G = {
     "G": ["Games", "Games played (for a fielder: games with fielding recorded).", ""],
+    "WAR": ["Wins above replacement", "Wins a player has added over a fill-in anyone could pick up. 0 is a fill-in. Batting table: everything but pitching. Pitching table: pitching only. Regular season only.", "wins above average + wins of an average player over a .294 team, by playing time"],
+    "WAA": ["Wins above average", "The same runs turned into wins, compared with an average player: 0 is average.", ""],
+    "Bat runs": ["Batting runs", "Runs added at the plate compared with an average hitter. Pitchers are compared with other pitchers.", ""],
+    "Steal runs": ["Steal runs", "Runs from stolen bases and lost to being caught, compared with the league average.", "0.15 × SB − 0.5 × CS − average"],
+    "DP runs": ["Double play runs", "Runs saved by hitting into fewer double plays than average.", ""],
+    "Field runs": ["Fielding runs", "Runs saved by turning more balls into outs than an average fielder. Counted from Wed, Dec 9, 2026.", "0.87 × (plays made − lg out rate × chances)"],
+    "Pos runs": ["Position adjustment", "Runs for how hard the position is in MLB: catcher and shortstop get the most, first base the least.", ""],
+    "Pitch runs": ["Pitching runs", "Runs allowed compared with an average pitcher over the same innings, less the help from his fielders.", ""],
     "PA": ["Plate appearances", "Every time a batter finishes a turn at the plate.", "AB + BB"],
     "AB": ["At bats", "Plate appearances that are not walks.", "PA − BB"],
     "H": ["Hits", "Batters: times reaching base on a hit. Pitchers: hits allowed.", "1B + 2B + 3B + HR"],
