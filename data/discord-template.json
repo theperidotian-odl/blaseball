@@ -4,6 +4,7 @@
   "hitterLine": "{emoji}🏏 {numbered}: {hr} HR, {h} for {ab}, {rbi} RBI",
   "pitcherLine": "{emoji}⚾ {numbered}{decision}: {pc} pitches, {h} H, {r} R, {k} K, {bb} BB",
   "fielderLine": "{emoji}🥊 {numbered}: {outs} outs",
+  "concessionLine": "{food} {numbered} ate {aItem}.{tummy}",
   "regular": {
     "title": "{away} @ {home}",
     "lines": [
@@ -15,7 +16,8 @@
       "{homeEmoji} **{home}** {homeEmoji}",
       "{homePitching}",
       "{homeHitters}",
-      "{homeFielder}"
+      "{homeFielder}",
+      "{concessions}"
     ]
   },
   "playoff": {
@@ -31,7 +33,8 @@
       "{homeEmoji} **{home}** {homeEmoji}",
       "{homePitching}",
       "{homeHitters}",
-      "{homeFielder}"
+      "{homeFielder}",
+      "{concessions}"
     ]
   },
   "exhibition": {

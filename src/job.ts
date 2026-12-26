@@ -25,6 +25,7 @@ import { AWARD_RULES, awardRace, type Award, type EventPools } from "./awards.js
 import type { Team } from "./types.js";
 import { EVENT_DRAFT_SEC, EVENT_TEAM_IDS, type EventDraft } from "./events.js";
 import { buildRosterPage } from "./rosterpage.js";
+import { CONCESSIONS_TAB, defaultMenu, menuFromTable, type Menu } from "./concessions.js";
 import { computeElo, eloSite, gameKey, headToHead, idsOf, type PlaysInput } from "./elo.js";
 import { buildLiveDay, encodeLive, PLAYS_DIR, playsPath, type LiveGame } from "./live.js";
 import { League, type DayBuffer, type NextDay, type StandingRow } from "./league.js";
@@ -193,7 +194,16 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
         return report;
       }
     }
-    league = prior ? League.fromPublicState(prior.league, teams, seed) : new League(teams, { seed });
+    // Concessions (concessions.ts): the menu from the Concessions tab, or the placeholder menu when there is no such tab.
+    let menu: Menu | undefined;
+    if (CONFIG.concessions.enabled) {
+      if ((await sheets.tabs()).includes(CONCESSIONS_TAB)) {
+        const read = menuFromTable(await sheets.getValues(CONCESSIONS_TAB));
+        menu = read.menu;
+        warnings.push(...read.problems.map((p) => `Concessions: ${p}`));
+      } else menu = defaultMenu();
+    }
+    league = prior ? League.fromPublicState(prior.league, teams, seed, menu ? { menu } : {}) : new League(teams, { seed, ...(menu ? { menu } : {}) });
 
     // 3. Match days that are due.
     const applySettings = async (): Promise<void> => {
@@ -346,7 +356,7 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
     if (opts.siteDataDir) {
       const tables = buildTables(tableSource(league, directory));
       for (const f of siteDataFiles(tables, league, opts.now)) writeAtomic(join(opts.siteDataDir, f.path), f.content);
-      writeAtomic(join(opts.siteDataDir, ROSTER_FILE), JSON.stringify(buildRosterPage(teams, league.book, tables, league.schedule())));
+      writeAtomic(join(opts.siteDataDir, ROSTER_FILE), JSON.stringify(buildRosterPage(teams, league.book, tables, league.schedule(), CONFIG.walkUpSongs, menu ? { menu, meals: league.meals } : undefined)));
       writeAtomic(join(opts.siteDataDir, GRID_FILE), JSON.stringify(buildGrid(league)));
       writeAtomic(join(opts.siteDataDir, ELIMINATED_FILE), JSON.stringify({ v: 1, teams: league.eliminated() }));
       writeAtomic(join(opts.siteDataDir, RACE_FILE), JSON.stringify(raceSite(league, teams, opts.now)));

@@ -53,6 +53,8 @@ export interface Announcement {
   pitching?: PitchingLine[];
   /** Each team's best fielder: the most outs made in the field (a double play counts both outs). Recorded from 2026-12-07. */
   fielders?: FielderLine[];
+  /** Concessions: who ate what in this game (concessions.ts). */
+  eaten?: { team: "away" | "home"; name: string; number?: number; item: string; emoji: string; as?: string; tummy?: 1 };
 }
 
 export interface StandingMove { recordBefore: string; recordAfter: string; rankBefore: number; rankAfter: number }
@@ -162,6 +164,7 @@ export function recorder(teams: Team[], buf: DayBuffer, into: Announcement[]): (
       lineScore: { away: [...g.result.lineScore.away], home: [...g.result.lineScore.home] },
       pitching: pitchingOf(g, name, num, side, winner),
       fielders: fieldersOf(g, name, num, side),
+      ...(g.eaten ? { eaten: { team: side.get(g.eaten.p) ?? "home", name: name.get(g.eaten.p) ?? g.eaten.p, ...(num.has(g.eaten.p) ? { number: num.get(g.eaten.p)! } : {}), item: g.eaten.item, emoji: g.eaten.emoji, ...(g.eaten.as ? { as: g.eaten.as } : {}), ...(g.eaten.tummy ? { tummy: 1 as const } : {}) } } : {}),
     };
     if (g.phase === "regular") {
       const move = (id: string): StandingMove => {
@@ -337,6 +340,8 @@ export interface Template {
   pitcherLine?: string;
   /** A team's best fielder, for {awayFielder} and {homeFielder} (optional; the default is below). */
   fielderLine?: string;
+  /** Who ate in this game, for the {concessions} field (optional; the default is below). */
+  concessionLine?: string;
   /** The awards ceremony post. Optional: without it the built-in wording below is used. */
   awards?: AwardsTemplate;
   /** Each team's emoji by team id, for the emoji line score. Not in the template file: read from site/branding.json when posting. */
@@ -376,8 +381,10 @@ export const FIELDS = [
   "awayHitters", "homeHitters", "hitters",
   "awayRecord", "homeRecord", "awayRecordBefore", "homeRecordBefore", "awayRankBefore", "homeRankBefore", "awayRankAfter", "homeRankAfter", "awayRankChange", "homeRankChange",
   "awaySeriesWins", "homeSeriesWins", "seriesBestOf", "seriesOver", "link",
-  "awayEmoji", "homeEmoji", "emojiLineScore", "awayPitching", "homePitching", "awayFielder", "homeFielder",
+  "awayEmoji", "homeEmoji", "emojiLineScore", "awayPitching", "homePitching", "awayFielder", "homeFielder", "concessions",
 ] as const;
+export const DEFAULT_CONCESSION_LINE = "{food} {numbered} ate {aItem}.{tummy}";
+const CONCESSION_FIELDS = ["food", "name", "number", "numbered", "team", "emoji", "item", "aItem", "tummy"];
 export const DEFAULT_PITCHER_LINE = "{numbered}{decision}: {pc} pitches, {h} H, {r} R, {k} K, {bb} BB";
 export const DEFAULT_FIELDER_LINE = "{numbered}: {outs} outs";
 const PITCHER_FIELDS = ["name", "number", "numbered", "team", "emoji", "decision", "ip", "pc", "h", "r", "k", "bb"];
@@ -405,6 +412,7 @@ export function templateProblems(t: Template): string[] {
   check("hitterLine", t.hitterLine ?? "", HITTER_FIELDS);
   check("pitcherLine", t.pitcherLine ?? "", PITCHER_FIELDS);
   check("fielderLine", t.fielderLine ?? "", FIELDER_FIELDS);
+  check("concessionLine", t.concessionLine ?? "", CONCESSION_FIELDS);
   if (t.awards) {
     const aw = t.awards;
     check("awards title", aw.title ?? "", ["season"]);
@@ -471,6 +479,9 @@ export function fieldsOf(a: Announcement, t: Template): Record<string, string> {
       decision: p.decision ? ` (${p.decision})` : "", ip: `${Math.floor(p.outs / 3)}.${p.outs % 3}`, pc: p.pc === undefined ? "" : String(p.pc), h: String(p.h), r: String(p.r), k: String(p.k), bb: String(p.bb) } as Record<string, string>)[k] ?? "")).join("\n");
   const fld = (side: "away" | "home"): string => (a.fielders ?? []).filter((x) => x.team === side).map((x) =>
     (t.fielderLine ?? DEFAULT_FIELDER_LINE).replace(PLACEHOLDER, (_, k: string) => ({ name: x.name, number: x.number === undefined ? "" : String(x.number), numbered: numbered(x.name, x.number), team: teamOf(side), emoji: emo(side), outs: String(x.outs) } as Record<string, string>)[k] ?? "")).join("\n");
+  const ate = a.eaten;
+  const food = ate ? (t.concessionLine ?? DEFAULT_CONCESSION_LINE).replace(PLACEHOLDER, (_, k: string) => ({ food: ate.emoji, name: ate.name, number: ate.number === undefined ? "" : String(ate.number), numbered: numbered(ate.name, ate.number),
+    team: teamOf(ate.team), emoji: emo(ate.team), item: ate.item, aItem: ate.as ?? `${/^[aeiou]/i.test(ate.item) ? "an" : "a"} ${ate.item}`, tummy: ate.tummy ? " 🤢 Tummy Ache!" : "" } as Record<string, string>)[k] ?? "") : "";
   const sp = a.awayStarter.decision === "W" ? a.awayStarter : a.homeStarter.decision === "W" ? a.homeStarter : undefined;
   const lp = a.awayStarter.decision === "L" ? a.awayStarter : a.homeStarter.decision === "L" ? a.homeStarter : undefined;
   const aw = a.away.score > a.home.score ? a.away : a.home.score > a.away.score ? a.home : undefined;
@@ -494,6 +505,7 @@ export function fieldsOf(a: Announcement, t: Template): Record<string, string> {
     link: gameLink(t.siteUrl, a),
     awayEmoji: t.emoji?.[a.away.id] ?? "", homeEmoji: t.emoji?.[a.home.id] ?? "", emojiLineScore: emojiLineScore(a, t.emoji),
     awayPitching: pit("away"), homePitching: pit("home"), awayFielder: fld("away"), homeFielder: fld("home"),
+    concessions: food,
   };
 }
 

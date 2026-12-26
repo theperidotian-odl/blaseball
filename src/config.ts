@@ -50,6 +50,12 @@ export const CONFIG = {
 
   /** The team rosters page shows star ratings and batting orders once every game of this match day of season 1 has been shown (4 = the first Thursday). */
   rosterUnlockMatchDays: 4,
+  /**
+   * Concessions (concessions.ts): players eat during games and digest the food over their next games. Off until season 2.
+   * perGame: chance a game has someone eating (1 = every game). tummyChance: chance that eating gives a Tummy Ache, by how many
+   * items the player is already digesting (0, 1, 2); at maxDigesting it always does.
+   */
+  concessions: { enabled: false, perGame: 1, maxDigesting: 3, tummyChance: [0.05, 0.25, 0.5] as readonly number[] },
   /** Walk-up songs: off means they are read from the Players tab but never published to the website's data. */
   walkUpSongs: false,
   /** Seconds after midnight (Eastern) of a regular-season match day when the end-of-day standings go to Discord: 4:20 PM. Games still going then are left out. */

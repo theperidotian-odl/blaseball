@@ -19,6 +19,7 @@ import { clockAt, nextMatchDay, weekdayIndex } from "./calendar.js";
 import { instantOf } from "./clock.js";
 import { CONFIG } from "./config.js";
 import { simulateGame, validateTeam } from "./engine.js";
+import { afterGame, eatenNote, eatOne, fedTeam, withEatingEvent, type Eaten, type Meal, type Menu } from "./concessions.js";
 import { makeRng } from "./rng.js";
 import { playBracket, type Bracket, type TimedGame } from "./playoffs.js";
 import {
@@ -60,6 +61,8 @@ export interface GameRecord extends TimedGame {
   homeLineup: string[];
   awayLineup: string[];
   result: GameResult;
+  /** Concessions: who ate what in this game (concessions.ts). */
+  eaten?: Eaten;
 }
 
 /** The stored result of one home-vs-away matchup. A new game between the same home and away team replaces it. */
@@ -211,6 +214,8 @@ export interface LeagueState {
   teams: Team[];
   ledger: LedgerEntry[];
   book: Book;
+  /** Concessions being digested (only from revealed games). */
+  meals?: Meal[];
 }
 
 /** The part of the league that is safe to publish: no seed, no players, no attributes (see League.toPublicState). */
@@ -225,6 +230,8 @@ export interface LeagueOptions {
    * or undefined for no jersey. The choosing rule lives here, outside the engine.
    */
   jerseyFor?: (ctx: JerseyContext) => string | undefined;
+  /** The concessions menu. Given = concessions are on (see concessions.ts). */
+  menu?: Menu;
 }
 
 interface PlayRequest {
@@ -287,6 +294,9 @@ export class League {
   /** The commissioner's start date for the next season (a Monday). Set from the command center; cleared once that season starts. */
   nextSeasonStart: string | undefined;
   private readonly jerseyFor?: (ctx: JerseyContext) => string | undefined;
+  /** Concessions: the menu (absent = off) and what every player is digesting, from revealed games only. */
+  readonly menu: Menu | undefined;
+  meals: Meal[] = [];
 
   constructor(teams: Team[], opts: LeagueOptions) {
     checkLeagueSize(teams.length);
@@ -301,6 +311,7 @@ export class League {
     this.seed = opts.seed;
     this.startDate = opts.startDate;
     if (opts.jerseyFor) this.jerseyFor = opts.jerseyFor;
+    this.menu = opts.menu;
   }
 
   private get ids(): string[] {
@@ -374,9 +385,11 @@ export class League {
     });
   }
 
-  private simulateOne(req: PlayRequest, extra?: Map<string, Team>, turns?: Map<string, number>): GameRecord {
-    const home = extra?.get(req.homeId) ?? this.byId.get(req.homeId)!;
-    const away = extra?.get(req.awayId) ?? this.byId.get(req.awayId)!;
+  private simulateOne(req: PlayRequest, extra?: Map<string, Team>, turns?: Map<string, number>, stomach?: { meals: Meal[] }): GameRecord {
+    const menu = req.phase !== "exhibition" && stomach ? this.menu : undefined;
+    const team = (id: string): Team => { const t = extra?.get(id) ?? this.byId.get(id)!; return menu ? fedTeam(t, stomach!.meals, menu) : t; };
+    const home = team(req.homeId);
+    const away = team(req.awayId);
     const { date, hour } = clockAt(req.date, req.startSec);
     const homeStarterId = this.pickStarter(home, req.key, req.date, turns);
     const awayStarterId = this.pickStarter(away, req.key, req.date, turns);
@@ -392,6 +405,18 @@ export class League {
       ...(homeJersey !== undefined ? { homeJersey } : {}),
       ...(awayJersey !== undefined ? { awayJersey } : {}),
     });
+
+    // Concessions: someone eats during the game (it changes nothing in this game); it digests from their next game.
+    let eaten: Eaten | undefined;
+    if (menu) {
+      const playing = [...away.lineup, awayStarterId, ...home.lineup, homeStarterId];
+      eaten = eatOne(this.seed, req.key, playing, stomach!.meals, menu);
+      if (eaten) {
+        const who = [...away.players, ...home.players].find((p) => p.id === eaten!.p)?.name ?? eaten.p;
+        result.events = withEatingEvent(result.events, eatenNote(eaten, who, menu), this.seed, req.key);
+      }
+      stomach!.meals = afterGame(stomach!.meals, new Set(playing), eaten, req.key);
+    }
 
     const tickSec = req.phase === "regular" ? CONFIG.schedule.regularTickSeconds : CONFIG.schedule.playoffTickSeconds;
     return {
@@ -416,6 +441,7 @@ export class League {
       homeLineup: [...home.lineup],
       awayLineup: [...away.lineup],
       result,
+      ...(eaten ? { eaten } : {}),
     };
   }
 
@@ -428,6 +454,10 @@ export class League {
       return;
     }
     this.games.push(rec);
+    if (this.menu) {
+      const played = new Set([...rec.awayLineup, rec.awayStarterId, ...rec.homeLineup, rec.homeStarterId]);
+      this.meals = afterGame(this.meals, played, rec.eaten, rec.key);
+    }
     addGame(this.book, rec as GameRecord & { phase: "regular" | "playoff" }, this.byId);
     if (rec.phase === "regular") {
       // The stored result of this home-vs-away matchup is replaced.
@@ -613,6 +643,8 @@ export class League {
     const day = this.day;
     const base = { version: 1 as const, season: up.season, day, date: up.date, kind: up.kind, seasonDay: up.seasonDay };
     const turns = this.rotationCounts(up.date); // starters in turn (from CONFIG.rotationStart on)
+    // Concessions: the day's games are played in the order they start, so food eaten in a team's first game is digesting by its next.
+    const stomach = this.menu ? { meals: [...this.meals] } : undefined;
 
     if (up.kind === "regular") {
       const plan: DayPlan = up.season === 1
@@ -624,7 +656,7 @@ export class League {
           games.push(this.simulateOne({
             homeId: f.homeId, awayId: f.awayId, season: up.season, day, phase: "regular", date: up.date,
             startSec: slotStartSec(i), key: `s${up.season}|d${day}|slot${i}|${f.homeId}>${f.awayId}`, slot: i,
-          }, undefined, turns));
+          }, undefined, turns, stomach));
         }
       });
       // The season's last regular day: the All-Star game and the Toilet Bowl follow, drafted from the stats before today.
@@ -650,7 +682,7 @@ export class League {
       this.simulateOne({
         homeId: req.homeId, awayId: req.awayId, season: up.season, day, phase: "playoff", date: up.date, startSec: req.startSec,
         key: `s${up.season}|po|${req.round}|${req.series}|${req.gameNo}`, round: req.round, gameNo: req.gameNo,
-      }, undefined, turns),
+      }, undefined, turns, stomach),
     );
     const games = bracket.rounds.flatMap((r) => r.series.flatMap((s) => s.games)).sort(byFinish);
     return { ...base, slots: 0, games, bracket };
@@ -849,17 +881,19 @@ export class League {
       ...(this.nextSeasonStart ? { nextSeasonStart: this.nextSeasonStart } : {}),
       ...(this.run ? { run: this.run } : {}), ...(this.open ? { open: this.open } : {}),
       ledger: [...this.ledger.values()], book: this.book,
+      ...(this.meals.length ? { meals: this.meals } : {}),
     };
   }
 
-  static fromState(s: LeagueState, opts: { jerseyFor?: LeagueOptions["jerseyFor"] } = {}): League {
+  static fromState(s: LeagueState, opts: { jerseyFor?: LeagueOptions["jerseyFor"]; menu?: Menu } = {}): League {
     return League.fromPublicState(s, s.teams, s.seed, opts);
   }
 
   /** Carries on from a public state with the teams as they are now (read from the command center) and the private seed. */
-  static fromPublicState(s: PublicLeagueState, teams: Team[], seed: string, opts: { jerseyFor?: LeagueOptions["jerseyFor"] } = {}): League {
+  static fromPublicState(s: PublicLeagueState, teams: Team[], seed: string, opts: { jerseyFor?: LeagueOptions["jerseyFor"]; menu?: Menu } = {}): League {
     if (s.version !== 1) throw new Error(`Unknown league file version ${String(s.version)}`);
-    const league = new League(teams, { seed, ...(s.startDate !== undefined ? { startDate: s.startDate } : {}), ...(opts.jerseyFor ? { jerseyFor: opts.jerseyFor } : {}) });
+    const league = new League(teams, { seed, ...(s.startDate !== undefined ? { startDate: s.startDate } : {}), ...(opts.jerseyFor ? { jerseyFor: opts.jerseyFor } : {}), ...(opts.menu ? { menu: opts.menu } : {}) });
+    league.meals = s.meals ?? [];
     league.season = s.season;
     league.day = s.day;
     league.gameSeq = s.gameSeq;

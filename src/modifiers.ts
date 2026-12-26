@@ -43,13 +43,17 @@ export function effectiveStats(player: Player, factors: GameFactors, side: Locat
   const weight = (f: FactorName) => (f === "timeOfDay" ? CONFIG.timeWeight[today.timeOfDay] ?? 1 : 1);
   const boonCount = boonsHit.reduce((n, f) => n + weight(f), 0);
   const baneCount = banesHit.reduce((n, f) => n + weight(f), 0);
-  const combined = 1 + CONFIG.boonStep * (boonCount - baneCount);
+  // concessions being digested add to the multiplier (never below 0.1) and add points after it, like a jersey
+  const combined = Math.max(0.1, 1 + CONFIG.boonStep * (boonCount - baneCount) + (player.digesting?.multiplier ?? 0));
   const effective = {} as Stats;
   const jerseyPoints = {} as Stats;
   for (const stat of STAT_NAMES) {
     jerseyPoints[stat] = jersey?.[stat] ?? 0;
-    const scaled = INVERSE_STATS.includes(stat) ? player.stats[stat] / combined : player.stats[stat] * combined;
-    effective[stat] = clamp(scaled + jerseyPoints[stat], CONFIG.statMin, CONFIG.statMax);
+    const inverse = INVERSE_STATS.includes(stat);
+    const scaled = inverse ? player.stats[stat] / combined : player.stats[stat] * combined;
+    // food points always help when positive, so they lower the "bigger is worse" attributes
+    const food = (player.digesting?.points[stat] ?? 0) * (inverse ? -1 : 1);
+    effective[stat] = clamp(scaled + jerseyPoints[stat] + food, CONFIG.statMin, CONFIG.statMax);
   }
   return { base: { ...player.stats }, boonsHit, banesHit, boonCount, baneCount, combined, jersey: jerseyPoints, effective };
 }

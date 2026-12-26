@@ -160,6 +160,26 @@ When the last game of a season's Final is revealed, the league hands out its awa
 
 The result is stored in the public state (`data/state.json`), shown on the **Awards** page (winners, finalists, stat lines, and a "most decorated" table) and published as the `awards.json` table. The Discord post for the ceremony uses the optional `awards` block of `data/discord-template.json` (built-in wording if the block is missing); it goes out once, after the Final's game post, and is tracked in `data/announce.json` like the games. The **Players tab needs a Fielding position** for each fielder (it already does) for the position awards to find them.
 
+## Concessions (switched off until season 2)
+
+Players eat ballpark food during games and digest it over their next games (src/concessions.ts). Off until
+`CONFIG.concessions.enabled` is set to true.
+
+- Every regular-season and playoff game, one player on the field eats one item from the menu, picked at random by its Chance.
+  The play feed and the Discord game post say so ("🌭 Ryann Gaines eats a Hot Dog."). Nothing changes in that game.
+- From the player's next game on (later the same match day too), the food is digesting: its effect is on for its number of
+  games (only games the player plays count), then it wears off. Every effect is temporary. Eating the same item restarts it.
+- Up to 3 items at once. Each item already digesting raises the chance of a Tummy Ache (5%, 25%, 50%; a 4th item always
+  gives one). A Tummy Ache empties the stomach and is digested like food, with its own bad effect.
+- The menu is the Command Center's "Concessions" tab: Item, Emoji, Games, Chance, Effects, Flavor, and optional Eats (how
+  the feed says it, like "some Peanuts"). Effects look like `musclitude +30, groundFriction -20, everything x1.15`: points
+  on the 0-100 scale (plus always helps, so it lowers Patheticism and Tragicness), groups batting, pitching, baserunning,
+  defense, vibes, everything, and a multiplier (`everything x1.2`, added to the boon/bane multiplier). The row named
+  "Tummy Ache" is the Tummy Ache. Without the tab the placeholder menu is used; `npm run sheet -- concessions --out x.csv`
+  writes it. A bad row is skipped and named in the Settings tab's status; it never stops the games.
+- The player page lists what a player is digesting and the games left, with the flavor line, never numbers.
+- Not counted: the All-Star game and the Toilet Bowl.
+
 ## Setting it up (once)
 
 You need a GitHub account and a Google account. Claude Code can do the command-line parts if you ask.

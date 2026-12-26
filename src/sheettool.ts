@@ -12,11 +12,15 @@
 //        Adds the three roster columns (Batting order, Rotation spot, Fielding position) to a Players tab that
 //        has the Role column but not those. Teams and roles stay as they are; orders follow the sheet's row order.
 //
+//   npm run sheet -- concessions --out concessions-tab.csv
+//        Writes the placeholder Concessions tab (the menu, see src/concessions.ts) to import as a tab named "Concessions".
+//
 // The output is a CSV: in Google Sheets use File, Import, "Replace current sheet" (or paste it over the Players tab).
 // Keep these files out of the public repository: they hold the attributes.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { toCsv } from "./commandcenter.js";
+import { DEFAULT_MENU_ROWS } from "./concessions.js";
 import { dealPlayers, parsePlayers } from "./data/load.js";
 import { NEW_COLUMNS, addRosterColumns, parseCsv, playersSheetTable, uniqueJerseyNumbers } from "./sheet/template.js";
 import { playerHeaders } from "./commandcenter.js";
@@ -85,8 +89,11 @@ try {
     const table = addRosterColumns(parseCsv(readFileSync(need("in"), "utf8")));
     writeFileSync(need("out"), toCsv(table));
     console.log(`${table.length - 1} players -> ${arg("out")}`);
+  } else if (cmd === "concessions") {
+    writeFileSync(need("out"), toCsv(DEFAULT_MENU_ROWS));
+    console.log(`${DEFAULT_MENU_ROWS.length - 1} menu rows -> ${arg("out")} (import it as a tab named "Concessions")`);
   } else {
-    console.log("Commands: new, real, upgrade (see the top of src/sheettool.ts)");
+    console.log("Commands: new, real, upgrade, concessions (see the top of src/sheettool.ts)");
   }
 } catch (e) {
   console.error(`Error: ${e instanceof Error ? e.message : String(e)}`);

@@ -16,6 +16,7 @@ import type { Table } from "./export.js";
 import type { UpcomingDay } from "./league.js";
 import type { Book } from "./stats.js";
 import { CONFIG } from "./config.js";
+import { publicDigest, type Meal, type Menu, type PublicDigest } from "./concessions.js";
 import type { Player, Team, WalkUpSong } from "./types.js";
 
 export interface RosterPlayer {
@@ -33,6 +34,8 @@ export interface RosterPlayer {
   song?: WalkUpSong;
   /** A short career line, once the player has one. */
   line?: string;
+  /** Concessions being digested: item, emoji, games left, flavor. Never any numbers about attributes. */
+  digest?: PublicDigest[];
 }
 export interface RosterTeam { id: string; name: string; players: RosterPlayer[] }
 export interface RosterPage {
@@ -102,7 +105,7 @@ function lineOf(tables: Table[], name: string, team: string, pitcher: boolean): 
   return pitcher ? `${v("W")}-${v("L")}, ${f("ERA", 2)} ERA, ${v("K")} K` : `${f("AVG", 3).replace(/^0/, "")} AVG, ${v("HR")} HR, ${v("RBI")} RBI, ${v("SB")} SB`;
 }
 
-export function buildRosterPage(teams: Team[], book: Book, tables: Table[], schedule: UpcomingDay[], songs: boolean = CONFIG.walkUpSongs): RosterPage {
+export function buildRosterPage(teams: Team[], book: Book, tables: Table[], schedule: UpcomingDay[], songs: boolean = CONFIG.walkUpSongs, food?: { menu: Menu; meals: readonly Meal[] }): RosterPage {
   const { unlocked, date: unlocksOn, at: unlocksAt } = unlockOf(book, schedule);
   const out: RosterTeam[] = teams.map((t) => {
     const byId = new Map<string, Player>(t.players.map((p) => [p.id, p]));
@@ -116,6 +119,7 @@ export function buildRosterPage(teams: Team[], book: Book, tables: Table[], sche
         ...(unlocked ? { stars: publicStars(starsFor(p.stats), pos === "P") } : {}),
         ...(songs && p.song ? { song: p.song } : {}),
         ...(line ? { line } : {}),
+        ...(((d) => (d.length ? { digest: d } : {}))(food ? publicDigest(food.meals, p.id, food.menu) : [])),
       };
     });
     return { id: t.id, name: t.name, players };

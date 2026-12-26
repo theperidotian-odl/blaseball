@@ -104,6 +104,8 @@ export interface Player {
   stats: Stats;
   boons: Picks;
   banes: Picks;
+  /** What the player is digesting from concessions (concessions.ts): points on the 0-1 scale (plus helps) and a multiplier change. Set per game, never on the sheet. */
+  digesting?: { points: Partial<Record<StatName, number>>; multiplier: number };
   /** Names of mods this player has (defined in GameSetup.modDefs; see mods.ts). */
   mods?: string[];
 }

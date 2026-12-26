@@ -149,11 +149,15 @@
         var labels = ["Batting", "Baserunning", pitcher ? "Pitching" : "Defense"];
         ratings = '<div class="pstars">' + labels.map(function (l, i) { return '<div><span class="muted">' + l + "</span> " + stars(p.stars[i], l) + "</div>"; }).join("") + "</div>";
       }
+      // concessions being digested (no numbers: attributes are private)
+      var food = p && p.digest && p.digest.length ? "<h2>Digesting</h2>" + '<ul class="awlist digest">' + p.digest.map(function (d) {
+        return "<li>" + esc(d.e) + " <b>" + esc(d.i) + "</b> · " + d.left + (d.left === 1 ? " game" : " games") + " left" + (d.f ? ' <span class="muted">' + esc(d.f) + "</span>" : "") + "</li>";
+      }).join("") + "</ul>" : "";
       var bat = statTable("Batting", BAT, rowsFor(r[1], name, team.name, BAT, pf));
       var pit = statTable("Pitching", PIT, rowsFor(r[2], name, team.name, PIT, pf));
       var war = statTable("WAR", pitcher ? PWAR : WAR, warRows(r[7], name, team.name, pitcher ? PWAR : WAR));
       var games = recentGames(r[3], name, team, pitcher, idOf);
-      var body = '<div class="roster pbody">' + ratings + war + (pitcher ? pit + bat : bat + pit) + '<div id="recent">' + recentTable(games, [], name, pitcher, team.id) + "</div>" + awardsBlock(r[4], r[5], name, team.name) + "</div>";
+      var body = '<div class="roster pbody">' + ratings + food + war + (pitcher ? pit + bat : bat + pit) + '<div id="recent">' + recentTable(games, [], name, pitcher, team.id) + "</div>" + awardsBlock(r[4], r[5], name, team.name) + "</div>";
       view.innerHTML = head + body;
       // each recent game's line, from its saved plays
       Promise.all(games.map(function (g) {
