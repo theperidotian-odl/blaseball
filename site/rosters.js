@@ -29,7 +29,57 @@
     var cols = '<colgroup><col class="cn"><col class="cj"><col class="cp"><col class="cl"><col class="cs"><col class="cs"><col class="cs"><col class="cc"></colgroup>';
     return '<div class="teamhead" style="' + style + '">' + B.label(t.name) + "</div><div class=\"roster\">" +
       '<h2>Lineup</h2><table class="full">' + cols + "<thead>" + head(true) + "</thead><tbody>" + fielders.map(row).join("") + "</tbody></table>" +
-      '<h2>Pitchers</h2><table class="full">' + cols + "<thead>" + head(false) + "</thead><tbody>" + pitchers.map(row).join("") + "</tbody></table></div>";
+      '<h2>Pitchers</h2><table class="full">' + cols + "<thead>" + head(false) + "</thead><tbody>" + pitchers.map(row).join("") + "</tbody></table>" + parkBlock(t) + "</div>";
+  }
+
+  // ---- Ballpark: the home park's outfield, drawn to scale from roster.json's park (only there while ballparks are switched on) ----
+  var PTS = [["lf", "LF", 135], ["lcf", "LCF", 112.5], ["cf", "CF", 90], ["rcf", "RCF", 67.5], ["rf", "RF", 45]];
+  var TYPICAL = { lf: 330, lcf: 375, cf: 400, rcf: 375, rf: 330 };
+  function at(d, deg) { var r = deg * Math.PI / 180; return [d * Math.cos(r), -d * Math.sin(r)]; }
+  function fence(p) {
+    // A smooth wall through the five points (Catmull-Rom as cubic curves), foul pole to foul pole.
+    var q = PTS.map(function (x) { return at(p[x[0]], x[2]); }), d = "M" + q[0][0].toFixed(1) + "," + q[0][1].toFixed(1);
+    for (var i = 0; i < 4; i++) {
+      var p0 = q[Math.max(0, i - 1)], p1 = q[i], p2 = q[i + 1], p3 = q[Math.min(4, i + 2)];
+      var c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += " C" + [c1, c2, p2].map(function (c) { return c[0].toFixed(1) + "," + c[1].toFixed(1); }).join(" ");
+    }
+    return d;
+  }
+  function wallAt(p, i) { var w = p.wall; return [w[0], (w[0] + w[1]) / 2, w[1], (w[1] + w[2]) / 2, w[2]][i]; }
+  function parkSvg(p, color) {
+    var f = fence(p), lf = at(p.lf, 135), rf = at(p.rf, 45), b = at(90, 90);
+    var labels = PTS.map(function (x, i) {
+      var pt = at(p[x[0]] + 40 + wallAt(p, i) * 0.4, x[2]), dx = i === 0 ? -14 : i === 4 ? 14 : 0;
+      return '<text x="' + (pt[0] + dx).toFixed(0) + '" y="' + (pt[1] + 8).toFixed(0) + '">' + p[x[0]] + "</text>";
+    }).join("");
+    // The wall is drawn as thick as it is tall: a thicker line where the wall is higher (one stroke per stretch).
+    var walls = PTS.slice(0, 4).map(function (x, i) {
+      var seg = { lf: p.lf, lcf: p.lcf, cf: p.cf, rcf: p.rcf, rf: p.rf }, h = (wallAt(p, i) + wallAt(p, i + 1)) / 2;
+      return '<path class="wall" d="' + fenceSeg(seg, i) + '" stroke-width="' + (5 + h * 0.6).toFixed(1) + '"/>';
+    }).join("");
+    return '<svg class="parksvg" viewBox="-410 -480 820 500" role="img" aria-label="Outfield of ' + esc(p.name) + ": " +
+      PTS.map(function (x) { return x[1] + " " + p[x[0]] + " feet"; }).join(", ") + '" style="--park:' + esc(color) + '">' +
+      '<path class="grass" d="M0,0 L' + lf[0].toFixed(1) + "," + lf[1].toFixed(1) + " " + f.slice(f.indexOf("C")) + ' Z"/>' +
+      '<path class="typical" d="' + fence(TYPICAL) + '"/>' +
+      '<path class="foul" d="M' + lf[0].toFixed(1) + "," + lf[1].toFixed(1) + " L0,0 L" + rf[0].toFixed(1) + "," + rf[1].toFixed(1) + '"/>' +
+      '<path class="infield" d="M0,0 L63.6,-63.6 L0,-127.3 L-63.6,-63.6 Z"/>' + walls +
+      '<g class="dist">' + labels + "</g></svg>";
+  }
+  function fenceSeg(p, i) {
+    var q = PTS.map(function (x) { return at(p[x[0]], x[2]); });
+    var p0 = q[Math.max(0, i - 1)], p1 = q[i], p2 = q[i + 1], p3 = q[Math.min(4, i + 2)];
+    var c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    return "M" + [p1, c1, c2, p2].map(function (c) { return c[0].toFixed(1) + "," + c[1].toFixed(1); }).join(" ").replace(" ", " C");
+  }
+  function parkBlock(t) {
+    var p = t.park; if (!p) return "";
+    var b = B.byId(t.id), color = (b && b.primary) || "var(--accent)", w = p.wall;
+    var wall = w[0] === w[1] && w[1] === w[2] ? w[0] + " ft all the way round" : w[0] + " ft in left, " + w[1] + " ft in center, " + w[2] + " ft in right";
+    return '<h2>Ballpark</h2><div class="park">' + parkSvg(p, color) + '<div class="parkinfo"><div class="parkname">' + esc(p.name) + "</div>" +
+      '<table class="dims"><thead><tr>' + PTS.map(function (x) { return "<th>" + x[1] + "</th>"; }).join("") + "</tr></thead><tbody><tr>" +
+      PTS.map(function (x) { return "<td>" + p[x[0]] + " ft</td>"; }).join("") + "</tr></tbody></table>" +
+      '<p class="wallnote">Wall: ' + esc(wall) + '</p><p class="key"><span class="keyline" aria-hidden="true"></span> A typical park (330, 375, 400, 375, 330 ft)</p></div></div>';
   }
 
   function teamName(t) { var b = B.byId(t.id); return b ? b.name : t.name || t.id; }

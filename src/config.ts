@@ -12,6 +12,33 @@ export const CONFIG = {
    */
   parkFactors: {} as Record<string, number>,
   /**
+   * Ballpark outfield size and shape (src/ballpark.ts), read from the Command Center's Ballparks tab. OFF until Peridot turns it on:
+   * while off, the tab is never read and every park plays as it always has. The numbers below are the model's strengths and limits.
+   */
+  ballparks: {
+    enabled: false,
+    /** Home runs: change per foot of wall distance shorter/longer than typical, and per foot of wall height above 8 ft. */
+    hrPerFoot: 0.02,
+    hrPerWallFoot: 0.025,
+    /** Doubles: change per foot of deeper gaps (average of LCF and RCF), and per foot of average wall height above 8 ft. */
+    doublePerGapFoot: 0.004,
+    doublePerWallFoot: 0.012,
+    /** Triples: change per foot of extra depth, weighted toward the gaps and center. */
+    triplePerFoot: 0.02,
+    /** No park goes past these multipliers, whatever its walls. */
+    hrLimits: [0.7, 1.3] as [number, number],
+    doubleLimits: [0.8, 1.25] as [number, number],
+    tripleLimits: [0.6, 1.6] as [number, number],
+    /** Run factor from the three multipliers, fitted to 8,000 simulated games per park (2026-12-26). OPS+ and ERA+ use half of it, since a team plays half its games at home. */
+    runsPerHr: 0.28,
+    runsPerDouble: 0.06,
+    runsPerTriple: 0.07,
+    /** What the sheet accepts. */
+    minFeet: 250,
+    maxFeet: 500,
+    maxWall: 60,
+  },
+  /**
    * From this date on (YYYY-MM-DD, Eastern), each team's starters go in turn through its rotation (Rotation spot 1 to 5 on the
    * sheet), one per regular or playoff game in the order the games start, beginning with spot 1. Before it, starters were a random
    * pick. The All-Star game and the Toilet Bowl are not counted.

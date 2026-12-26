@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { CONFIG } from "./config.js";
 import { easternOffsetMinutes, instantOf, simNow } from "./clock.js";
 import { decodeLive } from "./live.js";
 import { reorderHeadToHead } from "./rename.js";
@@ -560,6 +561,27 @@ test("job: a season whose start date has passed unplayed is not started late, an
   const refused = await runJob({ sheets, dataDir: t.dir, now: at("2026-12-07", "07:00") });
   assert.equal(refused.ok, false);
   assert.match(refused.warnings.join(), /set of teams/);
+  t.cleanup();
+});
+
+test("job: while ballparks are off the Ballparks tab is never read; on, its parks reach the roster page and park factors", async () => {
+  const t = tmp();
+  const sheets = makeSheets(sampleTeams("j7"), "2026-12-07");
+  sheets.setTab("Ballparks", [["Team", "Ballpark", "LF", "LCF", "CF", "RCF", "RF", "Wall height"], ["PHI", "Short Porch", "300", "340", "370", "340", "300", "8"]]);
+  await runJob({ sheets, dataDir: t.dir, now: at("2026-12-07", "06:05") });
+  assert.ok(!sheets.calls.some((c) => c.includes("Ballparks")));
+  (CONFIG.ballparks as { enabled: boolean }).enabled = true;
+  try {
+    const t2 = tmp();
+    await runJob({ sheets, dataDir: t2.dir, now: at("2026-12-07", "06:05"), siteDataDir: t2.dir });
+    assert.ok(sheets.calls.some((c) => c === "get Ballparks"));
+    const roster = JSON.parse(readFileSync(join(t2.dir, "roster.json"), "utf8")) as { teams: { id: string; park?: { name: string; lf: number } }[] };
+    assert.deepEqual(roster.teams.find((x) => x.id === "PHI")!.park?.name, "Short Porch");
+    assert.equal(roster.teams.find((x) => x.id !== "PHI")!.park, undefined);
+    const index = JSON.parse(readFileSync(join(t2.dir, "index.json"), "utf8")) as { parkFactors: Record<string, number> };
+    assert.ok(index.parkFactors["PHI"]! > 1);
+    t2.cleanup();
+  } finally { (CONFIG.ballparks as { enabled: boolean }).enabled = false; }
   t.cleanup();
 });
 

@@ -1,3 +1,4 @@
+import type { ParkDims } from "./ballpark.js";
 // ---- Core types -----------------------------------------------------------
 
 import type { ModRegistry } from "./mods.js";
@@ -122,6 +123,8 @@ export interface Park {
   stats?: Partial<ParkStats>;
   /** Names of mods this ballpark has (see mods.ts). */
   mods?: string[];
+  /** Outfield wall distances and height (src/ballpark.ts). Only set while CONFIG.ballparks.enabled is on; absent = plays as before. */
+  dims?: ParkDims;
 }
 
 export const FIELD_POSITIONS = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF"] as const;

@@ -29,6 +29,7 @@ import { computeElo, eloSite, gameKey, headToHead, idsOf, type PlaysInput } from
 import { buildLiveDay, encodeLive, PLAYS_DIR, playsPath, type LiveGame } from "./live.js";
 import { League, type DayBuffer, type NextDay, type StandingRow } from "./league.js";
 import { CONFIG } from "./config.js";
+import { BALLPARKS_TAB, parksFromTable } from "./ballpark.js";
 import { buildDirectory, buildGrid, siteDataFiles, tableSource, type PublicData } from "./publicdata.js";
 import type { SheetsApi } from "./sheet/api.js";
 import { dayKey, PrivateStore } from "./sheet/private.js";
@@ -159,6 +160,19 @@ export async function runJob(opts: JobOptions): Promise<JobReport> {
       report.ok = false;
       warnings.push(`The Players tab needs fixing before the league can go on: ${e.problems.slice(0, 6).join(" ; ")}${e.problems.length > 6 ? ` ; and ${e.problems.length - 6} more` : ""}`);
       return report;
+    }
+
+    // 1b. Ballpark outfield size and shape (src/ballpark.ts). Only while CONFIG.ballparks is on; off, the tab is never read.
+    if (CONFIG.ballparks.enabled) {
+      if (!(await sheets.tabs()).includes(BALLPARKS_TAB)) warnings.push(`Ballparks are switched on but the Command Center has no "${BALLPARKS_TAB}" tab, so every park plays as a typical one.`);
+      else {
+        const { parks, problems } = parksFromTable(await sheets.getValues(BALLPARKS_TAB), teams.map((t) => ({ id: t.id, name: t.name })));
+        for (const p of problems) warnings.push(`Ballparks: ${p} (that park plays as a typical one until it is fixed)`);
+        for (const t of teams) {
+          const p = parks.get(t.id);
+          if (p) t.park = { ...t.park, ...(p.name ? { name: p.name } : {}), dims: p.dims };
+        }
+      }
     }
 
     // 2. The public state and the private seed.

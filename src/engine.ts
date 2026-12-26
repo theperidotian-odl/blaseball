@@ -1,6 +1,7 @@
 import { stealAttemptChance, stealSuccessChance, extraBaseChance, tagUpChance, groundAdvanceChance, doublePlayChance, fieldersChoiceChance, type Fielders, type Runner } from "./baserunning.js";
 import { CONFIG } from "./config.js";
 import { deriveFactors } from "./factors.js";
+import { parkEffects } from "./ballpark.js";
 import { effectiveStats, validateJerseys, validatePlayer } from "./modifiers.js";
 import { makeRng, type Rng } from "./rng.js";
 import { INVERSE_STATS } from "./modifiers.js";
@@ -204,6 +205,11 @@ export function simulateGame(
   const teams = { away, home };
   const day = schedule.day ?? 0;
   const park: ParkStats = { ...NEUTRAL_PARK, ...(home.park.stats ?? {}) };
+  // Outfield size and shape (src/ballpark.ts). Without dimensions (always, while CONFIG.ballparks is off) nothing below changes.
+  const dims = home.park.dims;
+  const pe = parkEffects(dims);
+  const scaled = (e: Explained, by: number, what: string): Explained =>
+    by === 1 ? e : { value: e.value * by, lines: [...e.lines, `x ${by.toFixed(3)} for ${home.park.name}'s outfield (${what})`] };
 
   // Mods and weather: names are looked up in setup.modDefs. Unknown names fail early.
   const registry: ModRegistry = setup.modDefs ?? {};
@@ -315,6 +321,19 @@ export function simulateGame(
       const defense = [...teams[def].lineup, pitcherId]; // the nine fielders, picked uniformly
       const parkHooks = hooksOf([...(home.park.mods ?? []), weather], "game");
       const pickFielder = () => defense[Math.floor(rng() * defense.length)]!;
+      // Where a ball in play goes. In a park with dimensions, a bigger part of the outfield gets more of the balls (one draw, as before).
+      const ofWeight = (id: string): number => {
+        const pos = teams[def].positions?.[id];
+        return pos === "LF" || pos === "CF" || pos === "RF" ? pe.outfield[pos] : 1;
+      };
+      const weights = dims ? defense.map(ofWeight) : undefined;
+      const totalWeight = weights?.reduce((a, b) => a + b, 0) ?? 0;
+      const pickInPlay = (): string => {
+        if (!weights) return pickFielder();
+        let u = rng() * totalWeight;
+        for (let i = 0; i < defense.length; i++) if ((u -= weights[i]!) < 0) return defense[i]!;
+        return defense[defense.length - 1]!;
+      };
 
       const record = (ev: Omit<PlayEvent, "inning" | "half" | "scoreAfter" | "scored">, scored: string[]) => {
         score[off] += scored.length;
@@ -480,28 +499,28 @@ export function simulateGame(
 
           // Ball in play. The fielder it goes to feeds the hit-or-out roll.
           mark("X");
-          const outFielder = pickFielder();
+          const outFielder = pickInPlay();
           chanceFielderId = outFielder; // recorded for the fielding stats (no random draw)
           const mp = matchup(outFielder);
           T?.(`      ball in play; fielder drawn for the hit check: ${nameOf(outFielder)}`);
           showPlayer(outFielder, "fielder");
           if (!check("hit", hitThreshold(mp), () => X.explainHit(mp))) {
             const isFly = check("fly", flyThreshold(mp), () => X.explainFly(mp));
-            fielderId = pickFielder(); // who makes the play
+            fielderId = pickInPlay(); // who makes the play
             T?.(`      fielder who makes the play: ${nameOf(fielderId)}`);
             showPlayer(fielderId, "fielder");
             play = isFly
               ? advanceOnFlyOut(st.bases, st.outs, roll, run)
               : advanceOnGroundOut(batterId, st.bases, st.outs, fielderId, roll, run);
-          } else if (check("homeRun", homeRunThreshold(mp), () => X.explainHomeRun(mp))) {
+          } else if (check("homeRun", homeRunThreshold(mp) * pe.hr, () => scaled(X.explainHomeRun(mp), pe.hr, "home runs"))) {
             play = advanceOnHit(4, batterId, st.bases, roll, run);
           } else {
-            const hitFielder = pickFielder();
+            const hitFielder = pickInPlay();
             const mh = matchup(hitFielder);
             T?.(`      fielder drawn for the extra-base checks: ${nameOf(hitFielder)}`);
             showPlayer(hitFielder, "fielder");
-            const dbl = check("double", doubleThreshold(mh), () => X.explainDouble(mh));
-            const trp = check("triple", tripleThreshold(mh), () => X.explainTriple(mh));
+            const dbl = check("double", doubleThreshold(mh) * pe.double, () => scaled(X.explainDouble(mh), pe.double, "doubles"));
+            const trp = check("triple", tripleThreshold(mh) * pe.triple, () => scaled(X.explainTriple(mh), pe.triple, "triples"));
             play = advanceOnHit(trp ? 3 : dbl ? 2 : 1, batterId, st.bases, roll, run);
           }
         }

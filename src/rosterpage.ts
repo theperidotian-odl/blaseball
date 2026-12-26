@@ -34,7 +34,9 @@ export interface RosterPlayer {
   /** A short career line, once the player has one. */
   line?: string;
 }
-export interface RosterTeam { id: string; name: string; players: RosterPlayer[] }
+/** A team's home ballpark, only for a park with outfield dimensions (so only while CONFIG.ballparks is on). Feet. */
+export interface RosterPark { name: string; lf: number; lcf: number; cf: number; rcf: number; rf: number; wall: [number, number, number] }
+export interface RosterTeam { id: string; name: string; players: RosterPlayer[]; park?: RosterPark }
 export interface RosterPage {
   v: 1;
   unlocked: boolean;
@@ -118,7 +120,8 @@ export function buildRosterPage(teams: Team[], book: Book, tables: Table[], sche
         ...(line ? { line } : {}),
       };
     });
-    return { id: t.id, name: t.name, players };
+    const d = t.park.dims;
+    return { id: t.id, name: t.name, players, ...(d ? { park: { name: t.park.name, lf: d.lf, lcf: d.lcf, cf: d.cf, rcf: d.rcf, rf: d.rf, wall: d.wall } } : {}) };
   });
   return { v: 1, unlocked, ...(unlocksOn !== undefined ? { unlocksOn } : {}), ...(!unlocked && unlocksAt !== undefined ? { unlocksAt } : {}), teams: out };
 }

@@ -1,3 +1,4 @@
+import { parkEffects, parksFromTable, TYPICAL_PARK, type ParkDims } from "./ballpark.js";
 import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -1223,6 +1224,52 @@ test("baserunning formulas: average players get the base chances, and better run
   for (const v of [slow, avg, fast]) for (const f of [1, 2, 3] as const) for (const h of ["1B", "2B"] as const) {
     const p = b.extraBaseChance(v, h, f); assert.ok(p > 0 && p < 1);
   }
+});
+
+test("ballparks: off by default; a typical park plays exactly as no park; short walls mean more home runs, deep ones more triples", () => {
+  assert.equal(CONFIG.ballparks.enabled, false);
+  const withDims = (t: Team, dims: ParkDims): Team => ({ ...t, park: { ...t.park, dims } });
+  const plain = simulateGame(SAMPLE_AWAY, SAMPLE_HOME, GAME, "park1");
+  const typical = simulateGame(SAMPLE_AWAY, withDims(SAMPLE_HOME, TYPICAL_PARK), GAME, "park1");
+  assert.deepEqual(typical.events, plain.events);
+  const e = parkEffects(TYPICAL_PARK);
+  assert.deepEqual([e.hr, e.double, e.triple, e.runs, e.outfield.LF, e.outfield.CF, e.outfield.RF], [1, 1, 1, 1, 1, 1, 1]);
+  const small = parkEffects({ lf: 310, lcf: 355, cf: 380, rcf: 355, rf: 310, wall: [8, 8, 8] });
+  const big = parkEffects({ lf: 350, lcf: 395, cf: 420, rcf: 395, rf: 350, wall: [8, 8, 8] });
+  assert.ok(small.hr > 1 && big.hr < 1 && big.triple > 1 && small.triple < 1 && small.runs > 1 && big.runs < 1);
+  const wall = parkEffects({ ...TYPICAL_PARK, wall: [37, 8, 8] });
+  assert.ok(wall.hr < 1 && wall.double > 1);
+  const extreme = parkEffects({ lf: 250, lcf: 250, cf: 250, rcf: 250, rf: 250, wall: [0, 0, 0] });
+  assert.equal(extreme.hr, CONFIG.ballparks.hrLimits[1]);
+  const deepLeft = parkEffects({ ...TYPICAL_PARK, lf: 370, lcf: 410 });
+  assert.ok(deepLeft.outfield.LF > 1 && Math.abs(deepLeft.outfield.LF + deepLeft.outfield.CF + deepLeft.outfield.RF - 3) < 1e-9);
+  // Over many games a short park gives more home runs.
+  let hrPlain = 0, hrSmall = 0;
+  const short = withDims(SAMPLE_HOME, { lf: 300, lcf: 340, cf: 370, rcf: 340, rf: 300, wall: [8, 8, 8] });
+  for (let i = 0; i < 150; i++) {
+    hrPlain += simulateGame(SAMPLE_AWAY, SAMPLE_HOME, GAME, `ph${i}`).events.filter((x) => x.outcome === "HR").length;
+    hrSmall += simulateGame(SAMPLE_AWAY, short, GAME, `ph${i}`).events.filter((x) => x.outcome === "HR").length;
+  }
+  assert.ok(hrSmall > hrPlain * 1.1, `${hrSmall} vs ${hrPlain}`);
+});
+
+test("ballparks: the Ballparks tab is read by code or name, blanks are typical, mistakes are reported", () => {
+  const teams = [{ id: "BOS", name: "Boston Uprising" }, { id: "SFS", name: "San Francisco Shock" }, { id: "LV", name: "Las Vegas Eternal" }];
+  const { parks, problems } = parksFromTable([
+    ["Team", "Ballpark", "LF", "LCF", "CF", "RCF", "RF", "Wall height"],
+    ["bos", "The Wall", "310", "379", "390", "380", "302", "37/17/5"],
+    ["San Francisco Shock", "", "339", "", "391", "415", "309", "25"],
+    ["LV", "", "", "", "", "", "", ""],
+    ["XYZ", "", "", "", "", "", "", ""],
+    ["BOS", "", "", "", "", "", "", ""],
+  ], teams);
+  assert.deepEqual(parks.get("BOS"), { name: "The Wall", dims: { lf: 310, lcf: 379, cf: 390, rcf: 380, rf: 302, wall: [37, 17, 5] } });
+  assert.deepEqual(parks.get("SFS")!.dims, { lf: 339, lcf: 375, cf: 391, rcf: 415, rf: 309, wall: [25, 25, 25] });
+  assert.deepEqual(parks.get("LV")!.dims, TYPICAL_PARK);
+  assert.equal(problems.length, 2);
+  const bad = parksFromTable([["Team", "LF", "Wall height"], ["BOS", "90", "1/2"]], teams);
+  assert.equal(bad.parks.size, 0);
+  assert.match(bad.problems[0]!, /LF must be .*Wall height must be/);
 });
 
 console.log(`\n${passed} tests passed`);

@@ -1,4 +1,6 @@
 import { CONFIG } from "./config.js";
+import { parkEffects } from "./ballpark.js";
+import type { Team } from "./types.js";
 // What the public repository and the website hold: results only. No seed, no attributes, no boons or banes, no batting orders.
 //
 // data/state.json carries the league from run to run (the ledger, the stats book, where the season stands) plus a directory
@@ -72,6 +74,19 @@ export interface SiteIndex {
   parkFactors?: Record<string, number>;
 }
 
+/**
+ * Park factors for OPS+ and ERA+: CONFIG.parkFactors, plus each park with outfield dimensions (only while CONFIG.ballparks is on).
+ * A team plays half its games at home, so its factor is halfway between 1 and its park's run factor.
+ */
+export function parkFactorsOf(teams: Team[]): Record<string, number> {
+  const out: Record<string, number> = { ...CONFIG.parkFactors };
+  for (const t of teams) {
+    if (!t.park.dims || out[t.id] !== undefined) continue;
+    out[t.id] = Math.round(((1 + parkEffects(t.park.dims).runs) / 2) * 1000) / 1000;
+  }
+  return out;
+}
+
 /** The files of the site's data folder: index.json and one JSON file per table. Rates are left for the page to compute. */
 export function siteDataFiles(tables: Table[], league: League, updated: Date): { path: string; content: string }[] {
   const files = tables.map((t) => {
@@ -80,7 +95,7 @@ export function siteDataFiles(tables: Table[], league: League, updated: Date): {
     return { path: `${slug(t.name)}.json`, content: JSON.stringify({ name: t.name, header: t.header, rows }) };
   });
   const index: SiteIndex = {
-    updated: updated.toISOString(), seasons: league.season, lastPlayed: league.lastPlayed, parkFactors: CONFIG.parkFactors,
+    updated: updated.toISOString(), seasons: league.season, lastPlayed: league.lastPlayed, parkFactors: parkFactorsOf(league.teams),
     // The current standings have their own page (standings.html); the stats page does not list them as a tab. The data file is still written.
     tables: tables.filter((t) => t.name !== "Standings" && t.name !== "Awards").map((t) => ({ name: t.name, file: `${slug(t.name)}.json`, rows: t.rows.length })),
   };

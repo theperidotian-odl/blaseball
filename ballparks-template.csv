@@ -1,0 +1,21 @@
+Team,Ballpark,LF,LCF,CF,RCF,RF,Wall height,Based on
+PHI,Philadelphia Fusion Park,329,374,401,369,330,11/6/13,Citizens Bank Park
+NYXL,New York Excelsior Park,318,399,408,385,314,8,Yankee Stadium
+FLA,Florida Mutineers Park,344,386,400,387,335,8,loanDepot park
+MIN,Minnesota Rokkr Park,339,377,404,367,328,8/8/23,Target Field
+ATL,Atlanta Reign Park,335,385,400,375,325,6/8/16,Truist Park
+CHI,Chicago Huntsmen Park,355,368,400,368,353,12,Wrigley Field
+LAV,Los Angeles Valiant Park,330,375,395,375,330,8,Dodger Stadium
+LAG,Los Angeles Gladiators Park,347,390,396,370,350,5/8/18,Angel Stadium
+DAL,Dallas Fuel Park,329,372,407,374,326,8,Globe Life Field
+TOR,Toronto Ultra Park,328,368,400,359,328,10/8/10,Rogers Centre
+SEA,Seattle Surge Park,331,378,401,381,326,8,T-Mobile Park
+HOU,Houston Outlaws Park,315,362,409,373,326,21/10/7,Daikin Park
+BOS,Boston Uprising Park,310,379,390,380,302,37/17/5,Fenway Park
+LV,Las Vegas Eternal Park,,,,,,,(no MLB park: typical)
+WAS,Washington Justice Park,336,377,402,370,335,8/12/12,Nationals Park
+SFS,San Francisco Shock Park,339,364,391,415,309,8/20/25,Oracle Park
+SLC,Salt Lake City Supernova Park,,,,,,,(no MLB park: typical)
+CLE,Cleveland Centurions Park,325,370,400,375,325,19/9/9,Progressive Field
+DEN,Denver Titans Park,347,390,415,375,350,8/8/14,Coors Field (altitude not modeled)
+SC,Space Coast Voyagers Park,,,,,,,(no MLB park: typical)

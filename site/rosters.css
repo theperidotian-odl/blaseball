@@ -27,3 +27,20 @@
 .countdown .cdwhen { flex-basis: 100%; color: var(--muted); font-size: .9rem; }
 .roster td.locked { color: var(--muted); font-variant-numeric: tabular-nums; }
 .roster td.locked .lock { font-size: .85em; }
+/* Ballpark (only for a park with outfield dimensions: roster.json's park). */
+.park { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 4px 14px 14px; }
+.parksvg { width: 100%; max-width: 460px; height: auto; flex: 0 1 460px; }
+.parksvg .grass { fill: color-mix(in srgb, var(--park) 16%, var(--panel)); }
+.parksvg .infield { fill: color-mix(in srgb, var(--park) 30%, var(--panel)); stroke: var(--panel); stroke-width: 3; }
+.parksvg .foul { fill: none; stroke: var(--muted); stroke-width: 3; }
+.parksvg .wall { fill: none; stroke: var(--park); stroke-linecap: round; }
+.parksvg .typical { fill: none; stroke: var(--muted); stroke-width: 3; stroke-dasharray: 10 9; }
+.parksvg .dist text { font: 700 26px system-ui, sans-serif; fill: var(--ink); text-anchor: middle; }
+.parkinfo { flex: 1 1 260px; min-width: 0; }
+.parkname { font-size: 1.15rem; font-weight: 700; margin-bottom: 8px; }
+.roster table.dims { width: auto; table-layout: auto; }
+.roster table.dims th, .roster table.dims td { padding: 3px 10px 3px 0; text-align: left; font-variant-numeric: tabular-nums; }
+.roster table.dims th { color: var(--muted); font-size: .75rem; letter-spacing: .05em; }
+.wallnote { margin: 8px 0 4px; }
+.parkinfo .key { color: var(--muted); font-size: .85rem; margin: 0; }
+.keyline { display: inline-block; width: 26px; border-top: 2px dashed var(--muted); vertical-align: middle; margin-right: 4px; }
