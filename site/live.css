@@ -180,7 +180,9 @@ html.cb .diamond .base.plate.flash { --flash: var(--ink); }
 
 /* Solid panes over the data (count, batter/pitcher, head to head, line score, each play) so the emoji pattern shows only in the gaps around them. */
 .game.tinted .counts, .game.tinted .matchup, .game.tinted .h2h, .game.tinted .linescore table, .game.tinted .feed li:not(.head):not(.run) { background: var(--tpanel); }
-.game.tinted .counts, .game.tinted .matchup, .game.tinted .h2h { padding: 8px 12px; border-radius: 10px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--tint) 18%, var(--line)); }
+/* A real 1px border, not a box-shadow ring: borders snap to whole screen pixels, so the top edge stays sharp at any browser zoom
+   (the ring fell between pixels and faded out along the top). The head to head drops its old 3px left rule inside the pane. */
+.game.tinted .counts, .game.tinted .matchup, .game.tinted .h2h { padding: 7px 11px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--tint) 24%, var(--line)); }
 .game.tinted .matchup .lbl:first-child { margin-top: 0; }
 .game.tinted .linescore table { border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px color-mix(in srgb, var(--tint) 18%, var(--line)); }
 /* The panes never overflow the scoreboard: they wrap to a new row when there is no room (head to head drops below), sit at equal height,
@@ -301,4 +303,15 @@ html.plain .game.tinted { --tile: none !important; }
   #view.focusing .game .sidesit { position: absolute; left: 0; right: 0; top: calc(2.4rem + 14px + 1.9rem + 8px); height: var(--fieldh); }
   #view.focusing .game .sidesit .diamond { width: auto; height: calc(var(--fieldh) - 1vh); }
   #view.focusing .game .sidesit + .feed { top: calc(2.4rem + 14px + 1.9rem + 16px + var(--fieldh)); }
+}
+
+/* From 800px (where the bases sit above the plays, to the right of the scoreboard), the batter and pitcher pane is the one nearest the
+   bases: head to head sits to its left. When there is no room side by side, head to head still drops to the row below. */
+@media (min-width: 800px) {
+  .game .sit:not(.finalsit) { flex-direction: row-reverse; }
+}
+/* ...and inside that pane the names sit at its right edge, nearest the bases, with their records and lines to their left. */
+@media (min-width: 800px) {
+  .game .sit:not(.finalsit) .matchup { text-align: right; }
+  .game .sit:not(.finalsit) .matchup b.hasbvp { flex-direction: row-reverse; }
 }
