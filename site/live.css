@@ -315,3 +315,16 @@ html.plain .game.tinted { --tile: none !important; }
   .game .sit:not(.finalsit) .matchup { text-align: right; }
   .game .sit:not(.finalsit) .matchup b.hasbvp { flex-direction: row-reverse; }
 }
+
+/* Head to head's label is a button: a plain label everywhere except the focus view on phones, where it folds the records away
+   (closed to start, ▸/▾). The focus view on phones also leaves out On deck, to keep the game situation on one screen. */
+.h2h .h2hbtn { display: block; width: 100%; background: none; border: 0; padding: 0; margin: 0 0 4px; font: inherit; color: var(--muted); font-size: .75rem;
+  text-transform: uppercase; letter-spacing: .06em; text-align: left; cursor: default; }
+.h2h .h2harrow { display: none; }
+@media (max-width: 600px) {
+  #view.focusing .h2h .h2hbtn { cursor: pointer; min-height: 32px; margin: -6px 0; font-size: .85rem; }
+  #view.focusing .h2h .h2harrow { display: inline; }
+  #view.focusing .h2h.shut .h2hrows { display: none; }
+  #view.focusing .h2h:not(.shut) .h2hbtn { margin-bottom: 0; }
+  #view.focusing .matchup .odlbl, #view.focusing .matchup b.ondeck { display: none; }
+}

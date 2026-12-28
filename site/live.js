@@ -397,7 +397,8 @@
     if (w[0] + w[1] === 0) teams = "First Meeting";
     else if (w[0] === w[1]) teams = "Tied " + w[0] + "-" + w[1];
     else teams = (w[0] > w[1] ? emo(g.away.id) + esc(ca) : emo(g.home.id) + esc(ch)) + " leads " + Math.max(w[0], w[1]) + "-" + Math.min(w[0], w[1]);
-    return '<div class="h2h"><span class="lbl">Head to head</span><div class="h2hrows">' +
+    // On phones in the focus view the records fold away under a "Head to head" button (closed to start); elsewhere it is a plain label.
+    return '<div class="h2h' + (h2hOpen ? "" : " shut") + '"><button type="button" class="lbl h2hbtn" aria-expanded="' + String(h2hOpen) + '">Head to head<span class="h2harrow" aria-hidden="true">' + (h2hOpen ? " ▾" : " ▸") + '</span></button><div class="h2hrows">' +
       '<div class="h2hrow"><span class="h2hk">' + esc(ca) + " vs " + esc(ch) + " all-time</span><b>" + teams + "</b></div>" + dayTime(hh.rec, ca, ch) + "</div></div>";
   }
 
@@ -535,7 +536,7 @@
       h += '<div class="sit">' + field +
         '<div class="matchup"><span class="lbl">⚾ Pitching</span><b class="hasbvp"><span>' + emo(cur.b === 0 ? g.home.id : g.away.id) + esc(pn(g, cur.p)) + playerElo(g, cur.p) + "</span>" + (focusable ? pitcherLine(g, st, cur) : "") + "</b>" +
           '<span class="lbl">🏏 Batting</span><b class="hasbvp"><span>' + emo(batId) + esc(pn(g, cur.h)) + pitcherMark(g, st, cur, cur.h) + playerElo(g, cur.h) + "</span>" + batterVsPitcher(g, st, cur, cur.h) + "</b>" + songLine(g, cur) +
-          (function () { var d = onDeck(g, st, cur); return d >= 0 && d !== cur.h ? '<span class="lbl">🔜 On deck</span><b class="ondeck hasbvp"><span>' + emo(batId) + esc(pn(g, d)) + pitcherMark(g, st, cur, d) + "</span>" + batterVsPitcher(g, st, cur, d) + "</b>" : ""; })() +
+          (function () { var d = onDeck(g, st, cur); return d >= 0 && d !== cur.h ? '<span class="lbl odlbl">🔜 On deck</span><b class="ondeck hasbvp"><span>' + emo(batId) + esc(pn(g, d)) + pitcherMark(g, st, cur, d) + "</span>" + batterVsPitcher(g, st, cur, d) + "</b>" : ""; })() +
           "</div>" + headToHead(g, st, cur) + "</div>";
     }
     // A finished game keeps its pitchers (one per team) and their lines, where the head to head sat during the game.
@@ -581,7 +582,7 @@
 
   // Focus view: the ⛶ button on a card shows only that game, larger, until it is pressed again (or Esc), or until the game
   // leaves the page when the next round starts. Not on the game page, which shows one game anyway.
-  var focusK = null, focusable = !document.body.classList.contains("replaypage");
+  var h2hOpen = false, focusK = null, focusable = !document.body.classList.contains("replaypage");
 
   // ---- Up next and Recent results ---------------------------------------------------------------------
   var NEXT = 6, RECENT = 8;
@@ -714,6 +715,8 @@
       if (bg) window.BoxScore.open(bg, function () { return tickNow(bg, Date.now()); }, { playoff: day.kind === "playoff" });
       return;
     }
+    var hb = e.target.closest && e.target.closest(".h2hbtn");
+    if (hb && focusK !== null && window.matchMedia("(max-width: 600px)").matches) { h2hOpen = !h2hOpen; lastHtml = ""; draw(); return; }
     var b = e.target.closest && e.target.closest(".focusbtn");
     if (b) setFocus(focusK === b.getAttribute("data-focus") ? null : b.getAttribute("data-focus"));
   });
