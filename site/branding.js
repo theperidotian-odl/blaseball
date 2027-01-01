@@ -121,12 +121,33 @@
     var seen = {}, list = [];
     Object.keys(byId).forEach(function (k) { var t = byId[k]; if (t.id === k && !t.event && t.emoji && !seen[k]) { seen[k] = 1; list.push(t.emoji); } });
     if (!list.length) return;
-    // 5 across by 4 down, every other row shifted half a cell, so the tile repeats with no seam and each team shows once.
-    var cols = 5, rows = Math.ceil(list.length / cols), cell = 84, w = cols * cell, h = rows * cell, body = "";
+    // A large tile (24 by 14, wider than most screens) with the teams in a shuffled order and nudged off the grid, so the repeat is hard to spot.
+    // The shuffle is seeded, so every page draws the same background. A team never sits close to another copy of itself.
+    var cols = 24, rows = 14, cell = 84, w = cols * cell, h = rows * cell, body = "", seed = 20270101;
+    function rand() { seed = (seed * 48271) % 2147483647; return seed / 2147483647; }
+    var grid = [], used = list.map(function () { return 0; });
+    function near(i, t) {
+      var r = Math.floor(i / cols), c = i % cols;
+      for (var dr = -2; dr <= 2; dr++) for (var dc = -2; dc <= 2; dc++)
+        if (grid[((r + dr + rows) % rows) * cols + ((c + dc + cols) % cols)] === t) return true;
+      return false;
+    }
     for (var i = 0; i < cols * rows; i++) {
-      var r = Math.floor(i / cols), x = (i % cols) * cell + (r % 2 ? cell / 2 : 0) + cell / 4, y = r * cell + cell / 2;
-      for (var dx = -w; dx <= w; dx += w) for (var dy = -h; dy <= h; dy += h)
-        body += '<text x="' + (x + dx) + '" y="' + (y + dy) + '" font-size="38" transform="rotate(' + (r % 2 ? -18 : 14) + " " + (x + dx) + " " + (y + dy) + ')">' + esc(list[i % list.length]) + "</text>";
+      var free = [];
+      list.forEach(function (e, t) { if (!near(i, t)) free.push(t); });
+      var least = Math.min.apply(null, free.map(function (t) { return used[t]; }));
+      var pool = free.filter(function (t) { return used[t] <= least + 1; });
+      var pick = pool[Math.floor(rand() * pool.length)];
+      grid[i] = pick; used[pick]++;
+      var row = Math.floor(i / cols);
+      var x = (i % cols) * cell + (row % 2 ? cell / 2 : 0) + cell / 4 + Math.round((rand() - 0.5) * 0);
+      var y = row * cell + cell / 2 + Math.round((rand() - 0.5) * 0);
+      var tilt = rand() < 0.5 ? -18 : 14;
+      for (var dx = -w; dx <= w; dx += w) for (var dy = -h; dy <= h; dy += h) {
+        var px = x + dx, py = y + dy;
+        if (px > -40 && px < w + 40 && py > -40 && py < h + 40)
+          body += '<text x="' + px + '" y="' + py + '" font-size="38" transform="rotate(' + tilt + " " + px + " " + py + ')">' + esc(list[pick]) + "</text>";
+      }
     }
     function url(op) {
       return 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><filter id="g"><feColorMatrix type="saturate" values="0"/></filter>' +
