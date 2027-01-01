@@ -499,6 +499,7 @@
   }
 
   function watch(g, now) {
+    var series = seriesScore(g, now);
     var st = stateAt(g, now), sx = statusOf(g, st, now), cur = st.current, pre = preElo(g), up = upset(g, st);
     // Each team's record (the standings as published; a game in progress is not in them yet).
     function tElo(k) { var r = recOf(k === 0 ? g.away.id : g.home.id); return r ? '<span class="telo" title="Record">' + esc(r) + "</span>" : ""; }
@@ -538,7 +539,7 @@
     h += '<div class="scorehead"><div class="teams">' +
       '<div class="teamrow' + (cur && cur.b === 0 ? " bat" : "") + '" style="' + B.cardStyle(g.away.id) + '"><span>' + seeded(g.away.id, named(g.away.id, g.away.n)) + tElo(0) + role(0) + "</span><span>" + (st.started ? st.away : "–") + "</span></div>" +
       '<div class="teamrow' + (cur && cur.b === 1 ? " bat" : "") + '" style="' + B.cardStyle(g.home.id) + '"><span>' + seeded(g.home.id, named(g.home.id, g.home.n)) + tElo(1) + role(1) + "</span><span>" + (st.started ? st.home : "–") + "</span></div>" +
-      '<div class="inning' + (sx.live ? " on" : "") + '">' + (sx.live ? '<b class="livemark">● LIVE</b> ' : "") + esc(sx.text) + "</div></div></div>";
+      '<div class="inning' + (sx.live ? " on" : "") + '">' + (sx.live ? '<b class="livemark">● LIVE</b> ' : "") + esc(sx.text) + (series ? " · " + esc(series) : "") + "</div></div></div>";
     var field = "";
     if (cur) {
       var c = countAt(cur.pc, cur.pt, st.tick);
@@ -615,6 +616,25 @@
     // Soonest first; the ones still waiting on a team keep the bracket's order.
     return out.sort(function (a, b) { return (a.s || Infinity) - (b.s || Infinity) || 0; });
   }
+  /** "ATL leads 2-1", "Series tied 1-1", or "ATL wins series 3-1" once a team has `need` wins. */
+  function seriesText(a, h, wins, need) {
+    var wa = wins[a] || 0, wh = wins[h] || 0, lead = B.byId(wa > wh ? a : h);
+    if (wa === wh) return "Series tied " + wa + "-" + wh;
+    return (lead ? lead.code : "") + (Math.max(wa, wh) >= need ? " wins series " : " leads ") + Math.max(wa, wh) + "-" + Math.min(wa, wh);
+  }
+  /** A playoff card's series score: the games of its series before it, and this one once it is over on the viewer's clock. */
+  function seriesScore(g, now) {
+    if (!day || day.kind !== "playoff") return "";
+    var p = g.k.split("|"), rd = ROUNDS.filter(function (r) { return r[0] === p[2]; })[0], wins = {};
+    if (!rd) return "";
+    day.games.forEach(function (x) {
+      var q = x.k.split("|");
+      if (q[2] !== p[2] || q[3] !== p[3] || +q[4] > +p[4]) return;
+      var st = stateAt(x, now), w = st.away > st.home ? x.away : x.home;
+      if (st.final) wins[w.id] = (wins[w.id] || 0) + 1;
+    });
+    return seriesText(g.away.id, g.home.id, wins, Math.floor(rd[1] / 2) + 1);
+  }
   function countdown(ms) {
     var t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
     return (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (s < 10 ? "0" : "") + s;
@@ -625,11 +645,7 @@
       var r = recOf(t.id);
       return '<div class="teamrow" style="' + B.cardStyle(t.id) + '"><span>' + seeded(t.id, named(t.id, t.n)) + (r ? '<span class="telo" title="Record">' + esc(r) + "</span>" : "") + "</span><span>–</span></div>";
     }
-    var a = x.teams[0], h = x.teams[1], series = "";
-    if (x.n > 1) {
-      var wa = x.wins[a.id] || 0, wh = x.wins[h.id] || 0, lead = B.byId(wa > wh ? a.id : h.id);
-      series = " · " + (wa === wh ? "Series tied " + wa + "-" + wh : (lead ? lead.code : "") + " leads " + Math.max(wa, wh) + "-" + Math.min(wa, wh));
-    }
+    var a = x.teams[0], h = x.teams[1], series = x.n > 1 ? " · " + seriesText(a.id, h.id, x.wins) : "";
     var label = x.round + " · Game " + x.n + " · best of " + x.bestOf + series;
     return '<section class="game upcoming' + (x.s ? " timed" : "") + '" aria-label="' + esc("Next: " + (a ? a.n : "To Be Decided") + " at " + (h ? h.n : "To Be Decided") + ", " + label) + '"><div class="board">' +
       '<div class="teams">' + row(a) + row(h) + '<div class="inning">' + esc(label) + "</div></div></div>" +
