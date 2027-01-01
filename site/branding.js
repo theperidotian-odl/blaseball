@@ -115,10 +115,33 @@
       });
     });
   }
+  // A tessellated pattern of every league team's emoji behind the page (grey and faint, like the one behind a game card).
+  // Exhibition sides are left out. Settings > Emoji background hides it (style.css).
+  function pageTile() {
+    var seen = {}, list = [];
+    Object.keys(byId).forEach(function (k) { var t = byId[k]; if (t.id === k && !t.event && t.emoji && !seen[k]) { seen[k] = 1; list.push(t.emoji); } });
+    if (!list.length) return;
+    // 5 across by 4 down, every other row shifted half a cell, so the tile repeats with no seam and each team shows once.
+    var cols = 5, rows = Math.ceil(list.length / cols), cell = 84, w = cols * cell, h = rows * cell, body = "";
+    for (var i = 0; i < cols * rows; i++) {
+      var r = Math.floor(i / cols), x = (i % cols) * cell + (r % 2 ? cell / 2 : 0) + cell / 4, y = r * cell + cell / 2;
+      for (var dx = -w; dx <= w; dx += w) for (var dy = -h; dy <= h; dy += h)
+        body += '<text x="' + (x + dx) + '" y="' + (y + dy) + '" font-size="38" transform="rotate(' + (r % 2 ? -18 : 14) + " " + (x + dx) + " " + (y + dy) + ')">' + esc(list[i % list.length]) + "</text>";
+    }
+    function url(op) {
+      return 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><filter id="g"><feColorMatrix type="saturate" values="0"/></filter>' +
+        '<g filter="url(#g)" opacity="' + op + '" text-anchor="middle" dominant-baseline="central">' + body + "</g></svg>") + '")';
+    }
+    var root = document.documentElement.style;
+    root.setProperty("--page-tile-l", url(0.11));
+    root.setProperty("--page-tile-d", url(0.07));
+  }
+
   var refreshing = null;
 
   window.Brand = {
     ready: fetchTeams().then(function () {
+      pageTile();
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", controls); else controls();
     }),
     /** Reads branding.json again (a page left open while a team was renamed or recoloured). Resolves when done. */

@@ -75,6 +75,11 @@ button.btn {
 /* ---- Time-of-day colours (theme.js sets the variables) ------------------------------------------------ */
 :root { --head: var(--accent); --head-ink: var(--accent-ink); --follow: var(--hover); }
 body { transition: background-color .6s; }
+/* The tessellated team emoji behind the page (branding.js draws it); Settings > Emoji background off hides it */
+body { background-image: var(--page-tile-l, none); }
+:root[data-theme="dark"] body { background-image: var(--page-tile-d, none); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body { background-image: var(--page-tile-d, none); } }
+html.plain body { background-image: none; }
 .top { background: var(--head); color: var(--head-ink); border-radius: 0 0 16px 16px; padding: 14px 18px 12px; }
 .top .muted, .top a { color: var(--head-ink); }
 .top a { text-decoration: underline; text-underline-offset: 2px; }
