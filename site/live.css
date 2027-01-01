@@ -342,6 +342,6 @@ html.plain .game.tinted { --tile: none !important; }
 .cdown b { display: block; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
 .cdown span { display: block; font-size: .75rem; }
 @media (max-width: 600px) {
-  .game.upcoming { padding-bottom: 46px; }
+  .game.upcoming.timed { padding-bottom: 46px; }
   .cdown { right: auto; left: 50%; top: auto; bottom: 10px; transform: translateX(-50%); white-space: nowrap; display: flex; align-items: baseline; gap: 8px; }
 }

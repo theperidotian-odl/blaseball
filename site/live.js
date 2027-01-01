@@ -631,9 +631,10 @@
       series = " · " + (wa === wh ? "Series tied " + wa + "-" + wh : (lead ? lead.code : "") + " leads " + Math.max(wa, wh) + "-" + Math.min(wa, wh));
     }
     var label = x.round + " · Game " + x.n + " · best of " + x.bestOf + series;
-    return '<section class="game upcoming" aria-label="' + esc("Next: " + (a ? a.n : "To Be Decided") + " at " + (h ? h.n : "To Be Decided") + ", " + label) + '"><div class="board">' +
+    return '<section class="game upcoming' + (x.s ? " timed" : "") + '" aria-label="' + esc("Next: " + (a ? a.n : "To Be Decided") + " at " + (h ? h.n : "To Be Decided") + ", " + label) + '"><div class="board">' +
       '<div class="teams">' + row(a) + row(h) + '<div class="inning">' + esc(label) + "</div></div></div>" +
-      '<div class="cdown" role="timer">' + (x.s ? "<b>⏳ " + countdown(x.s - now) + "</b><span>Starts " + esc(W.time(x.s)) + "</span>" : "<b>⏳ --:--</b><span>Waiting on " + (a || h ? "a team" : "both teams") + "</span>") + "</div></section>";
+      // No start time yet (a team is still to be decided): no timer.
+      (x.s ? '<div class="cdown" role="timer"><b>⏳ ' + countdown(x.s - now) + "</b><span>Starts " + esc(W.time(x.s)) + "</span></div>" : "") + "</section>";
   }
 
   // Focus view: the ⛶ button on a card shows only that game, larger, until it is pressed again (or Esc), or until the game
