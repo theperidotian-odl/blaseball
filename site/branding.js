@@ -121,7 +121,7 @@
     var seen = {}, list = [];
     Object.keys(byId).forEach(function (k) { var t = byId[k]; if (t.id === k && !t.event && t.emoji && !seen[k]) { seen[k] = 1; list.push(t.emoji); } });
     if (!list.length) return;
-    // A large tile (24 by 14, wider than most screens) with the teams in a shuffled order and nudged off the grid, so the repeat is hard to spot.
+    // A large tile (24 by 14, wider than most screens) with the teams in a shuffled order in tidy offset rows, so the repeat is hard to spot.
     // The shuffle is seeded, so every page draws the same background. A team never sits close to another copy of itself.
     var cols = 24, rows = 14, cell = 84, w = cols * cell, h = rows * cell, body = "", seed = 20270101;
     function rand() { seed = (seed * 48271) % 2147483647; return seed / 2147483647; }
@@ -140,8 +140,8 @@
       var pick = pool[Math.floor(rand() * pool.length)];
       grid[i] = pick; used[pick]++;
       var row = Math.floor(i / cols);
-      var x = (i % cols) * cell + (row % 2 ? cell / 2 : 0) + cell / 4 + Math.round((rand() - 0.5) * 0);
-      var y = row * cell + cell / 2 + Math.round((rand() - 0.5) * 0);
+      var x = (i % cols) * cell + (row % 2 ? cell / 2 : 0) + cell / 4 + 0 * rand(); // the draw keeps the shuffle as approved
+      var y = row * cell + cell / 2 + 0 * rand(); // the draw keeps the shuffle as approved
       var tilt = rand() < 0.5 ? -18 : 14;
       for (var dx = -w; dx <= w; dx += w) for (var dy = -h; dy <= h; dy += h) {
         var px = x + dx, py = y + dy;
