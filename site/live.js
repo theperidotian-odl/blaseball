@@ -29,14 +29,25 @@
     return JSON.parse(new TextDecoder().decode(bytes));
   }
 
-  var recs = {}, orders = {}, pitchers = {}, songs = {}, anySongs = false, sched = null, log = null, pitching = null;
+  var recs = {}, seeds = {}, orders = {}, pitchers = {}, songs = {}, anySongs = false, sched = null, log = null, pitching = null;
   function recOf(id) { var t = B.byId(id); return recs[id] || (t && recs[t.name]) || ""; }
+  // A team's playoff seed: its place in the final regular-season standings ("" when this is not a playoff day).
+  function seedOf(id) { var t = B.byId(id); return (day && day.kind === "playoff" && (seeds[id] || (t && seeds[t.name]))) || ""; }
+  /** The seed, between the team's emoji and its name. */
+  function seeded(id, html) {
+    var no = seedOf(id), t = B.byId(id);
+    if (!no) return html;
+    var tag = '<span class="pseed" title="Playoff seed">' + no + "</span> ", at = html.indexOf('</span> ');
+    if (html.indexOf('<span class="logo"') === 0) return html.slice(0, at + 8) + tag + html.slice(at + 8);
+    var e = t && t.emoji ? esc(t.emoji) + " " : "";
+    return e && html.indexOf(e) === 0 ? e + tag + html.slice(e.length) : tag + html;
+  }
   function load() {
     fetch("data/standings.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j) return;
       var c = {}; j.header.forEach(function (n, i) { c[n] = i; });
-      var out = {}; j.rows.forEach(function (row) { out[row[c.Team]] = row[c.W] + "-" + row[c.L]; });
-      recs = out; lastHtml = "";
+      var out = {}, no = {}; j.rows.forEach(function (row) { out[row[c.Team]] = row[c.W] + "-" + row[c.L]; no[row[c.Team]] = row[c.Rank]; });
+      recs = out; seeds = no; lastHtml = "";
     }).catch(function () { /* no standings yet */ });
     // The schedule and the game log, for Up next and Recent results, and the pitchers' records (the game page has none of them:
     // a replay would show today's record, not the one the pitcher had then).
@@ -479,6 +490,14 @@
     lastHtml = ""; draw();
   }
 
+  // The team's emoji sits in a small box of its secondary colour, so it stands out on the primary-coloured bar.
+  function named(id, n) {
+    var t = B.byId(id), html = B.label(n);
+    if (!t || !t.emoji || !t.secondary || B.colorblind()) return html;
+    var e = esc(t.emoji);
+    return html.indexOf(e + " ") === 0 ? '<span class="logo" style="background:' + esc(t.secondary) + '">' + e + "</span> " + html.slice(e.length + 1) : html;
+  }
+
   function watch(g, now) {
     var st = stateAt(g, now), sx = statusOf(g, st, now), cur = st.current, pre = preElo(g), up = upset(g, st);
     // Each team's record (the standings as published; a game in progress is not in them yet).
@@ -510,13 +529,6 @@
     }
     var tile = ea || eh ? "--tile-l:" + tileOf(0.2) + ";--tile-d:" + tileOf(0.08) : "";
     var tint = homeT && homeT.primary ? ' style="--tint:' + esc(homeT.primary) + (tile ? ";" + tile : "") + '"' : "";
-    // The team's emoji sits in a small box of its secondary colour, so it stands out on the primary-coloured bar.
-    function named(id, n) {
-      var t = B.byId(id), html = B.label(n);
-      if (!t || !t.emoji || !t.secondary || B.colorblind()) return html;
-      var e = esc(t.emoji);
-      return html.indexOf(e + " ") === 0 ? '<span class="logo" style="background:' + esc(t.secondary) + '">' + e + "</span> " + html.slice(e.length + 1) : html;
-    }
     function role(b) { return cur ? '<span class="role" aria-label="' + (cur.b === b ? "batting" : "pitching") + '">' + (cur.b === b ? "🏏" : "⚾") + "</span>" : ""; }
     function emo(id) { var t = B.byId(id); return t && t.emoji ? esc(t.emoji) + " " : ""; }
     var h = '<section class="game' + (B.isFollowed(g.away.id, g.home.id) ? " followed-card" : "") + (tint ? " tinted" : "") + (up ? " upset-card" : "") + (focusable && st.final ? " finished" : "") + '"' + tint + ' data-k="' + esc(g.k) + '" aria-label="' + esc(g.away.n + " at " + g.home.n) + '">' +
@@ -524,8 +536,8 @@
       (focusable && window.BoxScore && st.started ? '<button type="button" class="boxbtn" data-box="' + esc(g.k) + '" title="Box score" aria-label="Box score">📊</button>' : "") +
       '<div class="board">' + (g.x ? '<div class="evtag">' + (g.x === "Toilet Bowl" ? "🚽 " : "🌟 ") + esc(g.x) + " · exhibition</div>" : "") + upsetBanner(up, st);
     h += '<div class="scorehead"><div class="teams">' +
-      '<div class="teamrow' + (cur && cur.b === 0 ? " bat" : "") + '" style="' + B.cardStyle(g.away.id) + '"><span>' + named(g.away.id, g.away.n) + tElo(0) + role(0) + "</span><span>" + (st.started ? st.away : "–") + "</span></div>" +
-      '<div class="teamrow' + (cur && cur.b === 1 ? " bat" : "") + '" style="' + B.cardStyle(g.home.id) + '"><span>' + named(g.home.id, g.home.n) + tElo(1) + role(1) + "</span><span>" + (st.started ? st.home : "–") + "</span></div>" +
+      '<div class="teamrow' + (cur && cur.b === 0 ? " bat" : "") + '" style="' + B.cardStyle(g.away.id) + '"><span>' + seeded(g.away.id, named(g.away.id, g.away.n)) + tElo(0) + role(0) + "</span><span>" + (st.started ? st.away : "–") + "</span></div>" +
+      '<div class="teamrow' + (cur && cur.b === 1 ? " bat" : "") + '" style="' + B.cardStyle(g.home.id) + '"><span>' + seeded(g.home.id, named(g.home.id, g.home.n)) + tElo(1) + role(1) + "</span><span>" + (st.started ? st.home : "–") + "</span></div>" +
       '<div class="inning' + (sx.live ? " on" : "") + '">' + (sx.live ? '<b class="livemark">● LIVE</b> ' : "") + esc(sx.text) + "</div></div></div>";
     var field = "";
     if (cur) {
@@ -578,6 +590,50 @@
     if (!st.started) lines.push({ k: "final", t: "The game starts at " + W.time(g.s) + "." });
     h += '<div class="plays">' + winBar(g, st) + (field ? '<div class="sidesit">' + field + "</div>" : "") + '<ul class="feed">' + lines.reverse().map(function (l) { return '<li class="' + l.k + '"' + (l.c ? ' style="--rc:' + esc(l.c) + ";--rci:" + esc(B.textOn(l.c)) + '"' : "") + ">" + esc(l.t) + "</li>"; }).join("") + "</ul></div></section>";
     return h;
+  }
+
+  // ---- Playoffs: the next match of every series still open, as a greyed-out card with a countdown -------
+  // The day's data already holds games not yet played, so a matchup and its start time are read from it only once the
+  // games that decide them have finished on the viewer's clock.
+  var ROUNDS = [["Quarterfinals", 3, 4], ["Semifinals", 5, 2], ["Final", 7, 1]];
+  function upcoming(now) {
+    var byKey = {}, winners = {}, out = [];
+    day.games.forEach(function (g) { var p = g.k.split("|"); byKey[p[2] + "|" + p[3] + "|" + p[4]] = g; });
+    ROUNDS.forEach(function (rd, r) {
+      for (var i = 0; i < rd[2]; i++) {
+        var teams = r ? [winners[(r - 1) + "|" + 2 * i], winners[(r - 1) + "|" + (2 * i + 1)]] : null;
+        var known = !teams || (teams[0] && teams[1]), wins = {}, n = 1, g, st;
+        while ((g = byKey[rd[0] + "|" + i + "|" + n]) && known && (st = stateAt(g, now)).final) {
+          var w = st.away > st.home ? g.away : g.home;
+          wins[w.id] = (wins[w.id] || 0) + 1; n++;
+          if (wins[w.id] > rd[1] / 2) { winners[r + "|" + i] = w; g = null; break; }
+        }
+        if (winners[r + "|" + i] || (known && (!g || g.s <= now))) continue; // decided, or being played
+        out.push({ round: rd[0], bestOf: rd[1], n: n, wins: wins, s: known ? g.s : null, teams: known ? [g.away, g.home] : teams });
+      }
+    });
+    // Soonest first; the ones still waiting on a team keep the bracket's order.
+    return out.sort(function (a, b) { return (a.s || Infinity) - (b.s || Infinity) || 0; });
+  }
+  function countdown(ms) {
+    var t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
+    return (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (s < 10 ? "0" : "") + s;
+  }
+  function nextCard(x, now) {
+    function row(t) {
+      if (!t) return '<div class="teamrow tbd"><span><span class="logo">❔</span> To Be Decided</span><span>–</span></div>';
+      var r = recOf(t.id);
+      return '<div class="teamrow" style="' + B.cardStyle(t.id) + '"><span>' + seeded(t.id, named(t.id, t.n)) + (r ? '<span class="telo" title="Record">' + esc(r) + "</span>" : "") + "</span><span>–</span></div>";
+    }
+    var a = x.teams[0], h = x.teams[1], series = "";
+    if (x.n > 1) {
+      var wa = x.wins[a.id] || 0, wh = x.wins[h.id] || 0, lead = B.byId(wa > wh ? a.id : h.id);
+      series = " · " + (wa === wh ? "Series tied " + wa + "-" + wh : (lead ? lead.code : "") + " leads " + Math.max(wa, wh) + "-" + Math.min(wa, wh));
+    }
+    var label = x.round + " · Game " + x.n + " · best of " + x.bestOf + series;
+    return '<section class="game upcoming" aria-label="' + esc("Next: " + (a ? a.n : "To Be Decided") + " at " + (h ? h.n : "To Be Decided") + ", " + label) + '"><div class="board">' +
+      '<div class="teams">' + row(a) + row(h) + '<div class="inning">' + esc(label) + "</div></div></div>" +
+      '<div class="cdown" role="timer">' + (x.s ? "<b>⏳ " + countdown(x.s - now) + "</b><span>Starts " + esc(W.time(x.s)) + "</span>" : "<b>⏳ --:--</b><span>Waiting on " + (a || h ? "a team" : "both teams") + "</span>") + "</div></section>";
   }
 
   // Focus view: the ⛶ button on a card shows only that game, larger, until it is pressed again (or Esc), or until the game
@@ -662,7 +718,10 @@
     var h = "<h2>Live now</h2>";
     if (playing) h += '<p class="count">' + (day.kind === "playoff" ? "Playoffs, season " : "Season ") + esc(day.season) + " · " + esc(W.day(round)) + " · " + playing + (playing === 1 ? " game" : " games") + " live" + (live.length > playing ? ", " + (live.length - playing) + " final" : "") + "</p>";
     else h += '<p class="muted none">No games are being played right now. ' + (nextText ? "The next game starts " + esc(nextText) + "." : "The next games appear here once they are scheduled.") + "</p>";
-    h += cards + "<h2>Up next</h2>" + (soon.length ? rows(soon, now) : '<p class="muted none">' + (nextText ? "The next game starts " + esc(nextText) + "." : "No more games are scheduled yet.") + "</p>");
+    var waiting = day && day.kind === "playoff" && W.todayET() === day.date ? upcoming(now) : [];
+    // On the playoff day the greyed cards fill Up next (the schedule lists no playoff games).
+    h += cards + "<h2>Up next</h2>" + (waiting.length ? '<div class="upgrid">' + waiting.map(function (x) { return nextCard(x, now); }).join("") + "</div>"
+      : soon.length ? rows(soon, now) : '<p class="muted none">' + (nextText ? "The next game starts " + esc(nextText) + "." : "No more games are scheduled yet.") + "</p>");
     h += "<h2>Recent results</h2>" + (past.length ? rows(past, now) : '<p class="muted none">No games have finished yet. Results appear here as games end.</p>');
     html(h + '<p class="note">' + esc(W.note) + " The away team is always first.</p>");
   }

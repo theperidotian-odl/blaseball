@@ -328,3 +328,20 @@ html.plain .game.tinted { --tile: none !important; }
   #view.focusing .h2h:not(.shut) .h2hbtn { margin-bottom: 0; }
   #view.focusing .matchup .odlbl, #view.focusing .matchup b.ondeck { display: none; }
 }
+
+/* Playoffs: the seed before a team's name, and the next match of each open series as a greyed card with a countdown on it */
+.teamrow .pseed { display: inline-block; min-width: 1.4em; margin: 0 .1em; font-size: .75em; font-weight: 800; text-align: center; border: 1.5px solid currentColor; border-radius: 5px; vertical-align: middle; line-height: 1.35; }
+.upgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 12px; margin-bottom: 18px; }
+.game.upcoming { margin: 0; align-content: start; grid-template-columns: minmax(0, 1fr) !important; }
+.game.upcoming .board { filter: grayscale(1); opacity: .6; }
+.game.upcoming .teamrow { font-size: 1.05rem; }
+.teamrow.tbd { background: var(--line); }
+.teamrow.tbd .logo { background: var(--panel); }
+.game.upcoming .inning { font-size: .75rem; }
+.cdown { position: absolute; right: 17%; top: 50%; transform: translateY(-70%); background: var(--panel); color: var(--ink); border: 2px solid var(--ink); border-radius: 12px; padding: 4px 12px; text-align: center; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+.cdown b { display: block; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.cdown span { display: block; font-size: .75rem; }
+@media (max-width: 600px) {
+  .game.upcoming { padding-bottom: 46px; }
+  .cdown { right: auto; left: 50%; top: auto; bottom: 10px; transform: translateX(-50%); white-space: nowrap; display: flex; align-items: baseline; gap: 8px; }
+}
